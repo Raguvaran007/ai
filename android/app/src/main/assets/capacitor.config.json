@@ -1,0 +1,44 @@
+{
+	"appId": "com.vektor.ai",
+	"appName": "Vektor AI",
+	"webDir": "dist",
+	"loggingBehavior": "production",
+	"server": {
+		"androidScheme": "https",
+		"cleartext": false,
+		"allowNavigation": [
+			"vektor-a.ai.studio",
+			"vektor-a-1006009310920.asia-southeast1.run.app",
+			"ais-pre-n23skmygrcc6l3sno5oifa-421833694105.asia-southeast1.run.app",
+			"ais-dev-n23skmygrcc6l3sno5oifa-421833694105.asia-southeast1.run.app",
+			"*.firebaseapp.com",
+			"*.googleapis.com",
+			"accounts.google.com"
+		]
+	},
+	"android": {
+		"backgroundColor": "#131416",
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 1400,
+			"launchAutoHide": true,
+			"backgroundColor": "#131416",
+			"androidSplashResourceName": "splash",
+			"androidScaleType": "CENTER_CROP",
+			"showSpinner": false
+		},
+		"StatusBar": {
+			"style": "DARK",
+			"backgroundColor": "#131416",
+			"overlaysWebView": false
+		},
+		"Keyboard": {
+			"resize": "body",
+			"resizeOnFullScreen": true
+		}
+	}
+}

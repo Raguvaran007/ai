@@ -1,0 +1,6 @@
+{
+  "name": "Vektor AI Workspace",
+  "description": "Independent AI assistant platform with real-time streaming, orchestrated tool calling, live web research with citations, answer verification, persistent memory, document RAG, coding tools, math visualization, voice controls, and admin analytics.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
