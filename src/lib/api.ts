@@ -1,12 +1,15 @@
 import { Capacitor } from '@capacitor/core';
 
 /**
- * Published HTTPS backend URL used as fallback for native Android builds.
- * Never uses localhost in production builds.
+ * Verified live published HTTPS backend URL used as fallback for native Android builds.
+ * Never uses dead hosts, temporary AI Studio preview URLs, or localhost in production builds.
  */
-export const PUBLIC_WEB_APP_URL = 'https://vektor-a.ai.studio';
+export const PUBLIC_WEB_APP_URL = 'https://vektor-ai-workspa.ai.studio';
 
 const DEFAULT_PRODUCTION_API_URL = PUBLIC_WEB_APP_URL;
+
+const DEAD_OR_INVALID_HOST_RE =
+  /^(vektor-a\.ai\.studio|vektor-a-1006009310920\.asia-southeast1\.run\.app|vectkor\.ai\.studio|ais-(dev|pre|mob)-.*\.run\.app)$/i;
 
 export function isNativePlatform(): boolean {
   return Capacitor.isNativePlatform();
@@ -22,30 +25,81 @@ export function isAiStudioPreviewHost(): boolean {
 }
 
 /**
+ * Validates that a candidate backend base URL is safe HTTPS and not a known dead or
+ * temporary AI Studio preview host.
+ */
+function sanitizeProductionBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return DEFAULT_PRODUCTION_API_URL;
+  try {
+    const parsed = new URL(trimmed);
+    const isLocal = /^(localhost|127\.0\.0\.1|10\.0\.2\.2)$/i.test(parsed.hostname);
+    if (isLocal && import.meta.env.PROD) {
+      return DEFAULT_PRODUCTION_API_URL;
+    }
+    if (parsed.protocol !== 'https:' && !(isLocal && !import.meta.env.PROD)) {
+      return DEFAULT_PRODUCTION_API_URL;
+    }
+    if (DEAD_OR_INVALID_HOST_RE.test(parsed.hostname)) {
+      return DEFAULT_PRODUCTION_API_URL;
+    }
+    return `${parsed.origin}${parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return DEFAULT_PRODUCTION_API_URL;
+  }
+}
+
+/**
  * Resolves the API base URL:
  * - On Web & PWA (including preview hosts): always use same-origin relative /api/*
- *   unless an explicit HTTPS VITE_API_BASE_URL is intentionally configured and is NOT
- *   an unpublished cross-origin placeholder on a preview host.
- * - On Capacitor Android APK: use configured HTTPS VITE_API_BASE_URL (never localhost in prod),
- *   falling back to PUBLIC_WEB_APP_URL.
+ *   so requests hit the running Express backend directly over HTTPS without CORS errors.
+ * - On Capacitor Android APK: use configured HTTPS VITE_API_BASE_URL (rejecting localhost,
+ *   dead legacy domains, and temporary AI Studio preview hosts), falling back to
+ *   PUBLIC_WEB_APP_URL.
  */
 export function getApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
 
   if (isNativePlatform()) {
-    if (configured) {
-      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?/i.test(configured);
-      if (isLocal && import.meta.env.PROD) {
-        return DEFAULT_PRODUCTION_API_URL;
-      }
-      return configured.replace(/\/+$/, '');
-    }
-    return DEFAULT_PRODUCTION_API_URL;
+    return configured ? sanitizeProductionBaseUrl(configured) : DEFAULT_PRODUCTION_API_URL;
   }
 
-  // On web, always keep relative same-origin routes so /api/* hits the running Express backend
-  // directly over HTTPS without cross-origin CORS errors or 404 redirects to unpublished hosts.
   return '';
+}
+
+/**
+ * Probes /api/health and confirms HTTP 200 JSON before opening an external mobile auth page
+ * so users never see a raw 404 or server error webpage inside Chrome Custom Tabs.
+ */
+export async function checkBackendHealth(timeoutMs = 8_000): Promise<{ ok: boolean; error?: string }> {
+  const url = resolveApiUrl('/api/health');
+  try {
+    const res = await fetchWithTimeout(
+      url,
+      { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' },
+      timeoutMs
+    );
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (!res.ok || !contentType.includes('application/json')) {
+      return {
+        ok: false,
+        error: `Cannot reach the Vektor AI server right now (HTTP ${res.status}). Please check your connection and retry.`,
+      };
+    }
+    const body = (await res.json()) as { status?: string };
+    if (!body || typeof body.status !== 'string') {
+      return {
+        ok: false,
+        error: 'The Vektor AI server returned an unexpected health response. Please retry.',
+      };
+    }
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: 'Unable to connect to the Vektor AI server. Check your internet connection and tap Retry.',
+    };
+  }
 }
 
 export function resolveApiUrl(input: string): string {

@@ -40,7 +40,7 @@ Prerequisites: **Node.js 22**, **Java JDK 21**, **Android Studio** (with Android
 
 ```bash
 npm install --legacy-peer-deps
-VITE_API_BASE_URL="https://vektor-a.ai.studio" npm run build
+VITE_API_BASE_URL="https://vektor-ai-workspa.ai.studio" npm run build
 npm run cap:sync
 ```
 
@@ -63,9 +63,9 @@ cd android && ./gradlew assembleDebug -PvektorAppId=com.yourcompany.vektorai
 1. **HTTPS Backend URL:** Set `VITE_API_BASE_URL` at build time if you deploy the backend to a custom domain. Production native builds block `localhost` URLs and default to your deployed HTTPS Cloud Run URL.
 2. **CORS Allowlist:** The Express backend already allows `https://localhost`, `capacitor://localhost`, your deployed Cloud Run URLs, `APP_URL`, and any comma-separated origins in `ANDROID_ALLOWED_ORIGINS` (no wildcard `*`).
 3. **Google Sign-In on Android:**
-   - Native Android opens a Chrome Custom Tab to `https://vektor-a.ai.studio/auth/mobile` with a single-use cryptographic nonce and returns to `com.vektor.ai://auth`.
+   - Native Android opens a Chrome Custom Tab to `https://vektor-ai-workspa.ai.studio/auth/mobile` with a single-use cryptographic nonce and returns to `com.vektor.ai://auth`.
    - In the **Firebase Console → Project Settings → Your Apps**, register an Android app with package name `com.vektor.ai` and add your debug and release **SHA-1** fingerprints.
-   - In **Firebase Console → Authentication → Settings → Authorized domains**, verify `vektor-a.ai.studio` and `vektor-a-1006009310920.asia-southeast1.run.app` remain authorized.
+   - In **Firebase Console → Authentication → Settings → Authorized domains**, verify `vektor-ai-workspa.ai.studio` and `vektor-ai-workspa-1006009310920.asia-southeast1.run.app` remain authorized.
 4. **API Keys:** All AI API keys (including `GEMINI_API_KEY`) stay strictly on the Express backend — none are bundled inside the APK.
 
 ---

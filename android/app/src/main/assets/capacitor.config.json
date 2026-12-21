@@ -7,10 +7,8 @@
 		"androidScheme": "https",
 		"cleartext": false,
 		"allowNavigation": [
-			"vektor-a.ai.studio",
-			"vektor-a-1006009310920.asia-southeast1.run.app",
-			"ais-pre-n23skmygrcc6l3sno5oifa-421833694105.asia-southeast1.run.app",
-			"ais-dev-n23skmygrcc6l3sno5oifa-421833694105.asia-southeast1.run.app",
+			"vektor-ai-workspa.ai.studio",
+			"vektor-ai-workspa-1006009310920.asia-southeast1.run.app",
 			"*.firebaseapp.com",
 			"*.googleapis.com",
 			"accounts.google.com"

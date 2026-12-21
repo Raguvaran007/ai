@@ -125,10 +125,8 @@ const ALLOWED_CORS_ORIGINS = new Set<string>([
   'https://localhost',
   'capacitor://localhost',
   'http://localhost',
-  'https://vektor-a.ai.studio',
-  'https://vektor-a-1006009310920.asia-southeast1.run.app',
-  'https://ais-pre-n23skmygrcc6l3sno5oifa-421833694105.asia-southeast1.run.app',
-  'https://ais-dev-n23skmygrcc6l3sno5oifa-421833694105.asia-southeast1.run.app',
+  'https://vektor-ai-workspa.ai.studio',
+  'https://vektor-ai-workspa-1006009310920.asia-southeast1.run.app',
   ...(process.env.APP_URL ? [process.env.APP_URL.trim().replace(/\/+$/, '')] : []),
   ...extraOrigins,
 ]);
@@ -245,7 +243,7 @@ app.get('/api/distribution', async (_req: Request, res: Response) => {
   const apkAvailable = Boolean(localApk || validEnvUrl);
 
   res.json({
-    webAppUrl: 'https://vektor-a.ai.studio',
+    webAppUrl: 'https://vektor-ai-workspa.ai.studio',
     appName: 'Vektor AI',
     packageId: 'com.vektor.ai',
     version: '1.0.0',

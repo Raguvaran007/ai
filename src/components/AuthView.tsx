@@ -465,6 +465,9 @@ export function AuthView({
               <p className="flex-1 leading-relaxed">{displayError}</p>
             </div>
             {(hasPendingFirebaseSession ||
+              authError?.isTransientNetwork ||
+              authError?.code === 'api/not-found' ||
+              authError?.code === 'api/html-response' ||
               (!env.isNative && env.isInIframe && (authError?.isEmbeddedRestricted || authError?.isPopupClosed || authError?.isPopupBlocked)) ||
               (!env.isNative && authError?.canRetryWithRedirect)) && (
               <div className="mt-3 flex flex-wrap gap-2 pl-6">
@@ -489,6 +492,22 @@ export function AuthView({
                     </button>
                   </>
                 )}
+                {!hasPendingFirebaseSession &&
+                  (authError?.isTransientNetwork ||
+                    authError?.code === 'api/not-found' ||
+                    authError?.code === 'api/html-response') && (
+                    <button
+                      type="button"
+                      disabled={signingIn || loadingProviders}
+                      onClick={() => {
+                        void refreshProviderAvailability();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#8B5CF6] px-3.5 py-1.5 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${loadingProviders ? 'animate-spin' : ''}`} />
+                      Retry Connection
+                    </button>
+                  )}
                 {!hasPendingFirebaseSession && !env.isNative && env.isInIframe && (authError?.isEmbeddedRestricted || authError?.isPopupClosed || authError?.isPopupBlocked) && (
                   <a
                     href={env.topLevelUrl}

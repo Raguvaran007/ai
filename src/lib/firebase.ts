@@ -28,6 +28,7 @@ import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
+  checkBackendHealth,
   fetchWithTimeout,
   getApiBaseUrl,
   isNativePlatform,
@@ -633,6 +634,16 @@ export async function signInWithGoogle(options: { preferRedirect?: boolean } = {
 
   const run = async (): Promise<GoogleSignInOutcome> => {
     if (isNativePlatform()) {
+      const health = await checkBackendHealth(8_000);
+      if (!health.ok) {
+        throw Object.assign(
+          new Error(
+            health.error ||
+              'Unable to connect to the Vektor AI server. Please check your connection and tap Retry.'
+          ),
+          { code: 'api/network-error' }
+        );
+      }
       const nonce = generateCryptoNonce();
       pendingMobileNonce = nonce;
       try {

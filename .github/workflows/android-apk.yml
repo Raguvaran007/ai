@@ -6,7 +6,7 @@ on:
       api_base_url:
         description: 'HTTPS backend API URL for the Android app'
         required: false
-        default: 'https://vektor-a.ai.studio'
+        default: 'https://vektor-ai-workspa.ai.studio'
       app_id:
         description: 'Android package name (applicationId)'
         required: false
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || vars.VITE_API_BASE_URL || 'https://vektor-a.ai.studio' }}
+      VITE_API_BASE_URL: ${{ github.event.inputs.api_base_url || vars.VITE_API_BASE_URL || 'https://vektor-ai-workspa.ai.studio' }}
       VEKTOR_APP_ID: ${{ github.event.inputs.app_id || 'com.vektor.ai' }}
       ANDROID_COMPILE_SDK: '35'
       ANDROID_BUILD_TOOLS: '35.0.0'
