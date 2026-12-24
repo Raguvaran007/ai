@@ -119,7 +119,9 @@ export function MobileAuthBridge() {
         <img
           src="/vektor-icon.png"
           alt="Vektor AI"
-          className="mx-auto mb-4 h-12 w-12 rounded-2xl object-cover shadow-lg shadow-purple-600/20"
+          width={72}
+          height={72}
+          className="mx-auto mb-4 h-[72px] w-[72px] rounded-2xl object-cover shadow-lg shadow-purple-600/20"
         />
         <h1 className="font-display text-xl font-semibold">Vektor AI Sign-In</h1>
         <p className="mt-1.5 text-xs text-zinc-400">

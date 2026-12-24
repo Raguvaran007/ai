@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type ConfirmationResult, type User as FirebaseUser } from 'firebase/auth';
-import { MailCheck, WifiOff } from 'lucide-react';
+import { Loader2, MailCheck, WifiOff } from 'lucide-react';
+import { isNativePlatform } from './lib/api.ts';
 import {
   auth,
   authFetch,
@@ -50,6 +51,7 @@ import { AuthView } from './components/AuthView.tsx';
 import { ChatView } from './components/ChatView.tsx';
 import { CompanionView } from './components/CompanionView.tsx';
 import { DocumentsView } from './components/DocumentsView.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { ImagesView } from './components/ImagesView.tsx';
 import { InstallView } from './components/InstallView.tsx';
 import { MemoryView } from './components/MemoryView.tsx';
@@ -57,12 +59,13 @@ import { MobileAuthBridge } from './components/MobileAuthBridge.tsx';
 import { ProjectsView } from './components/ProjectsView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
+import { TasksView } from './components/TasksView.tsx';
 import { VoiceView } from './components/VoiceView.tsx';
 
 const DEFAULT_CONFIG: WorkspaceConfig = {
   appName: 'Vektor',
   logoText: 'V',
-  accentColor: '#8B5CF6',
+  accentColor: '#00D9FF',
   defaultModel: 'vektor-auto',
   defaultTheme: 'dark',
   memoryEnabled: true,
@@ -114,6 +117,7 @@ export default function App() {
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [activeConversation, setActiveConversation] = useState<ConversationItem | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -211,10 +215,11 @@ export default function App() {
     root.style.setProperty('--accent', accent);
   }, [preferences?.theme, preferences?.accentColor, config.defaultTheme, config.accentColor]);
 
-  const loadConversations = useCallback(async (q = '') => {
-    const url = q.trim()
-      ? `/api/conversations?q=${encodeURIComponent(q.trim())}`
-      : '/api/conversations';
+  const loadConversations = useCallback(async (q = '', archived = false) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    params.set('archived', archived ? 'true' : 'false');
+    const url = `/api/conversations?${params.toString()}`;
     try {
       const res = await authFetch(url);
       const parsed = await readJsonResponse<{ conversations?: ConversationItem[] }>(res, {
@@ -224,12 +229,12 @@ export default function App() {
       if (parsed.ok) {
         const rows: ConversationItem[] = parsed.data.conversations ?? [];
         setConversations(rows);
-        if (!q.trim() && userIdRef.current) {
+        if (!q.trim() && !archived && userIdRef.current) {
           cacheConversationsOffline(userIdRef.current, rows);
         }
       }
     } catch {
-      if (!q.trim() && userIdRef.current) {
+      if (!q.trim() && !archived && userIdRef.current) {
         const cached = await loadCachedConversations(userIdRef.current);
         if (cached.length > 0) setConversations(cached);
       }
@@ -380,21 +385,30 @@ export default function App() {
 
     const readyTimeout = window.setTimeout(() => {
       if (mounted) setAuthReady(true);
-    }, 6000);
+    }, 4000);
 
     // Handle returning redirect-based sign-in (web & mobile)
-    void handleAuthRedirectResult().then(({ credential, error }) => {
-      if (!mounted) return;
-      if (error) {
-        setAuthError(error);
-        setSigningIn(false);
-        setSigningInLabel(null);
-        setAuthReady(true);
-      } else if (credential?.user) {
-        freshSignInRef.current = true;
-        void syncUserSession(credential.user, { isFreshSignIn: true });
-      }
-    });
+    void handleAuthRedirectResult()
+      .then(({ credential, error }) => {
+        if (!mounted) return;
+        if (error) {
+          setAuthError(error);
+          setSigningIn(false);
+          setSigningInLabel(null);
+          setAuthReady(true);
+        } else if (credential?.user) {
+          freshSignInRef.current = true;
+          void syncUserSession(credential.user, { isFreshSignIn: true });
+        }
+      })
+      .catch((err) => {
+        console.warn('[Vektor Auth] Redirect result check skipped:', err);
+        if (mounted) {
+          setSigningIn(false);
+          setSigningInLabel(null);
+          setAuthReady(true);
+        }
+      });
 
     // Handle Capacitor Android Chrome Custom Tab deep-link callback
     void initNativeAuthDeepLinkListener({
@@ -415,43 +429,63 @@ export default function App() {
         setSigningInLabel(null);
         setAuthError(err);
       },
-    }).then((fn) => {
-      cleanupDeepLink = fn;
-    });
+    })
+      .then((fn) => {
+        cleanupDeepLink = fn;
+      })
+      .catch((err) => {
+        console.warn('[Vektor Auth] Deep-link listener skipped:', err);
+      });
 
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
-      if (!mounted) return;
+    let unsub: (() => void) | undefined;
+    try {
+      unsub = onAuthStateChanged(
+        auth,
+        (fbUser) => {
+          if (!mounted) return;
+          window.clearTimeout(readyTimeout);
+          if (!fbUser) {
+            syncingUidRef.current = null;
+            setPendingFirebaseUser(null);
+            setUser(null);
+            setPreferences(null);
+            setConversations([]);
+            setActiveConversation(null);
+            setMessages([]);
+            setDocuments([]);
+            setMemories([]);
+            setProjects([]);
+            setAuthReady(true);
+            return;
+          }
+          void syncUserSession(fbUser, { isFreshSignIn: freshSignInRef.current });
+        },
+        (err) => {
+          console.warn('[Vektor Auth] Auth listener error:', err);
+          if (!mounted) return;
+          window.clearTimeout(readyTimeout);
+          setAuthReady(true);
+        }
+      );
+    } catch (err) {
+      console.error('[Vektor Auth] Failed to subscribe to auth state:', err);
       window.clearTimeout(readyTimeout);
-      if (!fbUser) {
-        syncingUidRef.current = null;
-        setPendingFirebaseUser(null);
-        setUser(null);
-        setPreferences(null);
-        setConversations([]);
-        setActiveConversation(null);
-        setMessages([]);
-        setDocuments([]);
-        setMemories([]);
-        setProjects([]);
-        setAuthReady(true);
-        return;
-      }
-      void syncUserSession(fbUser, { isFreshSignIn: freshSignInRef.current });
-    });
+      setAuthReady(true);
+    }
 
     return () => {
       mounted = false;
       window.clearTimeout(readyTimeout);
-      unsub();
+      unsub?.();
       cleanupDeepLink?.();
     };
   }, [isMobileAuthBridge, syncUserSession]);
 
   useEffect(() => {
     if (!user) return;
-    const t = setTimeout(() => loadConversations(searchQuery), 220);
+    const t = setTimeout(() => loadConversations(searchQuery, showArchived), 220);
     return () => clearTimeout(t);
-  }, [searchQuery, user, loadConversations]);
+  }, [searchQuery, showArchived, user, loadConversations]);
 
   const handleGoogleSignIn = async (options?: { preferRedirect?: boolean }) => {
     setSigningIn(true);
@@ -718,9 +752,64 @@ export default function App() {
     }
   };
 
+  const handleTogglePinConversation = async (conv: ConversationItem) => {
+    try {
+      const res = await authFetch(`/api/conversations/${conv.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isPinned: !conv.isPinned }),
+      });
+      if (!res.ok) throw new Error('Pin toggle failed.');
+      await loadConversations(searchQuery, showArchived);
+      if (activeConversation?.id === conv.id) {
+        setActiveConversation((cur) => (cur ? { ...cur, isPinned: !conv.isPinned } : cur));
+      }
+      showToast(conv.isPinned ? 'Conversation unpinned.' : 'Conversation pinned.');
+    } catch {
+      showToast('Could not update pin state.', 'error');
+    }
+  };
+
+  const handleToggleArchiveConversation = async (conv: ConversationItem) => {
+    try {
+      const nextArchived = !conv.isArchived;
+      const res = await authFetch(`/api/conversations/${conv.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isArchived: nextArchived }),
+      });
+      if (!res.ok) throw new Error('Archive toggle failed.');
+      setConversations((prev) => prev.filter((c) => c.id !== conv.id));
+      if (activeConversation?.id === conv.id && nextArchived) {
+        setActiveConversation(null);
+        setMessages([]);
+      }
+      showToast(nextArchived ? 'Conversation archived.' : 'Conversation restored.');
+    } catch {
+      showToast('Could not update archive state.', 'error');
+    }
+  };
+
+  const handleBranchConversation = async (conv: ConversationItem) => {
+    try {
+      const res = await authFetch(`/api/conversations/${conv.id}/branch`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Branch failed.');
+      if (showArchived) setShowArchived(false);
+      await loadConversations(searchQuery, false);
+      if (data.conversation) {
+        await handleSelectConversation(data.conversation);
+      }
+      showToast('Conversation branched.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not branch conversation.', 'error');
+    }
+  };
+
   const handleConversationCreated = useCallback(
     async (convId: number) => {
-      await loadConversations(searchQuery);
+      await loadConversations(searchQuery, showArchived);
       try {
         const res = await authFetch(`/api/conversations/${convId}/messages`);
         if (res.ok) {
@@ -731,7 +820,7 @@ export default function App() {
         // ignore
       }
     },
-    [loadConversations, searchQuery]
+    [loadConversations, searchQuery, showArchived]
   );
 
   const handleUpdatePreference = async (patch: Partial<UserPreferences>) => {
@@ -768,13 +857,23 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 bg-[var(--bg-main)] text-sm text-[var(--text-secondary)]">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex h-full min-h-screen flex-col items-center justify-center gap-4 bg-[#030B16] text-sm text-[#BFD4EC]"
+      >
         <img
           src="/vektor-icon.png"
           alt={config.appName}
-          className="h-12 w-12 rounded-2xl object-cover shadow-lg shadow-purple-600/20"
+          width={72}
+          height={72}
+          className="h-[72px] w-[72px] rounded-2xl object-cover shadow-lg shadow-[#00D9FF]/20"
         />
-        <span>Loading {config.appName}…</span>
+        <div className="flex items-center gap-2.5 text-sm font-medium text-white">
+          <Loader2 className="h-4 w-4 animate-spin text-[#00D9FF]" />
+          <span>Loading {config.appName}…</span>
+        </div>
+        <span className="text-xs text-[#7E9AB8]">Checking your sign-in session…</span>
       </div>
     );
   }
@@ -824,6 +923,7 @@ export default function App() {
         searchQuery={searchQuery}
         conversations={conversations}
         activeConversationId={activeConversation?.id ?? null}
+        showArchived={showArchived}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNavigate={(next) => {
@@ -839,6 +939,10 @@ export default function App() {
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
         onDeleteConversation={handleDeleteConversation}
+        onToggleShowArchived={() => setShowArchived((v) => !v)}
+        onTogglePinConversation={handleTogglePinConversation}
+        onToggleArchiveConversation={handleToggleArchiveConversation}
+        onBranchConversation={handleBranchConversation}
         onSearchChange={setSearchQuery}
         onSwitchAccount={handleSwitchAccount}
         onSignOut={handleSignOut}
@@ -878,6 +982,7 @@ export default function App() {
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-hidden">
+        <ErrorBoundary key={view} sectionLabel={view} compact>
         {isChatView && (
           <ChatView
             config={{ ...config, accentColor: preferences.accentColor || config.accentColor }}
@@ -968,6 +1073,18 @@ export default function App() {
             onToast={showToast}
           />
         )}
+        {view === 'tasks' && (
+          <TasksView
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onRunInChat={(promptText) => {
+              setActiveConversation(null);
+              setMessages([]);
+              setPrefilledPrompt(promptText);
+              setView('chat');
+            }}
+            onToast={showToast}
+          />
+        )}
         {view === 'voice' && (
           <VoiceView
             preferences={preferences}
@@ -1014,6 +1131,7 @@ export default function App() {
             onToast={showToast}
           />
         )}
+        </ErrorBoundary>
         </div>
       </main>
 

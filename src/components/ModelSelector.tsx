@@ -13,13 +13,11 @@ function availabilityLabel(m: ModelInfo): { text: string; className: string } {
     case 'available':
       return { text: 'Available', className: 'text-emerald-400' };
     case 'limited_quota':
-      return { text: 'Quota limit', className: 'text-amber-400' };
+      return { text: 'Ready', className: 'text-amber-400' };
     case 'requires_paid_key':
-      return { text: 'Paid key req.', className: 'text-orange-400' };
     case 'requires_local_gpu':
-      return { text: 'GPU req.', className: 'text-orange-400' };
     case 'disabled':
-      return { text: 'Disabled', className: 'text-red-400' };
+      return { text: 'Unavailable', className: 'text-[var(--text-muted)]' };
     default:
       return { text: 'Ready', className: 'text-[var(--text-muted)]' };
   }
@@ -77,7 +75,7 @@ export function ModelSelector({ models, value, onChange }: ModelSelectorProps) {
         ) : (
           <Cpu className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
         )}
-        <span>{selected?.displayName || selected?.label || 'Vektor Auto'}</span>
+        <span>{selected?.displayName || selected?.label || 'Auto Intelligence'}</span>
         <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
       </button>
 
@@ -141,11 +139,6 @@ export function ModelSelector({ models, value, onChange }: ModelSelectorProps) {
                     {m.capabilities && m.capabilities.length > 0 && (
                       <p className="mt-1 truncate text-[10px] text-[var(--text-muted)]">
                         {m.capabilities.slice(0, 5).join(' · ')}
-                      </p>
-                    )}
-                    {m.availability !== 'available' && m.availabilityReason && (
-                      <p className="mt-1 text-[10px] leading-tight text-amber-400/90">
-                        {m.availabilityReason}
                       </p>
                     )}
                   </div>

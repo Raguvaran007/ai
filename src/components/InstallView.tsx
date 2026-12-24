@@ -14,7 +14,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall.ts';
-import { PUBLIC_WEB_APP_URL, resolveApiUrl } from '../lib/api.ts';
+import { PUBLIC_WEB_APP_URL, resolveApiUrl, sanitizeProductionBaseUrl } from '../lib/api.ts';
 import { publicApiFetch, readJsonResponse } from '../lib/firebase.ts';
 
 interface DistributionInfo {
@@ -102,7 +102,7 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
     void loadStatus();
   }, []);
 
-  const webUrl = dist?.webAppUrl || PUBLIC_WEB_APP_URL;
+  const webUrl = dist?.webAppUrl ? sanitizeProductionBaseUrl(dist.webAppUrl) : PUBLIC_WEB_APP_URL;
   const apkAvailable = Boolean(dist?.androidApk.available && dist?.androidApk.downloadUrl);
 
   const handleInstallWebApp = async () => {
@@ -167,7 +167,9 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
             <img
               src="/vektor-icon.png"
               alt="Vektor AI"
-              className="h-16 w-16 shrink-0 rounded-2xl border border-white/10 object-cover shadow-lg"
+              width={72}
+              height={72}
+              className="h-[72px] w-[72px] shrink-0 rounded-2xl border border-white/10 object-cover shadow-lg"
             />
             <div className="flex-1">
               <h2 className="font-display text-xl font-semibold tracking-tight text-white">
@@ -188,9 +190,9 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
           {/* 3 Primary Action Cards */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Open Web Application */}
-            <section className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#1b1c20] p-5">
+            <section className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
               <div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8b5cf6]/15 text-[#a78bfa]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-[var(--accent)]">
                   <Globe className="h-5 w-5" />
                 </div>
                 <h3 className="mt-4 font-display text-sm font-semibold text-white">
@@ -208,7 +210,7 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
                   <button
                     type="button"
                     onClick={onBack}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#8b5cf6] px-4 py-2.5 text-xs font-medium text-white hover:opacity-90 transition-opacity"
+                    className="btn-neon-cyan inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all"
                   >
                     <Laptop className="h-3.5 w-3.5" />
                     <span>Open Dashboard</span>
@@ -218,7 +220,7 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
                     href={webUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#8b5cf6] px-4 py-2.5 text-xs font-medium text-white hover:opacity-90 transition-opacity"
+                    className="btn-neon-cyan inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span>Open Web Application</span>
@@ -255,7 +257,7 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
                   <button
                     type="button"
                     onClick={() => void handleInstallWebApp()}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-medium text-white hover:bg-white/15 transition-colors"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-medium text-white hover:bg-white/15 transition-colors"
                   >
                     {isIOS ? <Share className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
                     <span>{isIOS ? 'Install on iOS' : 'Install Web App'}</span>

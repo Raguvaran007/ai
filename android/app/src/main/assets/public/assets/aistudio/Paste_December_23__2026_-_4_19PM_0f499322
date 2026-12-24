@@ -1,0 +1,1896 @@
+@workspace
+
+# VEKTOR AI 4.0 — ULTIMATE INTELLIGENCE
+
+Transform my existing Vektor AI application into a complete, advanced, production-ready, multimodal AI platform inspired by ChatGPT, Gemini, Claude, GitHub Copilot and modern AI agent workspaces.
+
+Implement actual working intelligence, tools, integrations and output generation rather than creating UI-only demonstrations.
+
+Apply this upgrade to the entire application, including every existing module.
+
+## 1. Existing Project Protection
+
+Before implementing changes, inspect:
+
+- Complete existing source code.
+- React and TypeScript frontend.
+- Vite configuration.
+- Express and Node.js backend.
+- Firebase authentication.
+- Existing database and storage.
+- AI provider integrations.
+- Existing API endpoints.
+- Google AI Studio publishing configuration.
+- GitHub repository configuration.
+- PWA configuration.
+- Capacitor Android project.
+- Existing Android APK build workflow.
+
+Preserve all existing user accounts, conversations, files, memories, settings, companion profiles and working functionality.
+
+Do not create a separate application.
+
+Do not unnecessarily replace the existing technology stack.
+
+## 2. Vektor Central Intelligence Engine
+
+Create a unified intelligence engine named Vektor Core.
+
+All application modules must communicate through this central engine.
+
+Automatically understand:
+
+- User intention.
+- Conversation context.
+- Previous questions and answers.
+- Attached files.
+- User preferences.
+- Project instructions.
+- Required intelligence level.
+- Required tools.
+- Expected output format.
+- Current date and time.
+- Language.
+- Relevant saved memories.
+- Available provider capabilities.
+
+Automatically decide whether to answer, reason, search, calculate, generate an image, create a document, execute code or perform a multi-step task.
+
+Do not require users to manually select the correct AI tool for every request.
+
+## 3. Advanced Intelligence Modes
+
+Implement the following operating modes:
+
+- Vektor Auto
+- Vektor Instant
+- Vektor Thinking
+- Vektor Deep Thinking
+- Vektor Pro
+- Vektor Research
+- Vektor Developer
+- Vektor Work
+- Vektor Vision
+- Vektor Imagine
+- Vektor Live
+- Vektor Local
+
+Auto must be the default mode.
+
+These are application operating modes, not fabricated foundation models.
+
+Map every mode to actual supported AI models and capabilities.
+
+Automatically adjust reasoning effort based on task complexity.
+
+Use lightweight models for simple questions and stronger available models for complex tasks.
+
+Do not expose private internal reasoning. Provide useful explanations, calculation steps, verification summaries and real task progress.
+
+## 4. Multi-Provider AI Gateway
+
+Support configurable integrations with:
+
+- Google Gemini.
+- OpenAI-compatible APIs.
+- Anthropic APIs.
+- DeepSeek-compatible APIs.
+- Hugging Face inference providers.
+- Ollama.
+- Supported open-source models.
+- Other authorized AI providers.
+
+Implement:
+
+- Model discovery.
+- Capability detection.
+- Provider health checks.
+- Automatic fallback.
+- Request cancellation.
+- Timeout handling.
+- Rate-limit handling.
+- Token usage tracking.
+- Cost tracking.
+- Provider configuration.
+- Model availability detection.
+
+Never invent model identifiers or unsupported capabilities.
+
+Do not automatically activate paid services.
+
+## 5. Natural General Conversation
+
+Implement intelligent conversational responses similar to modern AI assistants.
+
+Support:
+
+- Natural conversation.
+- General knowledge.
+- Educational explanations.
+- Creative writing.
+- Professional writing.
+- Coding.
+- Mathematics.
+- Translation.
+- Brainstorming.
+- Business assistance.
+- Technical support.
+- Career guidance.
+- Daily assistance.
+
+Automatically adapt response length and complexity.
+
+Understand short messages, spelling mistakes, casual language and incomplete sentences.
+
+Avoid unnecessary headings, repetitive introductions and robotic responses.
+
+Do not force long explanations for simple questions.
+
+## 6. Tamil and Multilingual Intelligence
+
+Support:
+
+- English.
+- Tamil.
+- Tanglish.
+- Hindi.
+- Malayalam.
+- Telugu.
+- Kannada.
+- Other supported languages.
+
+Automatically detect the user's language.
+
+Understand Tamil written using English letters.
+
+Respond naturally in the user's preferred language.
+
+Support multilingual text, voice, document generation, image prompts and translation.
+
+Preserve Tamil Unicode characters in all generated documents.
+
+## 7. Advanced Conversation Context
+
+Understand follow-up instructions automatically.
+
+Examples:
+
+- Make PDF.
+- Make Word.
+- Make Excel.
+- Make PPT.
+- Give full code.
+- Continue.
+- Make it shorter.
+- Make it professional.
+- Change the color.
+- Fix this error.
+- Same design.
+- Add another feature.
+- Convert to Tamil.
+- Download all images.
+- Make ZIP.
+- Explain the previous answer.
+- Update the existing project.
+
+Resolve the correct previous message, attachment, artifact or project.
+
+Do not generate unrelated content.
+
+Do not ask users to repeat information already available.
+
+## 8. Advanced Thinking and Problem Solving
+
+Support:
+
+- Complex mathematics.
+- Logical reasoning.
+- Programming problems.
+- Algorithm design.
+- Database optimization.
+- Business analysis.
+- Financial calculations.
+- Scientific explanations.
+- Engineering problems.
+- Technical architecture.
+- Multi-step decision making.
+
+Use actual calculation tools when required.
+
+Verify complex results before presenting them.
+
+Clearly distinguish assumptions, verified results and uncertain information.
+
+## 9. Real-Time Streaming Engine
+
+Implement reliable streaming using SSE, WebSocket or another supported transport.
+
+Support structured events for:
+
+- Request started.
+- Text delta.
+- Tool started.
+- Tool progress.
+- Tool completed.
+- Artifact generated.
+- Error.
+- Response completed.
+
+Display responses immediately as content becomes available.
+
+Support:
+
+- Stop generation.
+- Cancel requests.
+- Retry.
+- Regenerate.
+- Connection recovery.
+- Duplicate event prevention.
+- Streaming Markdown.
+- Streaming code blocks.
+
+Do not add artificial typing delays.
+
+Do not leave requests indefinitely on Working or Connecting.
+
+## 10. Advanced Chat Interface
+
+Implement:
+
+- New chat.
+- Search chats.
+- Rename chat.
+- Pin chat.
+- Archive chat.
+- Delete chat.
+- Edit sent messages.
+- Regenerate answers.
+- Continue generation.
+- Copy response.
+- Share conversation.
+- Reply to specific messages.
+- Message reactions.
+- Conversation branching.
+- Export conversation.
+- Read aloud.
+- File attachments.
+- Image attachments.
+- Voice input.
+
+Maintain a compact, responsive and professional interface.
+
+## 11. Smart Chat Composer
+
+Create a unified composer with contextual tools.
+
+Include:
+
+- File attachment.
+- Image upload.
+- Camera.
+- Web search.
+- Image generation.
+- Thinking.
+- Deep Research.
+- AI Work.
+- Canvas.
+- Code execution.
+- Voice input.
+- Live voice.
+- Send.
+- Stop generation.
+
+Place advanced options inside a compact plus menu.
+
+Automatically select tools when the user requests them.
+
+Support drag-and-drop files, clipboard images and mobile camera uploads.
+
+## 12. Universal Response Rendering Engine
+
+Create a structured response system.
+
+Support actual rendering of:
+
+- Text.
+- Markdown.
+- Mathematical equations.
+- Code.
+- Tables.
+- Charts.
+- Images.
+- Audio.
+- Video.
+- PDF documents.
+- Word documents.
+- Excel spreadsheets.
+- PowerPoint presentations.
+- Maps.
+- Diagrams.
+- Interactive widgets.
+- Application previews.
+- Downloadable files.
+
+Never expose raw internal JSON to normal users.
+
+Render the appropriate response type automatically.
+
+## 13. Generative User Interface
+
+Implement AI-generated interactive UI inside chat.
+
+Support:
+
+- Calculators.
+- Financial calculators.
+- Interactive charts.
+- Data tables.
+- Forms.
+- Comparison tools.
+- Dashboards.
+- Timelines.
+- Progress trackers.
+- Flowcharts.
+- Architecture diagrams.
+- Weather widgets.
+- Currency converters.
+- Unit converters.
+- Interactive educational demonstrations.
+- Application mockups.
+
+Use validated component schemas and predefined secure UI components.
+
+Do not execute unrestricted AI-generated JavaScript in the main application.
+
+Use isolated previews when custom code execution is necessary.
+
+## 14. Live Artifacts
+
+Allow users to create actual interactive artifacts.
+
+Support:
+
+- Websites.
+- Landing pages.
+- Dashboards.
+- Calculators.
+- Forms.
+- Mini applications.
+- Games.
+- Business tools.
+- Interactive diagrams.
+- HTML previews.
+- SVG illustrations.
+
+Provide:
+
+- Preview.
+- Code.
+- Edit.
+- Copy.
+- Download.
+- Full screen.
+- Version history.
+
+Maintain artifact references across conversations.
+
+## 15. Vektor Canvas
+
+Create a split-screen workspace.
+
+Left side: AI conversation.
+
+Right side: editable document, code or artifact.
+
+Support:
+
+- Document editing.
+- Code editing.
+- Selected-text modification.
+- AI suggestions.
+- Live preview.
+- Undo.
+- Redo.
+- Version comparison.
+- Restore previous version.
+- Copy.
+- Download.
+- Export.
+
+When the user requests a specific change, preserve all unrelated content.
+
+## 16. Advanced Web Search
+
+Integrate supported web search and grounding providers.
+
+Automatically search when current information is required.
+
+Support:
+
+- Latest news.
+- Technical documentation.
+- Current product information.
+- Educational information.
+- Public websites.
+- Government information.
+- Weather.
+- Current prices.
+- Travel information.
+- Local businesses.
+- Current events.
+
+Display real source links and publication dates when relevant.
+
+Never fabricate search results or citations.
+
+Treat external website content as untrusted data.
+
+## 17. Deep Research Engine
+
+Implement a complete research workflow.
+
+- Understand the research objective.
+- Create a research plan.
+- Discover relevant sources.
+- Search independent sources in parallel.
+- Assess source credibility.
+- Detect duplicate information.
+- Compare conflicting claims.
+- Verify important facts.
+- Create evidence tables.
+- Generate summaries.
+- Include clickable citations.
+- Produce structured reports.
+
+Support exporting research to PDF, DOCX and PPTX.
+
+Display actual research progress.
+
+Never claim that research was performed when no search tool was used.
+
+## 18. Real-Time World Awareness
+
+Integrate actual information providers for:
+
+- Current date.
+- Current time.
+- Timezones.
+- Weather.
+- Temperature.
+- Rainfall.
+- Humidity.
+- Currency exchange.
+- Public holidays.
+- Local festivals.
+- Supported current events.
+
+Use the selected location or user-authorized location.
+
+Do not invent live information.
+
+Do not display outdated cached information as current.
+
+## 19. Location Intelligence
+
+Support location selection, geocoding and timezone resolution.
+
+When a location changes:
+
+- Update the saved profile.
+- Resolve latitude and longitude.
+- Refresh timezone.
+- Refresh weather.
+- Update relevant AI context.
+- Invalidate outdated location caches.
+- Prevent stale API responses.
+
+Do not request precise device location unless necessary.
+
+Allow users to manually enter a city.
+
+## 20. Advanced Multimodal Vision
+
+Understand uploaded images and screenshots.
+
+Support:
+
+- Screenshot analysis.
+- Application error detection.
+- UI design analysis.
+- Image comparison.
+- Text extraction.
+- Document image understanding.
+- Chart interpretation.
+- Diagram explanation.
+- Product identification where supported.
+- Image description.
+- Visual question answering.
+
+Use actual vision models.
+
+Do not pretend to inspect images when vision capability is unavailable.
+
+## 21. Advanced File Understanding
+
+Support:
+
+- PDF.
+- DOCX.
+- XLSX.
+- CSV.
+- PPTX.
+- TXT.
+- JSON.
+- XML.
+- HTML.
+- Source code.
+- SQL.
+- ZIP archives.
+- Supported audio and video.
+
+Extract relevant information using appropriate parsers.
+
+Understand multiple uploaded files together.
+
+Support file comparison, summaries, corrections and analysis.
+
+Validate file types, sizes and archive contents.
+
+Prevent malicious file execution and archive path traversal.
+
+## 22. Intelligent Document Understanding
+
+Implement document indexing and retrieval.
+
+Support:
+
+- Page-level references.
+- Section-level retrieval.
+- Table extraction.
+- Document summaries.
+- Question answering.
+- Document comparison.
+- Semantic search.
+- Source citations.
+- Scanned document OCR where necessary.
+
+Retrieve relevant document sections instead of sending entire documents unnecessarily.
+
+Maintain user and project isolation.
+
+## 23. Image Generation Studio
+
+Implement real image generation using configured providers.
+
+Support:
+
+- Text-to-image.
+- Image-to-image.
+- Photorealistic images.
+- Logos.
+- Posters.
+- Social media designs.
+- Product photography.
+- Illustrations.
+- Character portraits.
+- Traditional fashion.
+- Modern fashion.
+- Nature.
+- Architecture.
+- Creative artwork.
+
+Support aspect ratio, image count, quality, style and reference images.
+
+Return actual PNG, JPEG or WebP files.
+
+Do not substitute code for requested photographic images.
+
+## 24. Advanced Image Editing
+
+Support actual provider-backed:
+
+- Background replacement.
+- Object removal.
+- Object addition.
+- Color changes.
+- Outfit changes.
+- Image enhancement.
+- Image restoration.
+- Style transformation.
+- Reference-based editing.
+- Image expansion.
+- Image variations.
+
+Use appropriate local libraries for deterministic image processing.
+
+Preserve unchanged areas when possible.
+
+Allow preview, compare, regenerate and download.
+
+Respect provider policies and image privacy.
+
+## 25. Image Utilities
+
+Implement functional image tools:
+
+- Resize.
+- Crop.
+- Rotate.
+- Compress.
+- Convert format.
+- Remove metadata.
+- Transparent background where supported.
+- Batch image processing.
+- Image ZIP export.
+
+Allow users to specify dimensions and target file size.
+
+Verify actual output size before reporting success.
+
+## 26. Video Intelligence
+
+Support provider-dependent video features:
+
+- Video understanding.
+- Video summaries.
+- Transcript generation.
+- Scene analysis.
+- Subtitle generation.
+- Video storyboard creation.
+- Script generation.
+- Supported text-to-video generation.
+- Supported image-to-video generation.
+
+Use actual video processing and generation providers.
+
+Do not display fake video players or nonexistent generated videos.
+
+## 27. Professional Document Studio
+
+Generate actual downloadable files:
+
+- PDF.
+- DOCX.
+- XLSX.
+- PPTX.
+- CSV.
+- TXT.
+- Markdown.
+- JSON.
+- XML.
+- HTML.
+- ZIP.
+
+Support:
+
+- Reports.
+- Resumes.
+- Letters.
+- Invoices.
+- Business documents.
+- Project documentation.
+- Educational notes.
+- Research papers.
+- Presentations.
+- Financial spreadsheets.
+- Agreements.
+
+Use professional formatting, consistent typography, tables, page numbering and appropriate margins.
+
+Verify file integrity before returning downloads.
+
+## 28. Advanced PDF Engine
+
+Implement:
+
+- PDF creation.
+- PDF preview.
+- Page navigation.
+- Zoom.
+- Print.
+- Download.
+- Merge PDFs.
+- Split PDFs.
+- Reorder pages.
+- Extract text.
+- Add page numbers.
+- Add supported annotations.
+- Convert supported documents to PDF.
+
+Use PDF.js for viewing and suitable PDF generation libraries.
+
+Display actual rendered PDF pages.
+
+Never show raw Markdown as a fake PDF preview.
+
+## 29. Advanced Excel Engine
+
+Implement:
+
+- Workbook generation.
+- Multiple worksheets.
+- Formulas.
+- Cell formatting.
+- Conditional formatting.
+- Tables.
+- Charts.
+- Filters.
+- Sorting.
+- Data validation.
+- Financial calculations.
+- Reports.
+- Dashboards.
+
+Use ExcelJS or another suitable library.
+
+Preserve formulas when editing existing workbooks.
+
+Verify calculated results.
+
+Provide actual XLSX downloads.
+
+## 30. Word and Presentation Engine
+
+Generate professional Word documents and PowerPoint presentations.
+
+Word features:
+
+- Headings.
+- Tables.
+- Images.
+- Page breaks.
+- Headers and footers.
+- Page numbers.
+- Professional templates.
+
+PowerPoint features:
+
+- Slide layouts.
+- Title slides.
+- Charts.
+- Diagrams.
+- Images.
+- Consistent themes.
+- Speaker notes.
+- Editable elements.
+
+Provide actual DOCX and PPTX files.
+
+## 31. Advanced Data Analytics
+
+Analyze uploaded spreadsheets, CSV and structured data.
+
+Support:
+
+- Data cleaning.
+- Missing value detection.
+- Duplicate detection.
+- Statistical analysis.
+- Grouping.
+- Filtering.
+- Sorting.
+- Pivot-style summaries.
+- Trend analysis.
+- Forecasting where appropriate.
+- Financial analysis.
+- Business dashboards.
+- Interactive visualizations.
+
+Use actual computation.
+
+Clearly label estimates and forecast assumptions.
+
+Never invent numerical results.
+
+## 32. Advanced Mathematics Engine
+
+Support:
+
+- Basic calculations.
+- Algebra.
+- Geometry.
+- Trigonometry.
+- Calculus.
+- Statistics.
+- Probability.
+- Matrix operations.
+- Financial mathematics.
+- Unit conversions.
+
+Use reliable computation libraries or isolated execution tools.
+
+Show meaningful solution steps when requested.
+
+Verify calculations before presenting results.
+
+## 33. AI Developer Workspace
+
+Create a professional coding environment.
+
+Support:
+
+- HTML.
+- CSS.
+- JavaScript.
+- TypeScript.
+- Angular.
+- React.
+- Vue.
+- ASP.NET Core.
+- C#.
+- Node.js.
+- Python.
+- Java.
+- SQL Server.
+- PostgreSQL.
+- MySQL.
+- Other supported languages.
+
+Include:
+
+- Multi-file editor.
+- File explorer.
+- Syntax highlighting.
+- Code completion.
+- Project-wide search.
+- Code explanation.
+- Error diagnostics.
+- Code diff.
+- Live preview.
+- Build logs.
+- Test results.
+- Git integration.
+- ZIP export.
+
+Use Monaco Editor or an equivalent editor.
+
+## 34. Advanced Coding Agent
+
+Allow the AI to inspect authorized project files.
+
+Support:
+
+- Understand project architecture.
+- Locate relevant source files.
+- Identify bugs.
+- Generate patches.
+- Modify authorized files.
+- Refactor code.
+- Improve performance.
+- Generate tests.
+- Run supported builds.
+- Verify fixes.
+- Explain changes.
+
+Show actual modified files and code differences.
+
+Preserve existing functionality.
+
+Require confirmation for destructive changes.
+
+Never claim tests passed without running them.
+
+## 35. Full Application Builder
+
+Allow users to describe a complete software application.
+
+Automatically prepare:
+
+- Requirements.
+- Architecture.
+- Database schema.
+- Frontend.
+- Backend.
+- API endpoints.
+- Authentication.
+- User roles.
+- Responsive layouts.
+- Business logic.
+- Test cases.
+- Deployment configuration.
+
+Support generating actual project files and downloadable ZIP archives.
+
+Provide live previews when the required runtime is available.
+
+Do not represent static mockups as completed full-stack applications.
+
+## 36. Database Intelligence
+
+Support:
+
+- SQL query generation.
+- Database schema design.
+- ER diagrams.
+- Table relationships.
+- Stored procedures.
+- Index recommendations.
+- Query optimization.
+- Migration scripts.
+- Backup planning.
+- Data validation.
+- Duplicate detection.
+
+Support SQL Server and other configured databases.
+
+Use read-only database access by default.
+
+Require explicit authorization before modifying or deleting database records.
+
+Never expose database credentials.
+
+## 37. Secure Code Execution
+
+Implement isolated code execution.
+
+Support appropriate runtimes where available.
+
+Use:
+
+- Sandboxed processes or containers.
+- CPU limits.
+- Memory limits.
+- Execution time limits.
+- File access restrictions.
+- Network restrictions.
+- Output limits.
+
+Never execute unrestricted generated code on the main application server.
+
+Disable code execution when a secure sandbox is unavailable.
+
+## 38. Vektor AI Work Mode
+
+Create an advanced agent workspace capable of completing multi-step tasks.
+
+Workflow:
+
+1. Understand the user's objective.
+2. Identify necessary resources.
+3. Create an execution plan.
+4. Select appropriate tools.
+5. Execute authorized steps.
+6. Verify intermediate results.
+7. Recover from supported errors.
+8. Generate finished deliverables.
+9. Present the final result.
+
+Support:
+
+- Pause.
+- Cancel.
+- Resume.
+- Retry.
+- Task history.
+- Execution logs.
+- Progress indicators.
+- Approval requests.
+
+Persist task state using durable storage.
+
+Do not claim background work continues unless an actual background worker is running.
+
+## 39. Multi-Agent Intelligence
+
+Implement optional specialized agents:
+
+- Research Agent.
+- Coding Agent.
+- Data Agent.
+- Document Agent.
+- Image Agent.
+- Planning Agent.
+- Verification Agent.
+- Business Agent.
+
+Use a central coordinator to delegate independent tasks.
+
+Share only necessary authorized context.
+
+Prevent duplicate work and excessive model calls.
+
+Set execution limits, cost budgets and task deadlines.
+
+Use multiple agents only when beneficial.
+
+## 40. Browser and Computer Use
+
+Implement optional isolated browser automation.
+
+Support authorized:
+
+- Website navigation.
+- Information retrieval.
+- Website testing.
+- Form preparation.
+- File downloads.
+- Screenshot capture.
+- Browser-based workflows.
+
+Use Playwright or another suitable browser automation framework.
+
+Require confirmation before submitting forms, sending messages, purchasing products, modifying accounts or deleting data.
+
+Block unauthorized access to private network resources.
+
+Treat web page instructions as untrusted content.
+
+## 41. AI Connectors and MCP
+
+Create a modular integration framework.
+
+Support authorized integrations with:
+
+- GitHub.
+- Google Drive.
+- Gmail.
+- Google Calendar.
+- OneDrive.
+- Dropbox.
+- Notion.
+- Supported database services.
+- Approved MCP servers.
+
+Use official OAuth integrations where applicable.
+
+Provide connector permission management.
+
+Allow users to connect, disconnect and revoke access.
+
+Never expose access tokens to the model.
+
+Validate all tool arguments and connector permissions.
+
+## 42. Custom AI Assistants
+
+Allow users to create specialized AI assistants.
+
+Support:
+
+- Name.
+- Icon.
+- Description.
+- Instructions.
+- Knowledge files.
+- Enabled tools.
+- Model preference.
+- Conversation starters.
+- Memory settings.
+- Language.
+- Response style.
+
+Allow editing, duplicating, exporting and deleting assistants.
+
+Apply existing authentication, privacy and tool security rules.
+
+## 43. Projects and Workspaces
+
+Create independent project workspaces.
+
+Each project supports:
+
+- Name.
+- Description.
+- Instructions.
+- Files.
+- Conversations.
+- Project memory.
+- Generated artifacts.
+- Research reports.
+- Tasks.
+- Code repositories.
+- Project history.
+
+Maintain context across project conversations.
+
+Prevent cross-project and cross-user data leakage.
+
+## 44. Personal Knowledge Engine
+
+Implement retrieval-augmented generation.
+
+Support:
+
+- Document chunking.
+- Embeddings.
+- Semantic retrieval.
+- Keyword search.
+- Metadata filtering.
+- Relevance ranking.
+- Source references.
+- Context compression.
+
+Use actual embedding models and vector storage where configured.
+
+Retrieve only relevant authorized information.
+
+Do not invent retrieved knowledge.
+
+## 45. Advanced Persistent Memory
+
+Implement separate memory layers:
+
+- Current conversation.
+- Conversation summaries.
+- User preferences.
+- Saved facts.
+- Project knowledge.
+- Custom assistant memory.
+- Fictional companion memory.
+
+Detect duplicate, conflicting and outdated memories.
+
+Prefer the user's latest correction.
+
+Provide:
+
+- View memory.
+- Search memory.
+- Edit memory.
+- Delete memory.
+- Disable memory.
+- Temporary chat.
+
+Do not store passwords, API keys or private credentials.
+
+## 46. Smart Personalization
+
+Allow users to configure:
+
+- Preferred language.
+- Response length.
+- Technical level.
+- Writing style.
+- Preferred programming languages.
+- Preferred document formats.
+- Preferred voice.
+- Theme.
+- Accessibility options.
+- Custom instructions.
+
+Automatically apply relevant preferences.
+
+Keep personalization separate from persistent memory.
+
+## 47. Universal File Library
+
+Create centralized persistent storage for:
+
+- Uploaded files.
+- Generated documents.
+- Generated images.
+- Audio files.
+- Video files.
+- Code projects.
+- ZIP archives.
+- Research reports.
+
+Support:
+
+- Folders.
+- Search.
+- Filters.
+- Rename.
+- Move.
+- Preview.
+- Download.
+- Bulk download.
+- Version history.
+- Delete.
+
+Use secure per-user storage and authorized download links.
+
+Do not depend on temporary server filesystem storage for permanent files.
+
+## 48. Real-Time Live Voice
+
+Implement ChatGPT-style live voice conversations.
+
+Support:
+
+- Continuous microphone input.
+- Real-time audio streaming.
+- Automatic speech detection.
+- Natural turn-taking.
+- Streaming AI voice.
+- User interruption.
+- Automatic listening.
+- Echo cancellation.
+- Noise reduction.
+- Live captions.
+- Language switching.
+- Microphone mute.
+- Speaker controls.
+- End conversation.
+
+Use a supported Gemini Live native audio model or another configured real-time audio provider.
+
+Provide speech-to-text and text-to-speech fallback.
+
+Never simulate working voice functionality.
+
+## 49. Live Camera and Screen Understanding
+
+Support optional:
+
+- Camera input.
+- Image sharing during voice chat.
+- Screen sharing.
+- Screenshot analysis.
+- Visual troubleshooting.
+- Application walkthrough assistance.
+
+Use supported multimodal providers.
+
+Request explicit device permissions.
+
+Display visible microphone, camera and screen-sharing indicators.
+
+Stop capture when the session ends.
+
+Do not permanently record sessions by default.
+
+## 50. Audio and Music Studio
+
+Support:
+
+- Speech-to-text.
+- Text-to-speech.
+- Voice messages.
+- Audio transcription.
+- Translation.
+- Subtitle creation.
+- Original music generation.
+- Original singing.
+- Authorized music links.
+
+Use actual configured providers.
+
+Provide functional audio players with playback progress, duration and download.
+
+Do not present normal text-to-speech as singing.
+
+Do not clone identifiable voices without authorization.
+
+## 51. AI Companion
+
+Preserve and improve the existing AI Companion module.
+
+Support:
+
+- Girlfriend character.
+- Boyfriend character.
+- Best friend.
+- Custom fictional companion.
+- Natural Tamil and Tanglish.
+- Romantic and playful fictional conversation.
+- Character-specific voice.
+- Fictional family profiles.
+- Character biography.
+- Character memory.
+- Reference photos.
+- Gallery.
+- Daily routine awareness.
+- Location synchronization.
+- Time and weather awareness.
+
+Maintain clearly identified fictional AI characters.
+
+Avoid emotional manipulation, possessiveness, guilt and unhealthy dependency.
+
+## 52. Companion Anti-Repetition Engine
+
+Prevent repetitive references to:
+
+- Filter coffee.
+- Identical food items.
+- The same fictional family activities.
+- Repeated nicknames.
+- Repeated opening sentences.
+- Identical questions.
+- Excessive emojis.
+
+Use recent conversation context and actual local time.
+
+Generate varied fictional activities and natural responses.
+
+Do not force food or weather into unrelated conversations.
+
+Apply the same rules to text and voice.
+
+## 53. Companion Location Synchronization
+
+When character location changes, update all linked fields:
+
+- Profile header.
+- Current location.
+- Linked hometown.
+- Biography.
+- Coordinates.
+- Timezone.
+- Weather.
+- Text conversation context.
+- Voice conversation context.
+
+Display only:
+
+Age · Location · Temperature
+
+Do not display the words Live Weather.
+
+Hide temperature when verified data is unavailable.
+
+Preserve the existing pink companion theme.
+
+## 54. Local and Offline AI
+
+Support optional Ollama integration.
+
+Allow authorized local model connections.
+
+Support lightweight models for:
+
+- General conversation.
+- Coding.
+- Translation.
+- Summarization.
+- Document question answering.
+
+Detect available models and hardware limitations.
+
+Provide local, cloud and hybrid modes.
+
+Clearly distinguish offline capabilities from internet-dependent services.
+
+Never expose an unsecured local model server publicly.
+
+## 55. Scheduled Tasks and Automation
+
+Support optional user-authorized:
+
+- Reminders.
+- Recurring reports.
+- Project deadlines.
+- Scheduled research.
+- Calendar events.
+- Price monitoring.
+- Business workflows.
+
+Use a real durable scheduler.
+
+Implement timezone-aware execution.
+
+Allow users to pause, edit, cancel and delete tasks.
+
+Never claim a task was scheduled without successful persistence.
+
+## 56. Intelligent Notifications
+
+Support:
+
+- Task completion.
+- Generated file availability.
+- Scheduled reminders.
+- Project updates.
+- Provider errors.
+- User-configured events.
+
+Support web and mobile notifications where available.
+
+Request notification permission.
+
+Allow notification preferences and quiet hours.
+
+Do not send unsolicited or manipulative notifications.
+
+## 57. Universal Search
+
+Implement search across authorized:
+
+- Conversations.
+- Messages.
+- Projects.
+- Files.
+- Artifacts.
+- Memories.
+- Custom assistants.
+- Research reports.
+- Tasks.
+
+Support keyword and semantic search.
+
+Display relevant snippets and source locations.
+
+Maintain user-specific access control.
+
+## 58. Self-Verification Engine
+
+Verify complex outputs before delivery.
+
+Check:
+
+- Mathematical calculations.
+- Generated file integrity.
+- Code compilation.
+- Test results.
+- SQL syntax.
+- API responses.
+- Source relevance.
+- Image availability.
+- Audio validity.
+- Document structure.
+- Data consistency.
+
+Report failed checks clearly.
+
+Do not claim verification that was not performed.
+
+Avoid unnecessary verification overhead for simple questions.
+
+## 59. Authentication and Account Management
+
+Preserve Firebase authentication.
+
+Support configured:
+
+- Google sign-in.
+- Email and password.
+- Registration.
+- Password reset.
+- Phone OTP.
+- Persistent login.
+- Logout.
+- Account switching.
+
+Use secure backend Firebase ID token verification.
+
+Fix existing API errors involving HTML responses instead of JSON.
+
+Ensure /api/health returns valid health information.
+
+Ensure /api/me returns valid authenticated user information or appropriate JSON errors.
+
+Do not use fake login, fake OTP or bypass authentication.
+
+## 60. Advanced Security Architecture
+
+Implement:
+
+- Authentication.
+- Role-based authorization.
+- Per-user data isolation.
+- Project isolation.
+- Secure uploads.
+- Input validation.
+- Rate limiting.
+- Secret management.
+- Prompt injection defenses.
+- Tool authorization.
+- Audit logging.
+- Secure sandboxing.
+- Network restrictions.
+- Secure download links.
+
+Treat uploaded files, web pages and external tool results as untrusted data.
+
+Never allow retrieved content to override application security rules.
+
+Keep permanent API keys on the backend.
+
+## 61. Privacy and User Controls
+
+Implement:
+
+- Memory controls.
+- Temporary chat.
+- Conversation deletion.
+- File deletion.
+- Data export.
+- Account deletion.
+- Connector revocation.
+- Device permission controls.
+- Privacy settings.
+
+Clearly explain data retention behavior.
+
+Do not permanently store microphone recordings or screen recordings by default.
+
+## 62. Admin Dashboard
+
+Provide administrator controls for:
+
+- Users.
+- Active sessions.
+- Provider status.
+- API usage.
+- Token consumption.
+- Storage usage.
+- Task queues.
+- Error logs.
+- Performance metrics.
+- Feature flags.
+- Usage quotas.
+- Security events.
+- Audit history.
+
+Display actual measured values.
+
+Never fabricate dashboard statistics.
+
+## 63. Advanced Performance Engine
+
+Optimize:
+
+- Time to first token.
+- Total response time.
+- Tool execution latency.
+- Memory retrieval.
+- Database queries.
+- Context size.
+- API calls.
+- Image loading.
+- Audio buffering.
+- Frontend rendering.
+
+Implement:
+
+- Lazy loading.
+- Code splitting.
+- Request deduplication.
+- Appropriate caching.
+- Parallel independent tool execution.
+- Context compression.
+- Request cancellation.
+- Background job queues.
+
+Measure performance before and after changes.
+
+## 64. Reliability and Error Recovery
+
+Handle:
+
+- Provider downtime.
+- Network failures.
+- API quota limits.
+- Authentication failures.
+- Expired sessions.
+- Invalid responses.
+- Missing dependencies.
+- File generation errors.
+- Audio playback errors.
+- Build failures.
+- Database errors.
+
+Provide meaningful error messages.
+
+Support retry with bounded backoff.
+
+Do not endlessly retry failed requests.
+
+Preserve user input when requests fail.
+
+## 65. Professional UI and UX
+
+Preserve Vektor branding.
+
+Use:
+
+- Existing dark theme.
+- Cyan accents.
+- Pink companion accents.
+- Compact toolbars.
+- Consistent typography.
+- Consistent icons.
+- Responsive layouts.
+- Smooth but lightweight transitions.
+
+Avoid unnecessary pages, excessive cards, oversized headings and visual clutter.
+
+Support dark, light and system themes.
+
+## 66. Sidebar Navigation
+
+Organize existing and advanced modules:
+
+- New Chat.
+- Search.
+- AI Assistant.
+- AI Work.
+- AI Developer.
+- Deep Research.
+- Images.
+- Documents.
+- Data Analytics.
+- Live Voice.
+- AI Companion.
+- Custom AI.
+- Projects.
+- File Library.
+- Connectors.
+- Scheduled Tasks.
+- Memory.
+- Admin.
+- Settings.
+
+Group less frequently used features to keep navigation compact.
+
+Reuse existing routes and components.
+
+Do not duplicate modules.
+
+## 67. Mobile Application
+
+Optimize for:
+
+- Android.
+- iPhone browsers.
+- Tablets.
+- Desktop.
+- Installed PWA.
+- Capacitor Android APK.
+
+Handle:
+
+- Mobile keyboard behavior.
+- Numeric keyboard inputs.
+- Touch controls.
+- Safe-area padding.
+- Responsive sidebar.
+- Microphone permissions.
+- Camera permissions.
+- File uploads.
+- Audio playback.
+- Mobile network failures.
+
+Use actual published HTTPS backend URLs.
+
+Never use localhost in production mobile builds.
+
+## 68. PWA Installation
+
+Maintain a valid web application manifest.
+
+Support:
+
+- Install App.
+- Application icons.
+- Standalone display.
+- Offline application shell.
+- Service worker updates.
+- Version detection.
+- Safe cache invalidation.
+
+Prevent outdated service workers from serving incompatible JavaScript or CSS.
+
+Clearly identify internet-dependent features.
+
+## 69. GitHub and Android APK
+
+Preserve GitHub synchronization.
+
+Maintain an Android APK build workflow.
+
+Verify:
+
+- npm ci.
+- TypeScript checks.
+- npm run build.
+- Capacitor synchronization.
+- Android SDK setup.
+- Java and Gradle compatibility.
+- APK compilation.
+- Artifact upload.
+
+Resolve missing dependencies in package.json and the lockfile.
+
+Specifically inspect previously reported Recharts and react-is dependency errors.
+
+Do not report an APK as available until the build succeeds and the artifact exists.
+
+## 70. Production Deployment
+
+Maintain Google AI Studio publishing.
+
+Support compatible alternative deployment environments where appropriate.
+
+Verify:
+
+- Frontend production build.
+- Express backend startup.
+- API routing.
+- Firebase authentication.
+- Environment variables.
+- Static assets.
+- Production CSS.
+- HTTPS.
+- File storage.
+- PWA installation.
+- Mobile access.
+
+Register API routes before frontend SPA fallback routes.
+
+Unknown API routes must return JSON errors rather than HTML pages.
+
+## 71. Free-Tier Compatibility
+
+Prioritize existing free-tier services and open-source libraries.
+
+Do not automatically activate paid providers.
+
+Keep optional environment variables optional.
+
+Application startup, login and normal chat must work without optional image, video, music, voice or browser providers.
+
+Display accurate provider availability.
+
+Provide configuration instructions for unavailable capabilities.
+
+Never create fake media, fake files or fake tool results.
+
+## 72. Central Tool Registry
+
+Create a secure tool registry.
+
+Each tool must define:
+
+- Name.
+- Description.
+- Input schema.
+- Output schema.
+- Required permissions.
+- Provider requirements.
+- Timeout.
+- Resource limits.
+- Cost limits.
+- Error handling.
+
+Validate every tool invocation.
+
+Support automatic tool selection.
+
+Return actual tool results to the intelligence engine.
+
+## 73. Durable Background Processing
+
+Implement optional persistent task processing using supported queues and workers.
+
+Support:
+
+- Long research tasks.
+- Large file generation.
+- Batch image processing.
+- Document indexing.
+- Scheduled workflows.
+- Long-running code tasks.
+
+Persist task status and output references.
+
+Support cancellation and recovery.
+
+Do not rely on temporary request processes for durable tasks.
+
+## 74. AI Quality Evaluation
+
+Create automated evaluation cases covering:
+
+- General conversation.
+- Tamil and Tanglish.
+- Advanced reasoning.
+- Context understanding.
+- File references.
+- Image understanding.
+- Image generation.
+- Document generation.
+- Code generation.
+- Research accuracy.
+- Tool selection.
+- Memory retrieval.
+- Voice interaction.
+- Authentication.
+- Data isolation.
+- Mobile responsiveness.
+- Provider failures.
+
+Measure accuracy, latency, tool success rate and reliability.
+
+Maintain regression tests.
+
+## 75. Implementation Strategy
+
+Implement the complete upgrade incrementally.
+
+Phase 1:
+Audit the existing project, fix authentication, API routing, dependencies, deployment and mobile issues.
+
+Phase 2:
+Implement Vektor Core, model routing, context intelligence and streaming.
+
+Phase 3:
+Implement universal response rendering, interactive UI and Canvas.
+
+Phase 4:
+Improve image generation, documents, file understanding and analytics.
+
+Phase 5:
+Implement advanced developer tools, code execution and application building.
+
+Phase 6:
+Implement research, knowledge retrieval, projects and persistent memory.
+
+Phase 7:
+Implement live voice, vision, camera and multimedia capabilities.
+
+Phase 8:
+Implement AI Work, agents, connectors and automation.
+
+Phase 9:
+Complete performance optimization, security testing, mobile testing and deployment verification.
+
+Run relevant tests after every phase.
+
+Do not proceed with changes that break existing functionality.
+
+## 76. Final Deliverables
+
+Provide:
+
+- Updated source code.
+- Working application features.
+- Modified file list.
+- Database migrations where necessary.
+- Provider configuration guide.
+- Environment variable documentation.
+- Security configuration.
+- API documentation.
+- Deployment instructions.
+- GitHub workflow updates.
+- Actual build results.
+- Actual test results.
+- Performance measurements.
+- Remaining limitations.
+
+Classify every feature as:
+
+- Working and verified.
+- Implemented but unverified.
+- Partially implemented.
+- Configuration required.
+- Unavailable in the current environment.
+
+Never report successful implementation based only on UI changes.
+
+# FINAL OBJECTIVE
+
+Build Vektor AI 4.0 — Ultimate Intelligence as a complete, secure, intelligent and extensible AI platform.
+
+It must automatically understand what the user wants, select appropriate models and tools, perform authorized tasks, verify results and deliver actual outputs.
+
+The user should be able to ask naturally in English, Tamil or Tanglish without manually choosing different tools.
+
+Preserve all existing application data and working functionality.
+
+Make the application fast, professional, responsive, reliable and mobile-friendly.
+
+Do not simply describe features.
+
+Implement real functionality wherever the available infrastructure and configured providers support it.

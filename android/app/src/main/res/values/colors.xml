@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#131416</color>
-    <color name="colorPrimaryDark">#0e0f12</color>
-    <color name="colorAccent">#06b6d4</color>
-    <color name="vektorBackground">#131416</color>
+    <color name="colorPrimary">#030B16</color>
+    <color name="colorPrimaryDark">#071525</color>
+    <color name="colorAccent">#00D9FF</color>
+    <color name="vektorBackground">#030B16</color>
 </resources>

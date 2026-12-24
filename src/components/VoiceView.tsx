@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { AudioLines, Menu, Mic, MicOff, Square, Volume2 } from 'lucide-react';
 import { authFetch } from '../lib/firebase.ts';
-import type { UserPreferences, VoiceHistoryItem } from '../types.ts';
+import type { CompanionVoiceMeta, CompanionVoiceSettings, UserPreferences, VoiceHistoryItem } from '../types.ts';
+import { RealtimeVoiceOverlay } from './RealtimeVoiceOverlay.tsx';
 
 interface VoiceViewProps {
   preferences: UserPreferences;
@@ -11,6 +12,30 @@ interface VoiceViewProps {
 }
 
 const VOICES: UserPreferences['voiceName'][] = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'];
+const VOICE_META: CompanionVoiceMeta[] = [
+  { id: 'Kore', label: 'Kore', gender: 'Female', tone: 'Warm & balanced', languages: 'EN / TA / Tanglish' },
+  { id: 'Zephyr', label: 'Zephyr', gender: 'Female', tone: 'Bright & clear', languages: 'EN / TA / Tanglish' },
+  { id: 'Puck', label: 'Puck', gender: 'Male', tone: 'Upbeat & friendly', languages: 'EN / TA / Tanglish' },
+  { id: 'Charon', label: 'Charon', gender: 'Male', tone: 'Calm & informative', languages: 'EN / TA / Tanglish' },
+  { id: 'Fenrir', label: 'Fenrir', gender: 'Male', tone: 'Deep & expressive', languages: 'EN / TA / Tanglish' },
+];
+const DEFAULT_VOICE_SETTINGS: CompanionVoiceSettings = {
+  voiceSpeed: 1.0,
+  voicePitch: 1.0,
+  voiceLanguage: 'auto',
+  voiceMode: 'text_and_voice',
+  autoVoiceReply: false,
+  voiceTone: 'soft_gentle',
+  voiceGender: 'auto',
+  voicePersonality: 'natural',
+  voiceVolume: 1,
+  voiceAutoListen: true,
+  voiceInterruptible: true,
+  voiceNoiseReduction: true,
+  voiceEchoCancellation: true,
+  voiceLiveCaptions: true,
+  voiceEngineMode: 'auto',
+};
 
 export function VoiceView({
   preferences,
@@ -25,6 +50,8 @@ export function VoiceView({
   const [status, setStatus] = useState<'idle' | 'recording' | 'transcribing' | 'thinking' | 'speaking'>('idle');
   const [lastTranscript, setLastTranscript] = useState('');
   const [lastReply, setLastReply] = useState('');
+  const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
+  const [voiceSettings, setVoiceSettings] = useState<CompanionVoiceSettings>(DEFAULT_VOICE_SETTINGS);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -254,6 +281,14 @@ export function VoiceView({
             <p className="mt-1 text-xs text-[var(--text-muted)]">
               Microphone access is requested only when you click record.
             </p>
+            <button
+              type="button"
+              onClick={() => setLiveVoiceOpen(true)}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-cyan-500/20 border border-cyan-400/30 px-4 py-2 text-xs font-medium text-cyan-200 hover:bg-cyan-500/30 transition-colors"
+            >
+              <AudioLines className="h-4 w-4" />
+              <span>Start Real-Time Voice Chat</span>
+            </button>
 
             {(lastTranscript || lastReply) && (
               <div className="mt-6 w-full space-y-3 border-t border-[var(--border-subtle)] pt-5 text-left text-sm">
@@ -301,6 +336,27 @@ export function VoiceView({
           </div>
         </div>
       </div>
+
+      {liveVoiceOpen && (
+        <RealtimeVoiceOverlay
+          open={liveVoiceOpen}
+          mode="assistant"
+          characterName="Vektor AI"
+          conversationId={null}
+          voiceSettings={{ ...voiceSettings, voiceLanguage: language }}
+          availableVoices={VOICE_META}
+          activeVoiceId={preferences.voiceName || 'Kore'}
+          onVoiceSettingsChange={(patch) => setVoiceSettings((prev) => ({ ...prev, ...patch }))}
+          onVoiceIdChange={(voiceName) => {
+            void onUpdatePreference({ voiceName });
+          }}
+          onClose={() => {
+            setLiveVoiceOpen(false);
+            void loadHistory();
+          }}
+          onToast={onToast}
+        />
+      )}
     </div>
   );
 }

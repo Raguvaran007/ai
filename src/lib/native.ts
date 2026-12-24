@@ -33,7 +33,7 @@ export async function syncNativeTheme(theme: 'dark' | 'light') {
   try {
     await StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light });
     if (isNativeAndroid()) {
-      await StatusBar.setBackgroundColor({ color: theme === 'dark' ? '#131416' : '#f8f8fa' });
+      await StatusBar.setBackgroundColor({ color: theme === 'dark' ? '#030B16' : '#f4f8fc' });
     }
   } catch {
     // ignore status bar failure

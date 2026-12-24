@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Highlight, themes } from 'prism-react-renderer';
-import { Check, ChevronDown, ChevronUp, Code2, Copy, Download, Eye } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Code2, Copy, Download, Eye, PanelRightOpen } from 'lucide-react';
 
 const LANG_ALIASES: Record<string, string> = {
   ts: 'typescript',
@@ -44,7 +44,15 @@ function buildPreviewDoc(language: string, code: string): string {
   return code;
 }
 
-function CodeBlock({ language, code }: { language: string; code: string }) {
+function CodeBlock({
+  language,
+  code,
+  onOpenInCanvas,
+}: {
+  language: string;
+  code: string;
+  onOpenInCanvas?: (code: string, language: string) => void;
+}) {
   const isDark = useIsDarkMode();
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'code' | 'preview'>('code');
@@ -153,6 +161,17 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
           >
             <Download className="h-3.5 w-3.5" />
           </button>
+          {onOpenInCanvas && (
+            <button
+              type="button"
+              onClick={() => onOpenInCanvas(code, language || 'text')}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--accent)] transition-colors whitespace-nowrap shrink-0"
+              title="Open in Canvas"
+            >
+              <PanelRightOpen className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Canvas</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleCopy}
@@ -205,7 +224,13 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   );
 }
 
-export function MarkdownRenderer({ content }: { content: string }) {
+export function MarkdownRenderer({
+  content,
+  onOpenInCanvas,
+}: {
+  content: string;
+  onOpenInCanvas?: (code: string, language: string) => void;
+}) {
   return (
     <div className="md-prose break-words">
       <ReactMarkdown
@@ -226,7 +251,13 @@ export function MarkdownRenderer({ content }: { content: string }) {
             const text = String(children).replace(/\n$/, '');
             const isBlock = Boolean(match) || text.includes('\n');
             if (isBlock) {
-              return <CodeBlock language={match?.[1] ?? 'text'} code={text} />;
+              return (
+                <CodeBlock
+                  language={match?.[1] ?? 'text'}
+                  code={text}
+                  onOpenInCanvas={onOpenInCanvas}
+                />
+              );
             }
             return (
               <code

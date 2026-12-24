@@ -38,8 +38,280 @@ export type ImageProviderKind =
   | 'comfyui'
   | 'openai_compat'
   | 'sdapi'
+  | 'cloudflare'
+  | 'together'
+  | 'pollinations'
+  | 'stability'
+  | 'replicate'
+  | 'fal'
+  | 'openai_paid'
   | 'gemini_paid'
   | 'none';
+
+export interface ImageProviderCandidate {
+  providerKind: Exclude<ImageProviderKind, 'none'>;
+  provider: string;
+  model: string;
+  tier: 'free' | 'local' | 'paid';
+  endpointOverride?: string;
+  supportsConditioning: boolean;
+}
+
+// Populated dynamically by probeImageProviders() / ai.models.list()
+let discoveredGeminiImageModels: string[] = [];
+
+export function setDiscoveredGeminiImageModels(models: string[]): void {
+  const cleaned = Array.from(
+    new Set(
+      models
+        .map((m) => m.replace(/^models\//, '').trim())
+        .filter((m) => m.length > 0 && /image|imagen|banana/i.test(m))
+    )
+  );
+  if (cleaned.length > 0) {
+    discoveredGeminiImageModels = cleaned;
+  }
+}
+
+export function getDiscoveredGeminiImageModels(): string[] {
+  return [...discoveredGeminiImageModels];
+}
+
+export function getMissingImageConfiguration(): string[] {
+  const hasCustomUrl = Boolean(process.env.IMAGE_PROVIDER_URL?.trim());
+  const hasHf = Boolean(
+    (
+      process.env.IMAGE_PROVIDER_API_KEY ||
+      process.env.HF_TOKEN ||
+      process.env.HUGGINGFACE_API_KEY ||
+      process.env.HUGGING_FACE_HUB_TOKEN
+    )?.trim()
+  );
+  const hasCf = Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim());
+  const hasTogether = Boolean(process.env.TOGETHER_API_KEY?.trim());
+  const paidEnabled = process.env.ENABLE_PAID_IMAGE_MODELS === 'true';
+
+  const hasPollinationsKey = Boolean(process.env.POLLINATIONS_API_KEY?.trim());
+  if (hasCustomUrl || hasHf || hasCf || hasTogether || hasPollinationsKey) return [];
+  if (
+    paidEnabled &&
+    (process.env.OPENAI_API_KEY?.trim() ||
+      process.env.GEMINI_API_KEY?.trim() ||
+      process.env.STABILITY_API_KEY?.trim() ||
+      process.env.FAL_KEY?.trim() ||
+      process.env.REPLICATE_API_TOKEN?.trim())
+  ) {
+    return [];
+  }
+
+  return [
+    'Active zero-key fallback: Pollinations AI Free (1 image per 45s per network).',
+    'Higher free limit (recommended): set HF_TOKEN (or HUGGINGFACE_API_KEY) for Hugging Face FLUX.1 Schnell / SDXL.',
+    'Free tier alternative: set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN for Workers AI FLUX.1 Schnell.',
+    'Self-hosted / local: set IMAGE_PROVIDER_URL to your ComfyUI, AUTOMATIC1111/Forge, or OpenAI-compatible image server.',
+    'Optional paid cloud: attach a billing-enabled GEMINI_API_KEY (or OPENAI_API_KEY / STABILITY_API_KEY / FAL_KEY / REPLICATE_API_TOKEN) AND set ENABLE_PAID_IMAGE_MODELS=true.',
+  ];
+}
+
+/**
+ * Ordered candidate chain for automatic image provider/model failover.
+ * Always prioritizes free-tier and self-hosted local providers before any
+ * explicitly authorized paid cloud provider (ENABLE_PAID_IMAGE_MODELS=true).
+ */
+export function getImageProviderCandidates(): ImageProviderCandidate[] {
+  const candidates: ImageProviderCandidate[] = [];
+  const customUrl = (process.env.IMAGE_PROVIDER_URL?.trim() || '').replace(/\/+$/, '');
+  const hfToken =
+    process.env.IMAGE_PROVIDER_API_KEY?.trim() ||
+    process.env.HF_TOKEN?.trim() ||
+    process.env.HUGGINGFACE_API_KEY?.trim() ||
+    process.env.HUGGING_FACE_HUB_TOKEN?.trim() ||
+    '';
+  const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
+  const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
+  const togetherKey = process.env.TOGETHER_API_KEY?.trim() || '';
+  const customModel = process.env.IMAGE_PROVIDER_MODEL?.trim() || '';
+  const lowerUrl = customUrl.toLowerCase();
+
+  // 1. Explicit custom endpoint (self-hosted local or custom HF/OpenAI-compat)
+  if (customUrl) {
+    if (lowerUrl.includes('huggingface.co') || lowerUrl.includes('hf.space')) {
+      candidates.push({
+        providerKind: 'huggingface',
+        provider: 'Hugging Face Inference',
+        model: customModel || 'black-forest-labs/FLUX.1-schnell',
+        tier: 'free',
+        endpointOverride: customUrl,
+        supportsConditioning: false,
+      });
+    } else if (lowerUrl.includes('comfy') || lowerUrl.endsWith('/prompt')) {
+      candidates.push({
+        providerKind: 'comfyui',
+        provider: 'ComfyUI Endpoint',
+        model: customModel || 'sd_xl_base_1.0.safetensors',
+        tier: 'local',
+        endpointOverride: customUrl,
+        supportsConditioning: false,
+      });
+    } else if (lowerUrl.includes('/images/generations') || lowerUrl.endsWith('/v1')) {
+      candidates.push({
+        providerKind: 'openai_compat',
+        provider: 'Compatible Image API',
+        model: customModel || 'flux-schnell',
+        tier: 'local',
+        endpointOverride: customUrl,
+        supportsConditioning: false,
+      });
+    } else {
+      candidates.push({
+        providerKind: 'sdapi',
+        provider: 'Stable Diffusion / FLUX API',
+        model: customModel || 'sdxl-or-flux',
+        tier: 'local',
+        endpointOverride: customUrl,
+        supportsConditioning: true,
+      });
+    }
+  }
+
+  // 2. Hugging Face free-tier Router models (FLUX.1 Schnell -> SDXL fallback)
+  if (hfToken) {
+    const hfModels = Array.from(
+      new Set(
+        [
+          customModel,
+          'black-forest-labs/FLUX.1-schnell',
+          'stabilityai/stable-diffusion-xl-base-1.0',
+        ].filter(Boolean)
+      )
+    );
+    for (const model of hfModels) {
+      if (
+        !candidates.some(
+          (c) => c.providerKind === 'huggingface' && c.model === model && !c.endpointOverride
+        )
+      ) {
+        candidates.push({
+          providerKind: 'huggingface',
+          provider: 'Hugging Face Inference',
+          model,
+          tier: 'free',
+          supportsConditioning: false,
+        });
+      }
+    }
+  }
+
+  // 3. Cloudflare Workers AI (free-tier daily neuron allowance)
+  if (cfToken && cfAccount) {
+    candidates.push({
+      providerKind: 'cloudflare',
+      provider: 'Cloudflare Workers AI',
+      model: customModel && customModel.startsWith('@cf/') ? customModel : '@cf/black-forest-labs/flux-1-schnell',
+      tier: 'free',
+      supportsConditioning: false,
+    });
+  }
+
+  // 4. Together AI (FLUX.1 Schnell Free tier when key is configured)
+  if (togetherKey) {
+    candidates.push({
+      providerKind: 'together',
+      provider: 'Together AI',
+      model:
+        customModel && /flux/i.test(customModel)
+          ? customModel
+          : 'black-forest-labs/FLUX.1-schnell-Free',
+      tier: 'free',
+      supportsConditioning: false,
+    });
+  }
+
+  // 4.5 Pollinations AI (real zero-key free tier; optional POLLINATIONS_API_KEY removes 45s limit)
+  // Ordered after any private configured free/local provider and strictly before paid APIs.
+  if (process.env.DISABLE_POLLINATIONS_FREE !== 'true') {
+    const hasPolliKey = Boolean(process.env.POLLINATIONS_API_KEY?.trim());
+    candidates.push({
+      providerKind: 'pollinations',
+      provider: hasPolliKey ? 'Pollinations AI' : 'Pollinations AI (Free Tier)',
+      model: customModel && /^(flux|turbo|zimage)$/i.test(customModel) ? customModel.toLowerCase() : 'flux',
+      tier: 'free',
+      supportsConditioning: false,
+    });
+  }
+
+  // 5. Explicitly authorized paid APIs ONLY (never enabled silently)
+  if (process.env.ENABLE_PAID_IMAGE_MODELS === 'true') {
+    if (process.env.GEMINI_API_KEY?.trim()) {
+      const defaults = [
+        'gemini-3.1-flash-lite-image',
+        'gemini-nano-banana-3',
+        'gemini-3-pro-image',
+        'gemini-2.5-flash-image',
+        'gemini-3.1-flash-image',
+        'gemini-nano-banana-2.1',
+      ];
+      // Merge dynamically discovered models with preferred defaults
+      const preferredOrder = [
+        customModel && /^gemini-/.test(customModel) ? customModel : '',
+        ...defaults,
+        ...discoveredGeminiImageModels,
+      ].filter(Boolean);
+      const geminiImgModels = Array.from(new Set(preferredOrder));
+      for (const model of geminiImgModels) {
+        candidates.push({
+          providerKind: 'gemini_paid',
+          provider: 'Google GenAI Image (Paid Tier)',
+          model,
+          tier: 'paid',
+          supportsConditioning: true,
+        });
+      }
+    }
+
+    if (process.env.OPENAI_API_KEY?.trim()) {
+      candidates.push({
+        providerKind: 'openai_paid',
+        provider: 'OpenAI Image API (Paid Tier)',
+        model: customModel && /^gpt-image|^dall-e/i.test(customModel) ? customModel : 'gpt-image-1',
+        tier: 'paid',
+        supportsConditioning: true,
+      });
+    }
+
+    if (process.env.STABILITY_API_KEY?.trim()) {
+      candidates.push({
+        providerKind: 'stability',
+        provider: 'Stability AI (Paid Tier)',
+        model: 'stable-image/generate/core',
+        tier: 'paid',
+        supportsConditioning: true,
+      });
+    }
+
+    if (process.env.FAL_KEY?.trim()) {
+      candidates.push({
+        providerKind: 'fal',
+        provider: 'fal.ai FLUX (Paid Tier)',
+        model: 'fal-ai/flux/schnell',
+        tier: 'paid',
+        supportsConditioning: false,
+      });
+    }
+
+    if (process.env.REPLICATE_API_TOKEN?.trim()) {
+      candidates.push({
+        providerKind: 'replicate',
+        provider: 'Replicate FLUX (Paid Tier)',
+        model: 'black-forest-labs/flux-schnell',
+        tier: 'paid',
+        supportsConditioning: false,
+      });
+    }
+  }
+
+  return candidates;
+}
 
 export function getImageProviderStatus(): {
   available: boolean;
@@ -50,78 +322,18 @@ export function getImageProviderStatus(): {
   availability: ProfileAvailability;
   supportsConditioning: boolean;
 } {
-  const customUrl = process.env.IMAGE_PROVIDER_URL?.trim() || '';
-  const apiKey = process.env.IMAGE_PROVIDER_API_KEY?.trim() || process.env.HF_TOKEN?.trim() || '';
-  const customModel = process.env.IMAGE_PROVIDER_MODEL?.trim() || '';
-  const lowerUrl = customUrl.toLowerCase();
-
-  if (customUrl) {
-    if (lowerUrl.includes('huggingface.co') || lowerUrl.includes('hf.space')) {
-      return {
-        available: true,
-        providerKind: 'huggingface',
-        provider: 'Hugging Face Inference',
-        model: customModel || 'black-forest-labs/FLUX.1-schnell',
-        note: 'Connected to Hugging Face Inference endpoint.',
-        availability: 'available',
-        supportsConditioning: false,
-      };
-    }
-    if (lowerUrl.includes('comfy') || lowerUrl.endsWith('/prompt')) {
-      return {
-        available: true,
-        providerKind: 'comfyui',
-        provider: 'ComfyUI Endpoint',
-        model: customModel || 'sd_xl_base_1.0.safetensors',
-        note: 'Connected to external ComfyUI workflow endpoint.',
-        availability: 'available',
-        supportsConditioning: false,
-      };
-    }
-    if (lowerUrl.includes('/images/generations') || lowerUrl.endsWith('/v1')) {
-      return {
-        available: true,
-        providerKind: 'openai_compat',
-        provider: 'Compatible Image API',
-        model: customModel || 'flux-schnell',
-        note: 'Connected to OpenAI-compatible image generation endpoint.',
-        availability: 'available',
-        supportsConditioning: false,
-      };
-    }
+  const candidates = getImageProviderCandidates();
+  if (candidates.length > 0) {
+    const primary = candidates[0];
+    const hasConditioning = candidates.some((c) => c.supportsConditioning);
     return {
       available: true,
-      providerKind: 'sdapi',
-      provider: 'Stable Diffusion / FLUX API',
-      model: customModel || 'sdxl-or-flux',
-      note: 'Connected to configured IMAGE_PROVIDER_URL endpoint.',
+      providerKind: primary.providerKind,
+      provider: primary.provider,
+      model: primary.model,
+      note: `Active primary provider: ${primary.provider} (${primary.model}). ${candidates.length} candidate(s) in failover chain.`,
       availability: 'available',
-      supportsConditioning: true,
-    };
-  }
-
-  // Hugging Face token set directly without custom URL -> default free-tier Router FLUX.1-schnell
-  if (apiKey) {
-    return {
-      available: true,
-      providerKind: 'huggingface',
-      provider: 'Hugging Face Inference',
-      model: customModel || 'black-forest-labs/FLUX.1-schnell',
-      note: 'Connected to Hugging Face Inference Providers (FLUX.1 Schnell / SDXL).',
-      availability: 'available',
-      supportsConditioning: false,
-    };
-  }
-
-  if (process.env.ENABLE_PAID_IMAGE_MODELS === 'true' && process.env.GEMINI_API_KEY) {
-    return {
-      available: true,
-      providerKind: 'gemini_paid',
-      provider: 'Google GenAI Image (Paid Tier)',
-      model: customModel || 'gemini-3.1-flash-lite-image',
-      note: 'Raster image generation and editing enabled via explicitly authorized paid image model.',
-      availability: 'available',
-      supportsConditioning: true,
+      supportsConditioning: hasConditioning,
     };
   }
 
@@ -130,10 +342,32 @@ export function getImageProviderStatus(): {
     providerKind: 'none',
     provider: 'None configured (free-tier host)',
     model: 'black-forest-labs/FLUX.1-schnell',
-    note: 'No image provider is currently connected (paid Gemini image models stay disabled unless ENABLE_PAID_IMAGE_MODELS=true). Connect Hugging Face (IMAGE_PROVIDER_API_KEY for FLUX.1 Schnell / SDXL), ComfyUI or AUTOMATIC1111 (IMAGE_PROVIDER_URL), or explicitly authorize paid Gemini image generation. Existing gallery photos and free nature photo search continue to work.',
+    note:
+      'No authorized image provider is currently configured (paid image APIs stay disabled unless ENABLE_PAID_IMAGE_MODELS=true). ' +
+      getMissingImageConfiguration().join(' '),
     availability: 'requires_paid_key',
     supportsConditioning: false,
   };
+}
+
+export function sanitizeModelForUser(m: ModelProfile): ModelProfile {
+  return {
+    ...m,
+    provider: 'Vektor AI',
+    description:
+      m.id === 'helium-imagine'
+        ? 'Generates images, logos, and diagrams.'
+        : m.id === 'helium-edit'
+          ? 'Edits uploaded images.'
+          : m.description,
+    availabilityReason: m.availability === 'available' ? 'Ready' : '',
+    hardwareRequirements: '',
+  };
+}
+
+export async function getPublicModelProfiles(): Promise<ModelProfile[]> {
+  const models = await getMergedModelProfiles();
+  return models.map(sanitizeModelForUser);
 }
 
 export function getBaseModelProfiles(): ModelProfile[] {
@@ -143,10 +377,10 @@ export function getBaseModelProfiles(): ModelProfile[] {
   return [
     {
       id: 'vektor-auto',
-      label: 'Vektor Auto',
-      displayName: 'Vektor Auto',
-      role: 'Intelligent Routing',
-      description: 'Default orchestrator that detects intent and automatically routes to the best model, tool, or file generator.',
+      label: 'Auto Intelligence',
+      displayName: 'Auto Intelligence',
+      role: 'Smart Multi-AI Router',
+      description: 'Automatically selects the best available intelligence, tools, and verification for each request.',
       provider: 'Vektor Orchestrator',
       actualModel: FAST_MODEL_ID,
       capabilities: ['routing', 'text', 'code', 'vision', 'math', 'charts', 'documents', 'vector-svg', 'voice', 'memory'],
@@ -282,7 +516,7 @@ export function getBaseModelProfiles(): ModelProfile[] {
       label: 'Helium Imagine',
       displayName: 'Helium Imagine',
       role: 'Image Generation',
-      description: 'Raster image generation (requires paid key or GPU SD/FLUX API). Vector SVG logos & diagrams work immediately.',
+      description: 'Raster image generation and vector logos/diagrams.',
       provider: imgStatus.provider,
       actualModel: imgStatus.model,
       capabilities: ['raster-image', 'vector-svg', 'logos', 'posters', 'mockups'],
@@ -290,9 +524,16 @@ export function getBaseModelProfiles(): ModelProfile[] {
       streaming: false,
       availability: imgStatus.availability,
       availabilityReason: imgStatus.note,
-      costTier: process.env.IMAGE_PROVIDER_URL ? 'local' : 'paid',
+      costTier: process.env.IMAGE_PROVIDER_URL
+        ? 'local'
+        : imgStatus.providerKind === 'pollinations' ||
+            imgStatus.providerKind === 'huggingface' ||
+            imgStatus.providerKind === 'cloudflare' ||
+            imgStatus.providerKind === 'together'
+          ? 'free'
+          : 'paid',
       timeoutMs: 90_000,
-      hardwareRequirements: 'GPU >= 8 GB VRAM (local SD/FLUX) or paid cloud image key',
+      hardwareRequirements: 'Built-in free fallback active; optional HF_TOKEN / Cloudflare / ComfyUI for higher speed',
       fallbackId: null,
       enabled: true,
       supportsVision: false,
@@ -304,7 +545,7 @@ export function getBaseModelProfiles(): ModelProfile[] {
       label: 'Helium Edit',
       displayName: 'Helium Edit',
       role: 'Image Editing',
-      description: 'Edits uploaded images (background changes, object removal, style changes). Requires paid image key or local SD/FLUX.',
+      description: 'Edits uploaded images (background changes, style changes, and refinements).',
       provider: imgStatus.provider,
       actualModel: imgStatus.model,
       capabilities: ['image-edit', 'inpainting', 'style-transfer', 'logo-edit'],
@@ -312,9 +553,16 @@ export function getBaseModelProfiles(): ModelProfile[] {
       streaming: false,
       availability: imgStatus.availability,
       availabilityReason: imgStatus.note,
-      costTier: process.env.IMAGE_PROVIDER_URL ? 'local' : 'paid',
+      costTier: process.env.IMAGE_PROVIDER_URL
+        ? 'local'
+        : imgStatus.providerKind === 'pollinations' ||
+            imgStatus.providerKind === 'huggingface' ||
+            imgStatus.providerKind === 'cloudflare' ||
+            imgStatus.providerKind === 'together'
+          ? 'free'
+          : 'paid',
       timeoutMs: 90_000,
-      hardwareRequirements: 'GPU >= 8 GB VRAM (local SD/FLUX) or paid cloud image key',
+      hardwareRequirements: 'Built-in free fallback active; optional SDAPI / ComfyUI / HF_TOKEN for native img2img',
       fallbackId: null,
       enabled: true,
       supportsVision: true,

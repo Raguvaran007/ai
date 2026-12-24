@@ -4,6 +4,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { documentChunks, documents, userMemories } from '../db/schema.ts';
 import { cosineSimilarity, embedTexts, lexicalOverlapScore } from './ai-client.ts';
+import { getWeatherForLocation, searchLocations } from './location-weather.ts';
 import { stripHtmlToText, validatePublicUrl } from './security.ts';
 
 // Restricted mathjs instance for safe deterministic evaluation
@@ -73,6 +74,22 @@ const chartSchema = z.object({
   xKey: z.string().min(1).max(40),
   yKeys: z.array(z.string().min(1).max(40)).min(1).max(4),
   data: z.array(z.record(z.string(), z.union([z.string(), z.number()]))).min(1).max(50),
+});
+
+const currencySchema = z.object({
+  amount: z.number().finite().positive().max(1_000_000_000),
+  from: z.string().trim().min(3).max(3).transform((s) => s.toUpperCase()),
+  to: z.string().trim().min(3).max(3).transform((s) => s.toUpperCase()),
+});
+
+const weatherSchema = z.object({
+  location: z.string().trim().min(2).max(120),
+});
+
+const dataStatsSchema = z.object({
+  values: z.array(z.number().finite()).min(2).max(500),
+  forecastSteps: z.number().int().min(0).max(12).optional(),
+  label: z.string().max(80).optional(),
 });
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -422,6 +439,177 @@ export const TOOL_REGISTRY: ToolDefinition[] = [
       return { created: true, type: spec.type, title: spec.title, points: spec.data.length };
     },
   },
+  {
+    name: 'CurrencyConverterTool',
+    description:
+      'Convert real-world currencies using live exchange rates (e.g., USD to INR, EUR to USD) via the free Frankfurter API. Never invent exchange rates.',
+    parameters: {
+      type: 'object',
+      properties: {
+        amount: { type: 'number', description: 'Positive monetary amount to convert.' },
+        from: { type: 'string', description: '3-letter ISO source currency code, e.g. USD.' },
+        to: { type: 'string', description: '3-letter ISO target currency code, e.g. INR.' },
+      },
+      required: ['amount', 'from', 'to'],
+    },
+    timeoutMs: 6000,
+    permission: 'network',
+    execute: async (rawArgs, ctx) => {
+      const { amount, from, to } = currencySchema.parse(rawArgs);
+      if (from === to) {
+        return { amount, from, to, converted: amount, rate: 1, date: new Date().toISOString().slice(0, 10), deterministic: true };
+      }
+      const url = `https://api.frankfurter.app/latest?amount=${encodeURIComponent(String(amount))}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) {
+        throw new Error(`Currency API unavailable or unsupported currency pair (${from} → ${to}).`);
+      }
+      const data = (await res.json()) as { date?: string; rates?: Record<string, number> };
+      const converted = data.rates?.[to];
+      if (typeof converted !== 'number') {
+        throw new Error(`No exchange rate returned for ${from} → ${to}.`);
+      }
+      const rate = Number((converted / amount).toFixed(6));
+      ctx.onSource?.({
+        url: 'https://www.frankfurter.app/',
+        title: `Frankfurter FX Rate (${from}/${to}, ${data.date || 'latest'})`,
+        snippet: `1 ${from} = ${rate} ${to}`,
+        retrievedAt: new Date().toISOString(),
+      });
+      return { amount, from, to, converted, rate, date: data.date || null, source: 'Frankfurter ECB rates', deterministic: true };
+    },
+  },
+  {
+    name: 'LocationWeatherTool',
+    description:
+      'Resolve any city/location to coordinates and timezone, and fetch real-time verified weather (temperature, feels-like, condition, rain probability, humidity, wind, sunrise/sunset) from Open-Meteo.',
+    parameters: {
+      type: 'object',
+      properties: {
+        location: { type: 'string', description: 'City or place name, e.g. Coimbatore, Chennai, London.' },
+      },
+      required: ['location'],
+    },
+    timeoutMs: 8000,
+    permission: 'network',
+    execute: async (rawArgs, ctx) => {
+      const { location } = weatherSchema.parse(rawArgs);
+      const matches = await searchLocations(location);
+      if (!matches.length) {
+        throw new Error(`Could not resolve location "${location}".`);
+      }
+      const place = matches[0];
+      const weather = await getWeatherForLocation({
+        latitude: place.latitude,
+        longitude: place.longitude,
+        timezone: place.timezone,
+        city: place.city || place.name,
+        state: place.state,
+        country: place.country,
+      });
+      ctx.onSource?.({
+        url: 'https://open-meteo.com/',
+        title: `Open-Meteo Weather (${place.name})`,
+        snippet: weather.ok
+          ? `${weather.temperature}°C, ${weather.condition}, humidity ${weather.humidity}%`
+          : place.name,
+        retrievedAt: new Date().toISOString(),
+      });
+      return {
+        place: {
+          name: place.name,
+          city: place.city,
+          state: place.state,
+          country: place.country,
+          latitude: place.latitude,
+          longitude: place.longitude,
+          timezone: place.timezone,
+        },
+        weather,
+        deterministic: true,
+      };
+    },
+  },
+  {
+    name: 'DataStatsTool',
+    description:
+      'Compute exact descriptive statistics, IQR outliers, linear regression trend slope/R², and optional simple linear forecast for a numeric series.',
+    parameters: {
+      type: 'object',
+      properties: {
+        values: { type: 'array', items: { type: 'number' }, description: 'Numeric data series (2-500 points).' },
+        forecastSteps: { type: 'number', description: 'Optional number of future steps to forecast (0-12).' },
+        label: { type: 'string', description: 'Optional series label.' },
+      },
+      required: ['values'],
+    },
+    timeoutMs: 3000,
+    permission: 'compute',
+    execute: async (rawArgs) => {
+      const { values, forecastSteps = 0, label } = dataStatsSchema.parse(rawArgs);
+      const n = values.length;
+      const sorted = [...values].sort((a, b) => a - b);
+      const sum = values.reduce((acc, v) => acc + v, 0);
+      const mean = sum / n;
+      const median =
+        n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+      const variance = values.reduce((acc, v) => acc + (v - mean) ** 2, 0) / n;
+      const stdDev = Math.sqrt(variance);
+      const q1 = sorted[Math.floor((n - 1) * 0.25)];
+      const q3 = sorted[Math.floor((n - 1) * 0.75)];
+      const iqr = q3 - q1;
+      const lowFence = q1 - 1.5 * iqr;
+      const highFence = q3 + 1.5 * iqr;
+      const outliers = values.filter((v) => v < lowFence || v > highFence);
+
+      // Ordinary least squares trend line y = intercept + slope * x
+      const xMean = (n - 1) / 2;
+      let num = 0;
+      let den = 0;
+      for (let i = 0; i < n; i++) {
+        num += (i - xMean) * (values[i] - mean);
+        den += (i - xMean) ** 2;
+      }
+      const slope = den === 0 ? 0 : num / den;
+      const intercept = mean - slope * xMean;
+      let ssRes = 0;
+      let ssTot = 0;
+      for (let i = 0; i < n; i++) {
+        const pred = intercept + slope * i;
+        ssRes += (values[i] - pred) ** 2;
+        ssTot += (values[i] - mean) ** 2;
+      }
+      const rSquared = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
+      const forecast = Array.from({ length: forecastSteps }, (_, idx) => ({
+        step: n + idx + 1,
+        predicted: Number((intercept + slope * (n + idx)).toFixed(4)),
+      }));
+
+      return {
+        label: label || 'series',
+        count: n,
+        min: sorted[0],
+        max: sorted[n - 1],
+        range: Number((sorted[n - 1] - sorted[0]).toFixed(6)),
+        sum: Number(sum.toFixed(6)),
+        mean: Number(mean.toFixed(6)),
+        median: Number(median.toFixed(6)),
+        variance: Number(variance.toFixed(6)),
+        stdDev: Number(stdDev.toFixed(6)),
+        q1,
+        q3,
+        outliers,
+        trend: {
+          slope: Number(slope.toFixed(6)),
+          intercept: Number(intercept.toFixed(6)),
+          rSquared: Number(rSquared.toFixed(4)),
+          direction: slope > 0.0001 ? 'increasing' : slope < -0.0001 ? 'decreasing' : 'flat',
+        },
+        ...(forecast.length > 0 ? { forecast } : {}),
+        deterministic: true,
+      };
+    },
+  },
 ];
 
 export function getFunctionToolDeclarations() {
@@ -462,7 +650,13 @@ export async function executeRegisteredTool(
                 ? `Found ${Array.isArray(output.passages) ? output.passages.length : 0} document passage(s)`
                 : name === 'ChartBuilderTool'
                   ? `Built ${String(output.type)} chart: ${String(output.title)}`
-                  : `Analyzed ${String(output.lineCount ?? 0)} line(s)`;
+                  : name === 'CurrencyConverterTool'
+                    ? `${String(args.amount)} ${String(args.from)} = ${String(output.converted)} ${String(args.to)}`
+                    : name === 'LocationWeatherTool'
+                      ? `Weather for ${String((output.place as { name?: string } | undefined)?.name ?? args.location ?? 'location')}`
+                      : name === 'DataStatsTool'
+                        ? `Analyzed ${String(output.count ?? 0)} data point(s) (mean ${String(output.mean ?? '')})`
+                        : `Analyzed ${String(output.lineCount ?? 0)} line(s)`;
     return { output, record: { name, status: 'ok', summary, durationMs } };
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Tool execution failed.';

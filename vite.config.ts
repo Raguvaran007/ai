@@ -7,6 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/',
     plugins: [
       react(),
       tailwindcss(),
@@ -26,8 +27,8 @@ export default defineConfig(() => {
           short_name: 'Vektor',
           description:
             'Unified multimodal AI assistant with real-time chat, AI Companion, deep research, documents, memory, and voice.',
-          theme_color: '#131416',
-          background_color: '#131416',
+          theme_color: '#030B16',
+          background_color: '#030B16',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -55,15 +56,38 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cacheId: 'vektor-ai-v2',
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: ['**/downloads/**', '**/*.apk'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/auth\/mobile(\/|$)/, /^\/downloads(\/|$)/],
+          navigateFallback: null,
           runtimeCaching: [
+            {
+              urlPattern: ({ request, url }) =>
+                request.mode === 'navigate' &&
+                !/^\/(api|auth\/mobile|downloads|assets)(\/|$)/.test(url.pathname) &&
+                !/\.(css|js|mjs|map|png|jpe?g|svg|ico|webp|woff2?|json|webmanifest)$/i.test(
+                  url.pathname,
+                ),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'vektor-html-v2',
+                networkTimeoutSeconds: 5,
+                cacheableResponse: {
+                  statuses: [200],
+                },
+                plugins: [
+                  {
+                    handlerDidError: async () =>
+                      (await caches.match('/index.html', { ignoreSearch: true })) ||
+                      Response.error(),
+                  },
+                ],
+              },
+            },
             {
               urlPattern: /\/api(\/|$)/i,
               handler: 'NetworkOnly',
@@ -103,7 +127,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
           navigateFallbackAllowlist: [/^\/$/, /^\/install(\/|$)/],
         },

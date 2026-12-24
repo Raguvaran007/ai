@@ -3,6 +3,7 @@ import {
   Check,
   Download,
   ExternalLink,
+  FileText,
   Heart,
   Loader2,
   Music2,
@@ -167,6 +168,7 @@ export function CompanionAudioBubble({
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [mediaError, setMediaError] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -255,7 +257,21 @@ export function CompanionAudioBubble({
 
   const handleSave = async (share: boolean) => {
     if (!blob) return;
-    const ext = item.mimeType.includes('mp3') || item.mimeType.includes('mpeg') ? 'mp3' : 'wav';
+    const m = item.mimeType.toLowerCase();
+    const ext =
+      m.includes('mp3') || m.includes('mpeg')
+        ? 'mp3'
+        : m.includes('ogg')
+          ? 'ogg'
+          : m.includes('webm')
+            ? 'webm'
+            : m.includes('aac')
+              ? 'aac'
+              : m.includes('mp4') || m.includes('m4a')
+                ? 'm4a'
+                : m.includes('flac')
+                  ? 'flac'
+                  : 'wav';
     try {
       await saveAndShareBlob({
         blob,
@@ -416,17 +432,38 @@ export function CompanionAudioBubble({
             className="h-1 w-14 accent-[#F472B6] cursor-pointer"
           />
         </div>
-        {blob && (item.source === 'tts' || item.source === 'song' || item.source === 'uploaded') && (
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => handleSave(false)} className="hover:text-[#F472B6]" title="Download">
-              <Download className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-2">
+          {(item.prompt || item.caption) && (
+            <button
+              type="button"
+              onClick={() => setShowTranscript((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+                showTranscript ? 'bg-[#F472B6]/20 text-[#F472B6]' : 'hover:bg-white/10 hover:text-white'
+              }`}
+              title="Show transcript"
+            >
+              <FileText className="h-3 w-3" />
+              <span>Transcript</span>
             </button>
-            <button type="button" onClick={() => handleSave(true)} className="hover:text-[#F472B6]" title="Share">
-              <Share2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+          )}
+          {blob && (item.source === 'tts' || item.source === 'song' || item.source === 'uploaded') && (
+            <>
+              <button type="button" onClick={() => handleSave(false)} className="hover:text-[#F472B6]" title="Download">
+                <Download className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" onClick={() => handleSave(true)} className="hover:text-[#F472B6]" title="Share">
+                <Share2 className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {showTranscript && (item.prompt || item.caption) && (
+        <div className="mt-2 rounded-xl border border-white/10 bg-[#141419]/80 px-2.5 py-2 text-[11px] leading-relaxed text-white/85 whitespace-pre-wrap">
+          {item.prompt || item.caption}
+        </div>
+      )}
     </div>
   );
 }
@@ -809,15 +846,15 @@ export function CompanionImageLightbox({
       });
       const data = await res.json();
       if (!res.ok || !data.item) {
-        const msg = data.error || 'Image generation provider is not configured.';
+        const msg = 'Image generation is currently unavailable.';
         setActionError(msg);
         onToast?.(msg, 'error');
         return;
       }
       onToast?.('New photo generated and saved to Private Gallery.');
       onItemCreated?.(data.item);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not regenerate photo.';
+    } catch {
+      const msg = 'Image generation is currently unavailable.';
       setActionError(msg);
       onToast?.(msg, 'error');
     } finally {
@@ -837,7 +874,7 @@ export function CompanionImageLightbox({
       });
       const data = await res.json();
       if (!res.ok || !data.item) {
-        const msg = data.error || 'Image editing requires a configured raster provider.';
+        const msg = 'Image generation is currently unavailable.';
         setActionError(msg);
         onToast?.(msg, 'error');
         return;
@@ -846,8 +883,8 @@ export function CompanionImageLightbox({
       setEditOpen(false);
       onToast?.('Edited photo saved to Private Gallery.');
       onItemCreated?.(data.item);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not edit photo.';
+    } catch {
+      const msg = 'Image generation is currently unavailable.';
       setActionError(msg);
       onToast?.(msg, 'error');
     } finally {
@@ -1057,7 +1094,7 @@ function ImageTile({
         <img
           src={blobUrl}
           alt={item.title}
-          className="h-44 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+          className="max-h-72 w-full bg-black/50 object-contain transition-transform duration-200 group-hover:scale-[1.01]"
         />
       ) : (
         <div className="flex h-44 w-full items-center justify-center text-[11px] text-[#A1A1AA]">

@@ -1,5 +1,6 @@
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -60,6 +61,11 @@ export const userPreferences = pgTable('user_preferences', {
   memoryEnabled: boolean('memory_enabled').notNull().default(true),
   voiceName: text('voice_name').notNull().default('Kore'),
   accentColor: text('accent_color'),
+  matureModeEnabled: boolean('mature_mode_enabled').notNull().default(false),
+  ageVerified: boolean('age_verified').notNull().default(false),
+  ageVerifiedAt: timestamp('age_verified_at'),
+  matureConsentAccepted: boolean('mature_consent_accepted').notNull().default(false),
+  matureStylePref: text('mature_style_pref').notNull().default('romantic_tasteful'),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
@@ -94,6 +100,7 @@ export const conversations = pgTable(
     assistantType: text('assistant_type').notNull().default('assistant'),
     webSearchDefault: boolean('web_search_default').notNull().default(false),
     isArchived: boolean('is_archived').notNull().default(false),
+    isPinned: boolean('is_pinned').notNull().default(false),
     summary: text('summary'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -312,6 +319,14 @@ export const companionProfiles = pgTable(
     gender: text('gender').notNull().default('Female'),
     birthday: text('birthday').notNull().default('August 18'),
     hometown: text('hometown').notNull().default('Coimbatore'),
+    currentLocation: text('current_location').notNull().default('Coimbatore'),
+    locationCity: text('location_city').notNull().default('Coimbatore'),
+    locationState: text('location_state').notNull().default('Tamil Nadu'),
+    locationCountry: text('location_country').notNull().default('India'),
+    locationLat: doublePrecision('location_lat'),
+    locationLon: doublePrecision('location_lon'),
+    locationTimezone: text('location_timezone').notNull().default('Asia/Kolkata'),
+    locationUpdatedAt: timestamp('location_updated_at'),
     familyBackground: text('family_background')
       .notNull()
       .default(
@@ -334,7 +349,15 @@ export const companionProfiles = pgTable(
       .default(
         '23-year-old South Indian woman, warm expressive dark eyes, gentle smile, long wavy dark hair, natural radiant skin, graceful everyday style (pastel kurtis, sarees, cozy casual wear), consistent facial features across images.'
       ),
+    characterStyle: text('character_style').notNull().default('realistic'),
+    bodyType: text('body_type').notNull().default('slim_natural'),
+    skinTone: text('skin_tone').notNull().default('warm_medium'),
+    eyeColor: text('eye_color').notNull().default('dark_brown'),
+    hairstyle: text('hairstyle').notNull().default('long_wavy_dark'),
+    defaultOutfit: text('default_outfit').notNull().default('pastel_kurti'),
     personalityType: text('personality_type').notNull().default('girlfriend'),
+    relationshipStage: text('relationship_stage').notNull().default('close_friend'),
+    relationshipScore: integer('relationship_score').notNull().default(10),
     avatarUrl: text('avatar_url').notNull().default('preset:rose'),
     preferredLanguage: text('preferred_language').notNull().default('tanglish'),
     voiceId: text('voice_id').notNull().default('Kore'),
@@ -474,3 +497,24 @@ export const companionGallery = pgTable(
     index('companion_gallery_user_cat_idx').on(table.userId, table.category, table.createdAt),
   ]
 );
+
+export const userTasks = pgTable(
+  'user_tasks',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    category: text('category').notNull().default('reminder'), // reminder | task | report | automation
+    schedule: text('schedule').notNull().default('once'), // once | daily | weekly | monthly
+    dueAt: timestamp('due_at'),
+    status: text('status').notNull().default('active'), // active | paused | completed
+    lastRunAt: timestamp('last_run_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('user_tasks_user_idx').on(table.userId, table.status)]
+);
+

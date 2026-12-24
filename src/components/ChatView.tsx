@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
+  AudioLines,
   BookmarkPlus,
   Camera,
   Check,
@@ -15,6 +16,7 @@ import {
   Menu,
   Mic,
   MicOff,
+  PanelRightOpen,
   Paperclip,
   Pencil,
   RefreshCw,
@@ -34,7 +36,10 @@ import { isNativePlatform } from '../lib/api.ts';
 import { pickImageNative, triggerHaptic } from '../lib/native.ts';
 import type {
   ArtifactItem,
+  CanvasFile,
   ChartSpec,
+  CompanionVoiceMeta,
+  CompanionVoiceSettings,
   ConversationItem,
   DocumentItem,
   MessageItem,
@@ -48,9 +53,56 @@ import type {
   WorkspaceConfig,
 } from '../types.ts';
 import { ArtifactCard } from './ArtifactCard.tsx';
+import { CanvasDrawer } from './CanvasDrawer.tsx';
 import { DataChart } from './DataChart.tsx';
 import { MarkdownRenderer } from './MarkdownRenderer.tsx';
 import { ModelSelector } from './ModelSelector.tsx';
+import { RealtimeVoiceOverlay } from './RealtimeVoiceOverlay.tsx';
+
+function extensionForLanguage(lang: string): string {
+  const l = (lang || '').toLowerCase();
+  if (l === 'typescript' || l === 'ts') return 'ts';
+  if (l === 'tsx') return 'tsx';
+  if (l === 'javascript' || l === 'js') return 'js';
+  if (l === 'jsx') return 'jsx';
+  if (l === 'python' || l === 'py') return 'py';
+  if (l === 'html' || l === 'htm') return 'html';
+  if (l === 'svg') return 'svg';
+  if (l === 'css') return 'css';
+  if (l === 'json') return 'json';
+  if (l === 'sql') return 'sql';
+  if (l === 'markdown' || l === 'md') return 'md';
+  if (l === 'csharp' || l === 'cs') return 'cs';
+  if (l === 'java') return 'java';
+  if (l === 'bash' || l === 'sh') return 'sh';
+  return 'txt';
+}
+
+const ASSISTANT_VOICE_STORAGE_KEY = 'vektor_assistant_voice_settings';
+const ASSISTANT_VOICES: CompanionVoiceMeta[] = [
+  { id: 'Kore', label: 'Kore', gender: 'Female', tone: 'Warm & balanced', languages: 'EN / TA / Tanglish' },
+  { id: 'Zephyr', label: 'Zephyr', gender: 'Female', tone: 'Bright & clear', languages: 'EN / TA / Tanglish' },
+  { id: 'Puck', label: 'Puck', gender: 'Male', tone: 'Upbeat & friendly', languages: 'EN / TA / Tanglish' },
+  { id: 'Charon', label: 'Charon', gender: 'Male', tone: 'Calm & informative', languages: 'EN / TA / Tanglish' },
+  { id: 'Fenrir', label: 'Fenrir', gender: 'Male', tone: 'Deep & expressive', languages: 'EN / TA / Tanglish' },
+];
+const DEFAULT_ASSISTANT_VOICE_SETTINGS: CompanionVoiceSettings = {
+  voiceSpeed: 1.0,
+  voicePitch: 1.0,
+  voiceLanguage: 'auto',
+  voiceMode: 'text_and_voice',
+  autoVoiceReply: false,
+  voiceTone: 'soft_gentle',
+  voiceGender: 'auto',
+  voicePersonality: 'natural',
+  voiceVolume: 1,
+  voiceAutoListen: true,
+  voiceInterruptible: true,
+  voiceNoiseReduction: true,
+  voiceEchoCancellation: true,
+  voiceLiveCaptions: true,
+  voiceEngineMode: 'auto',
+};
 
 interface ChatViewProps {
   config: WorkspaceConfig;
@@ -151,6 +203,19 @@ export function ChatView({
   const [searchHistory, setSearchHistory] = useState<SearchHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [savedMemoryMsgId, setSavedMemoryMsgId] = useState<number | null>(null);
+  const [voiceOverlayOpen, setVoiceOverlayOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasFiles, setCanvasFiles] = useState<CanvasFile[]>([]);
+  const [activeCanvasId, setActiveCanvasId] = useState<string | null>(null);
+  const [assistantVoiceSettings, setAssistantVoiceSettings] = useState<CompanionVoiceSettings>(() => {
+    try {
+      const raw = localStorage.getItem(ASSISTANT_VOICE_STORAGE_KEY);
+      if (raw) return { ...DEFAULT_ASSISTANT_VOICE_SETTINGS, ...JSON.parse(raw) };
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_ASSISTANT_VOICE_SETTINGS;
+  });
 
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -738,10 +803,94 @@ export function ChatView({
         ? 'Deep Research'
         : config.appName;
 
+  const openInCanvas = (code: string, language: string) => {
+    const ext = extensionForLanguage(language);
+    const id = `cf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const nextIndex = canvasFiles.length + 1;
+    const file: CanvasFile = {
+      id,
+      filename: `snippet-${nextIndex}.${ext}`,
+      language: language || 'text',
+      content: code,
+      history: [code],
+      historyIndex: 0,
+    };
+    setCanvasFiles((prev) => [...prev, file]);
+    setActiveCanvasId(id);
+    setCanvasOpen(true);
+  };
+
+  const handleAddCanvasFile = () => {
+    const id = `cf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const nextIndex = canvasFiles.length + 1;
+    const file: CanvasFile = {
+      id,
+      filename: `note-${nextIndex}.md`,
+      language: 'markdown',
+      content: '',
+      history: [''],
+      historyIndex: 0,
+    };
+    setCanvasFiles((prev) => [...prev, file]);
+    setActiveCanvasId(id);
+    setCanvasOpen(true);
+  };
+
+  const handleCloseCanvasFile = (id: string) => {
+    setCanvasFiles((prev) => {
+      const remaining = prev.filter((f) => f.id !== id);
+      if (activeCanvasId === id) {
+        setActiveCanvasId(remaining.length > 0 ? remaining[remaining.length - 1].id : null);
+      }
+      return remaining;
+    });
+  };
+
+  const handleRenameCanvasFile = (id: string, filename: string) => {
+    setCanvasFiles((prev) => prev.map((f) => (f.id === id ? { ...f, filename } : f)));
+  };
+
+  const handleUpdateCanvasContent = (id: string, content: string) => {
+    setCanvasFiles((prev) =>
+      prev.map((f) => {
+        if (f.id !== id) return f;
+        const base = f.history.slice(0, f.historyIndex + 1);
+        const nextHistory = [...base, content].slice(-40);
+        return {
+          ...f,
+          content,
+          history: nextHistory,
+          historyIndex: nextHistory.length - 1,
+        };
+      })
+    );
+  };
+
+  const handleUndoCanvas = (id: string) => {
+    setCanvasFiles((prev) =>
+      prev.map((f) => {
+        if (f.id !== id || f.historyIndex <= 0) return f;
+        const nextIndex = f.historyIndex - 1;
+        return { ...f, historyIndex: nextIndex, content: f.history[nextIndex] };
+      })
+    );
+  };
+
+  const handleRedoCanvas = (id: string) => {
+    setCanvasFiles((prev) =>
+      prev.map((f) => {
+        if (f.id !== id || f.historyIndex >= f.history.length - 1) return f;
+        const nextIndex = f.historyIndex + 1;
+        return { ...f, historyIndex: nextIndex, content: f.history[nextIndex] };
+      })
+    );
+  };
+
   const attachedDocs = documents.filter((d) => selectedDocIds.includes(d.id));
 
   return (
-    <div className="flex h-full flex-col bg-[var(--bg-main)]">
+    <div className="flex h-full w-full overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-main)]">
       {/* Compact single-row header */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -872,6 +1021,29 @@ export function ChatView({
               <span className="hidden sm:inline">History</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!canvasOpen && canvasFiles.length === 0) {
+                handleAddCanvasFile();
+              } else {
+                setCanvasOpen((v) => !v);
+              }
+            }}
+            className={`flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              canvasOpen
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+            }`}
+            title="Toggle Canvas editor"
+          >
+            <PanelRightOpen className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Canvas</span>
+            {canvasFiles.length > 0 && (
+              <span className="text-[10px] tabular-nums opacity-80">({canvasFiles.length})</span>
+            )}
+          </button>
 
           {messages.length > 0 && (
             <button
@@ -1114,7 +1286,7 @@ export function ChatView({
                         )}
 
                         {msg.content ? (
-                          <MarkdownRenderer content={msg.content} />
+                          <MarkdownRenderer content={msg.content} onOpenInCanvas={openInCanvas} />
                         ) : null}
 
                         {/* Error recovery actions */}
@@ -1157,7 +1329,12 @@ export function ChatView({
 
                         {/* Unified Generated Artifacts (PDF, DOCX, XLSX, PPTX, SVG, Images, HTML Preview) */}
                         {artifacts.map((art) => (
-                          <ArtifactCard key={art.id} artifact={art} onToast={onToast} />
+                          <ArtifactCard
+                            key={art.id}
+                            artifact={art}
+                            onToast={onToast}
+                            onImageAction={(prompt) => void sendMessage(prompt)}
+                          />
                         ))}
 
                         {/* Sources & verification inline panel */}
@@ -1300,6 +1477,8 @@ export function ChatView({
                                 {(msg.durationMs / 1000).toFixed(1)}s
                                 {msg.metrics?.ttftMs != null ? ` · TTFT ${(msg.metrics.ttftMs / 1000).toFixed(1)}s` : ''}
                                 {msg.routingProfile ? ` · ${msg.routingProfile}` : ''}
+                                {msg.metrics?.consensusUsed ? ' · Verified' : ''}
+                                {msg.metrics?.fallbackUsed ? ' · Backup route' : ''}
                               </span>
                             ) : null}
                           </div>
@@ -1436,19 +1615,30 @@ export function ChatView({
 
               <div className="flex items-center gap-1.5">
                 {config.voiceEnabled && (
-                  <button
-                    type="button"
-                    onClick={toggleRecording}
-                    disabled={isTranscribing}
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                      isRecording
-                        ? 'bg-red-500/20 text-red-500'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
-                    }`}
-                    title={isRecording ? 'Stop recording' : 'Voice input'}
-                  >
-                    {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setVoiceOverlayOpen(true)}
+                      className="flex h-8 items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 transition-colors"
+                      title="Open real-time voice chat"
+                    >
+                      <AudioLines className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Voice</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleRecording}
+                      disabled={isTranscribing}
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                        isRecording
+                          ? 'bg-red-500/20 text-red-500'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+                      }`}
+                      title={isRecording ? 'Stop recording' : 'Voice dictation'}
+                    >
+                      {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                  </>
                 )}
                 {isStreaming ? (
                   <button
@@ -1478,6 +1668,66 @@ export function ChatView({
           </p>
         </div>
       </div>
+
+      {voiceOverlayOpen && (
+        <RealtimeVoiceOverlay
+          open={voiceOverlayOpen}
+          mode="assistant"
+          characterName={config.appName || 'Vektor AI'}
+          conversationId={conversation?.id ?? null}
+          voiceSettings={assistantVoiceSettings}
+          availableVoices={ASSISTANT_VOICES}
+          activeVoiceId={preferences.voiceName || 'Kore'}
+          onVoiceSettingsChange={(patch) => {
+            setAssistantVoiceSettings((prev) => {
+              const next = { ...prev, ...patch };
+              try {
+                localStorage.setItem(ASSISTANT_VOICE_STORAGE_KEY, JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          }}
+          onVoiceIdChange={(voiceName) => {
+            void onUpdatePreference({ voiceName });
+          }}
+          onSaveTranscript={async (entries) => {
+            if (entries.length === 0) return;
+            const nowIso = new Date().toISOString();
+            onMessagesChange((prev) => [
+              ...prev,
+              ...entries.map((e, i) => ({
+                id: -Date.now() - i,
+                conversationId: conversation?.id ?? 0,
+                role: (e.speaker === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+                content: e.text,
+                status: 'completed' as const,
+                createdAt: nowIso,
+              })),
+            ]);
+            onToast(`Added ${entries.length} voice transcript line(s) to chat.`);
+          }}
+          onClose={() => setVoiceOverlayOpen(false)}
+          onToast={onToast}
+        />
+      )}
+      </div>
+
+      <CanvasDrawer
+        open={canvasOpen}
+        files={canvasFiles}
+        activeFileId={activeCanvasId}
+        onClose={() => setCanvasOpen(false)}
+        onSelectFile={setActiveCanvasId}
+        onAddFile={handleAddCanvasFile}
+        onCloseFile={handleCloseCanvasFile}
+        onRenameFile={handleRenameCanvasFile}
+        onUpdateContent={handleUpdateCanvasContent}
+        onUndo={handleUndoCanvas}
+        onRedo={handleRedoCanvas}
+        onToast={onToast}
+      />
     </div>
   );
 }

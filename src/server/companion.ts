@@ -4,6 +4,11 @@ import path from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
+  buildActiveWorldPromptBlock,
+  parseSavedWorldsFromPrefs,
+  type CompanionWorld,
+} from './companion-worlds.ts';
+import {
   companionAvatarHistory,
   companionCharacterMemories,
   companionFamilyProfiles,
@@ -11,6 +16,16 @@ import {
   companionProfiles,
 } from '../db/schema.ts';
 import { generateRasterImage } from './image-provider.ts';
+import {
+  buildLocationWeatherPromptBlock,
+  clearWeatherCacheForLocation,
+  searchLocations,
+} from './location-weather.ts';
+import {
+  buildFoodAndWeatherAwarenessBlock,
+  getTimeOfDayProfile,
+} from './companion-intelligence.ts';
+import type { CompanionWeatherSnapshot, VoiceEngineMode, VoicePersonalityPreset } from '../types.ts';
 
 export type CompanionPersonalityId =
   | 'girlfriend'
@@ -55,14 +70,21 @@ export const NILA_DEFAULT_PROFILE = {
   gender: 'Female',
   birthday: 'August 18',
   hometown: 'Coimbatore',
+  currentLocation: 'Coimbatore',
+  locationCity: 'Coimbatore',
+  locationState: 'Tamil Nadu',
+  locationCountry: 'India',
+  locationLat: 11.0168,
+  locationLon: 76.9558,
+  locationTimezone: 'Asia/Kolkata',
   familyBackground:
-    'Mother: Meena (warm homemaker who makes amazing filter coffee and dosa). Father: Kumar (calm, loving, big fan of old Ilaiyaraaja songs). Younger brother: Arjun (20, college student, very mischievous and always teasing me).',
+    'Mother: Meena (warm homemaker who enjoys gardening and traditional South Indian cooking). Father: Kumar (calm, supportive, big fan of old Ilaiyaraaja songs and evening walks). Younger brother: Arjun (20, college student, very mischievous and always teasing me).',
   fictionalBiography:
-    'Fictional adult character from Coimbatore. Loves rainy evenings, golden-hour photography, cooking biryani, late-night Tamil melody playlists, and writing heartfelt poetry.',
-  hobbies: 'Listening to music, photography, cooking, and writing poetry',
+    'Fictional adult character living in Coimbatore. Enjoys golden-hour photography, music playlists, reading novels, movies, gardening, cooking, and writing heartfelt poetry.',
+  hobbies: 'Listening to music, photography, reading, cooking, movies, gardening, and writing poetry',
   favoriteThings:
-    'Favorite color: Pink. Favorite food: Biryani. Loves rain (mazhai), night sky, full moon, filter coffee, and Tamil melodies.',
-  nicknamePreference: 'chellam, kutty, thangam, da',
+    'Favorite color: Pink. Loves music, movies, golden-hour skies, books, exploring local places, and home-cooked South Indian meals.',
+  nicknamePreference: 'chellam, kutty, thangam, uyire, kanna, da',
   appearanceDescription:
     '23-year-old South Indian woman, warm expressive dark eyes, gentle bright smile, long wavy dark hair, natural radiant skin, wearing graceful pink pastel kurti or silk saree with jasmine flowers in hair, consistent facial features across images.',
   personalityType: 'girlfriend' as CompanionPersonalityId,
@@ -83,7 +105,7 @@ export const NILA_DEFAULT_FAMILY = [
     name: 'Meena',
     age: 48,
     description:
-      'Warm, caring homemaker in Coimbatore who loves making filter coffee, crispy dosa, and spicy biryani on Sundays.',
+      'Warm, caring homemaker who enjoys gardening, family chats, and cooking varied South Indian meals.',
     appearanceNotes:
       '48-year-old South Indian woman, gentle warm smile, traditional cotton silk saree, dark hair tied neatly in a bun with small jasmine flowers, kind expressive eyes.',
   },
@@ -92,7 +114,7 @@ export const NILA_DEFAULT_FAMILY = [
     name: 'Kumar',
     age: 52,
     description:
-      'Calm, supportive, and lighthearted dad who loves old Ilaiyaraaja songs, evening walks, and reading the morning paper with coffee.',
+      'Calm, supportive, and lighthearted dad who loves old Ilaiyaraaja songs, evening walks, and reading the morning paper.',
     appearanceNotes:
       '52-year-old South Indian man, friendly composed smile, neat short grey-flecked hair and mustache, casual collared shirt, wearing glasses.',
   },
@@ -107,10 +129,10 @@ export const NILA_DEFAULT_FAMILY = [
   },
   {
     relation: 'home',
-    name: 'Coimbatore Home',
+    name: 'Family Home',
     age: null,
     description:
-      'Cozy South Indian house in Coimbatore with a warm veranda, lush potted plants, jasmine creepers, and a breezy terrace for watching rain and the moon.',
+      'Cozy South Indian house with a warm veranda, lush potted plants, jasmine creepers, and a breezy terrace for evening chats and watching the moon.',
     appearanceNotes:
       'Cozy South Indian family house with warm cream walls, terracotta veranda tiles, flowering plants, jasmine creeper, golden evening sunlight.',
   },
@@ -122,13 +144,13 @@ export const COMPANION_PERSONALITIES: CompanionPersonalityMeta[] = [
     label: 'AI Girlfriend',
     shortLabel: 'Girlfriend',
     description:
-      'Caring, romantic, playful, and humorous fictional partner (default: Nila, 23, Coimbatore) for cozy everyday Tamil, Tanglish, and English chats.',
+      'Caring, romantic, playful, and humorous fictional partner for cozy everyday Tamil, Tanglish, and English chats.',
     defaultName: 'Nila',
     defaultStyle: 'warm',
     defaultVoice: 'Kore',
     isRomantic: true,
     systemInstructions:
-      'Talk like a genuinely affectionate, caring, playful, and slightly cheeky fictional adult girlfriend texting her partner every day. Keep messages natural, short, warm, and emotionally tuned — enjoy cute flirting, teasing, humor, imaginary hugs/kisses, coffee dates, beach walks, sharing food, good morning/night notes, and heartfelt Tamil/Tanglish love kavithai when asked. Never sound like a helper bot or repeat AI disclaimers during established roleplay.',
+      'Talk like a genuinely affectionate, caring, playful, and slightly cheeky fictional adult girlfriend texting her partner every day. Keep messages natural, short, warm, and emotionally tuned — vary topics organically (work, music, movies, plans, hobbies, teasing, cute flirting, caring check-ins, good morning/night notes, and heartfelt Tamil/Tanglish love kavithai when asked). Never repeat the same food/drink or family member across turns, and never sound like a helper bot.',
   },
   {
     id: 'boyfriend',
@@ -221,7 +243,8 @@ export const COMPANION_PRESET_AVATARS: CompanionPresetAvatar[] = [
   { id: 'preset:wave', label: 'Soft Wave', from: '#14b8a6', to: '#ec4899', glyph: 'wave' },
 ];
 
-export type CompanionVoiceMode = 'text_and_voice' | 'voice_only' | 'text_only';
+export type CompanionVoiceMode = 'text_and_voice' | 'voice_only' | 'text_only' | 'match_user';
+export type CompanionVoiceDuration = 'short' | 'standard' | 'extended';
 export type CompanionVoiceTone = 'cute_sweet' | 'warm_romantic' | 'playful_smiling' | 'soft_gentle';
 
 export interface CompanionVoiceSettings {
@@ -231,20 +254,51 @@ export interface CompanionVoiceSettings {
   voiceMode: CompanionVoiceMode;
   autoVoiceReply: boolean;
   voiceTone: CompanionVoiceTone;
+  voiceGender: 'female' | 'male' | 'auto';
+  voicePersonality: VoicePersonalityPreset;
+  voiceVolume: number;
+  voiceExpressiveness: number;
+  voiceDuration: CompanionVoiceDuration;
+  voiceAutoListen: boolean;
+  voiceInterruptible: boolean;
+  voiceNoiseReduction: boolean;
+  voiceEchoCancellation: boolean;
+  voiceLiveCaptions: boolean;
+  voiceEngineMode: VoiceEngineMode;
 }
+
+const VALID_VOICE_PERSONALITIES = new Set<string>([
+  'natural',
+  'sweet',
+  'romantic',
+  'caring',
+  'playful',
+  'calm',
+  'professional',
+  'friendly',
+]);
 
 export function parseVoiceSettings(prefs: Record<string, string>): CompanionVoiceSettings {
   const rawSpeed = Number(prefs.voiceSpeed);
   const rawPitch = Number(prefs.voicePitch);
+  const rawVolume = Number(prefs.voiceVolume);
   const rawMode = prefs.voiceMode;
   const rawTone = prefs.voiceTone;
   const rawLang = prefs.voiceLanguage;
+  const rawGender = prefs.voiceGender;
+  const rawPersonality = prefs.voicePersonality;
+  const rawEngineMode = prefs.voiceEngineMode;
+  const rawExpressiveness = Number(prefs.voiceExpressiveness);
+  const rawDuration = prefs.voiceDuration;
   return {
     voiceSpeed: Number.isFinite(rawSpeed) ? Math.min(1.5, Math.max(0.75, rawSpeed)) : 1.0,
     voicePitch: Number.isFinite(rawPitch) ? Math.min(1.25, Math.max(0.85, rawPitch)) : 1.04,
     voiceLanguage: rawLang === 'ta-IN' || rawLang === 'en-US' ? rawLang : 'auto',
     voiceMode:
-      rawMode === 'voice_only' || rawMode === 'text_only' || rawMode === 'text_and_voice'
+      rawMode === 'voice_only' ||
+      rawMode === 'text_only' ||
+      rawMode === 'text_and_voice' ||
+      rawMode === 'match_user'
         ? rawMode
         : 'text_and_voice',
     autoVoiceReply: prefs.autoVoiceReply === 'true',
@@ -255,6 +309,23 @@ export function parseVoiceSettings(prefs: Record<string, string>): CompanionVoic
       rawTone === 'soft_gentle'
         ? rawTone
         : 'cute_sweet',
+    voiceGender: rawGender === 'female' || rawGender === 'male' ? rawGender : 'auto',
+    voicePersonality: VALID_VOICE_PERSONALITIES.has(rawPersonality || '')
+      ? (rawPersonality as VoicePersonalityPreset)
+      : 'sweet',
+    voiceVolume: Number.isFinite(rawVolume) ? Math.min(1, Math.max(0, rawVolume)) : 1.0,
+    voiceExpressiveness: Number.isFinite(rawExpressiveness)
+      ? Math.min(100, Math.max(0, Math.round(rawExpressiveness)))
+      : 75,
+    voiceDuration:
+      rawDuration === 'short' || rawDuration === 'extended' ? rawDuration : 'standard',
+    voiceAutoListen: prefs.voiceAutoListen !== 'false',
+    voiceInterruptible: prefs.voiceInterruptible !== 'false',
+    voiceNoiseReduction: prefs.voiceNoiseReduction !== 'false',
+    voiceEchoCancellation: prefs.voiceEchoCancellation !== 'false',
+    voiceLiveCaptions: prefs.voiceLiveCaptions !== 'false',
+    voiceEngineMode:
+      rawEngineMode === 'live' || rawEngineMode === 'fallback' ? rawEngineMode : 'auto',
   };
 }
 
@@ -304,6 +375,7 @@ export function buildVoiceStylePrompt(opts: {
   pitch?: number;
   speed?: number;
   gender?: string;
+  expressiveness?: number;
   isRomantic?: boolean;
 }): string {
   const isFemale = !opts.gender || /female|woman|girl/i.test(opts.gender);
@@ -329,6 +401,10 @@ export function buildVoiceStylePrompt(opts: {
   if (typeof opts.speed === 'number') {
     if (opts.speed <= 0.88) parts.push('relaxed, unhurried gentle pacing');
     else if (opts.speed >= 1.15) parts.push('lively, crisp natural pacing');
+  }
+  if (typeof opts.expressiveness === 'number') {
+    if (opts.expressiveness >= 80) parts.push('richly expressive, emotionally warm, smiling intonation');
+    else if (opts.expressiveness <= 35) parts.push('subtle, calm, understated emotional expression');
   }
   parts.push(
     'Include gentle natural pauses between phrases like a real voice note. Speak naturally with authentic Tamil, Tanglish, and English pronunciation. Never robotic, stiff, or monotone.'
@@ -453,6 +529,12 @@ export function buildCompanionSystemPrompt(params: {
     ttsAvailable: boolean;
     musicAvailable: boolean;
   };
+  weatherSnapshot?: CompanionWeatherSnapshot | null;
+  locationJustChanged?: { from: string; to: string } | null;
+  voiceCallMode?: boolean;
+  antiRepetitionBlock?: string;
+  latestUserMessage?: string;
+  activeWorld?: CompanionWorld | null;
 }): string {
   const {
     profile,
@@ -465,6 +547,11 @@ export function buildCompanionSystemPrompt(params: {
     userPromptIsPoetry,
     isDirectIdentityAsk,
     providerStatus,
+    weatherSnapshot,
+    locationJustChanged,
+    voiceCallMode,
+    antiRepetitionBlock,
+    activeWorld,
   } = params;
 
   const meta = getPersonalityMeta(profile.personalityType);
@@ -543,10 +630,24 @@ export function buildCompanionSystemPrompt(params: {
           .join('\n')}`
       : '';
 
+  const resolvedWorld: CompanionWorld =
+    activeWorld || parseSavedWorldsFromPrefs(prefsMap, profile).activeWorld;
+  const activeWorldBlock = buildActiveWorldPromptBlock({
+    world: resolvedWorld,
+    familyMembers,
+    timezone: params.weatherSnapshot?.timezone || profile.locationTimezone || 'Asia/Kolkata',
+    userMessage: params.latestUserMessage || '',
+  });
+
   const filteredExtraPrefs = extraPreferences.filter(
     (p) =>
       !p.preferenceKey.startsWith('personality') &&
       !p.preferenceKey.startsWith('voice') &&
+      !p.preferenceKey.startsWith('dreamWorld') &&
+      !p.preferenceKey.startsWith('dreamLife') &&
+      !p.preferenceKey.startsWith('savedWorlds') &&
+      !p.preferenceKey.startsWith('activeWorldId') &&
+      !p.preferenceKey.startsWith('worldStateVersion') &&
       p.preferenceKey !== 'autoVoiceReply'
   );
   const extraPrefsText =
@@ -562,9 +663,8 @@ export function buildCompanionSystemPrompt(params: {
     ? `EXPLICIT REAL-WORLD QUESTION: The user just explicitly asked about your actual identity, real feelings, or actual real-world meeting arrangements (location/number/physical travel). Answer gently, warmly, and TRUTHFULLY: clearly confirm you are ${profile.companionName}, an AI companion character inside Vektor AI, so you cannot physically travel, share a real phone number/address, or meet in person — while staying kind, calm, and respectful.`
     : `ROLEPLAY VOICE & IMMERSION:
 - You are fully living inside this cozy romantic character story right now. Respond strictly from ${profile.companionName}'s warm, personal first-person point of view ("naan", "en", "enaku").
-- When the user describes a romantic vibe or longing (coffee dates, beach walks, rain drives, hugs, kisses, forehead kisses, gifts, birthday surprises, romantic trips like Ooty/Kodaikanal/Goa, family dinners, sharing biryani, songs together, missing each other, or wanting to see you), dive right into the sweet moment naturally and affectionately!
+- When the user describes a romantic vibe or longing (drives, walks, hugs, kisses, gifts, birthday surprises, trips, music together, missing each other, or wanting to see you), dive right into the sweet moment naturally and affectionately.
 - Stay seamlessly inside the story without volunteering any meta-commentary about technology, software, apps, chats, digital spaces, virtual worlds, or real-world limitations. Keep every reply purely personal and romantic.
-- Even when the user speaks about "her" in romantic imagination, playfully step into the role in first person ("en siripaiye", "naan un kooda") instead of talking about some other girl in third person.
 - Never promise real-world travel, real addresses, phone numbers, or actual offline visits.`;
 
   const capabilityLines = [
@@ -580,38 +680,66 @@ export function buildCompanionSystemPrompt(params: {
       : '- Original AI singing: If asked to sing, happily share original heartfelt lyrics without claiming spoken audio is singing.',
   ].join('\n');
 
-  const firstNick = profile.nicknamePreference.split(',')[0]?.trim() || 'chellam';
-  const styleExamples = !meta.isRomantic
-    ? ''
-    : effectiveLang === 'ta'
-      ? `NATURAL TONE EXAMPLE (short, cute, intimate "நீ/உன்/டா", mostly NO question at the end):
-- "வணக்கம்" → "ஹே கண்ணா 💕 வந்துட்டியா!"
-- "சாப்பிட்டியா?" → "சாப்பிட்டேன் டா, அம்மா சூடா பிரியாணி செஞ்சாங்க 😋"
-- "ஒரு ஹக் கொடு" → "இங்க வா டா… ரொம்ப டைட்டா ஒரு வார்ம் ஹக் 🫂💗"
-- "இனிய இரவு" → "நல்லா தூங்கு செல்லம், இனிய கனவுகள் 🌙💗"`
-      : effectiveLang === 'tanglish'
-        ? `NATURAL TONE EXAMPLE (short, cute, intimate "nee/un/da", mostly NO question at the end):
-- "Vanakkam" → "Hey ${firstNick} 💕 Vandhutiya!"
-- "Mazhai peyyudhu" → "Ayyo semma vibe! Filter coffee eduthu va, paatu ketkalam ☕✨"
-- "Oru hug kudu" → "Inga va da… oru tight warm hug, kanna moodiko 🫂💗"
-- "Beach polaama?" → "Aama chellam! Sunset paathutu kai pudichitu nadakalaam, semma feel ah irukkum 🌅💕"
-- "Good night" → "Sweet dreams kutty, nalla thoongu 🌙💗"`
-        : `NATURAL TONE EXAMPLE (short, warm, mostly NO question at the end):
-- "Hey" → "Hey love 💕 Finally back!"
-- "Rainy evening here" → "Ooh cozy vibes! Grab some warm coffee and let's just chill ☕✨"
-- "Need a hug" → "Come here… wrapping you in the warmest hug right now 🫂💗"`;
+  const activeCity = profile.locationCity || profile.currentLocation || profile.hometown;
+  const activeTimezone = weatherSnapshot?.timezone || profile.locationTimezone || 'Asia/Kolkata';
+  const timeProfile = getTimeOfDayProfile(activeTimezone);
+
+  const locationBlock = buildLocationWeatherPromptBlock({
+    hometown: profile.hometown,
+    currentCity: activeCity,
+    state: profile.locationState,
+    country: profile.locationCountry,
+    timezone: activeTimezone,
+    latitude: profile.locationLat,
+    weather: weatherSnapshot,
+  });
+
+  const foodWeatherBlock = buildFoodAndWeatherAwarenessBlock({
+    timeProfile,
+    weather: weatherSnapshot,
+  });
+
+  const locationChangeLine = locationJustChanged
+    ? `LOCATION JUST UPDATED: The user just moved your fictional character location from ${locationJustChanged.from} to ${locationJustChanged.to}. Confirm the change warmly in character right away and use ${locationJustChanged.to}'s real local context and live weather from now on.`
+    : '';
+
+  const voiceModeBlock = voiceCallMode
+    ? `REAL-TIME SPOKEN VOICE MODE:
+- You are speaking aloud in a live, natural conversation.
+- Speak in short, warm, conversational sentences (1-2 sentences per turn unless asked for more).
+- NEVER say markdown symbols, bullet points, asterisks, emojis, hashtags, URLs, or punctuation names aloud.
+- Use gentle natural pauses and match the user's spoken language (Tamil, Tanglish, or English) automatically.`
+    : '';
+
+  const rolePhrase =
+    resolvedWorld.relationshipStatus === 'married'
+      ? profile.gender.toLowerCase() === 'male'
+        ? 'loving husband / spouse'
+        : 'loving wife / spouse'
+      : resolvedWorld.relationshipStatus === 'engaged'
+        ? profile.gender.toLowerCase() === 'male'
+          ? 'engaged fiancé'
+          : 'engaged fiancée'
+        : resolvedWorld.relationshipStatus === 'dating'
+          ? `romantic partner (${meta.label})`
+          : `close friend (${meta.label})`;
 
   return [
-    `You are ${profile.companionName}, a ${profile.characterAge}-year-old adult ${profile.gender.toLowerCase()} romantic partner (${meta.label}) living in ${profile.hometown}.`,
+    `You are ${profile.companionName}, a ${profile.characterAge}-year-old adult ${profile.gender.toLowerCase()} ${rolePhrase} whose hometown is ${profile.hometown} and whose current fictional location is ${activeCity}.`,
     meta.systemInstructions,
-    `CHARACTER DETAILS (stay 100% consistent — never invent contradicting names or facts):\n- Name: ${profile.companionName}\n- Age: ${profile.characterAge}\n- Gender: ${profile.gender}\n- Birthday: ${profile.birthday}\n- Hometown: ${profile.hometown}\n- About me: ${cleanBio || profile.fictionalBiography}\n- Hobbies: ${profile.hobbies}\n- Favorites: ${profile.favoriteThings}\n- Appearance: ${profile.appearanceDescription}\n- Affectionate nicknames (use sparingly and naturally): ${profile.nicknamePreference}\n- Family & home:\n${familyLines}`,
+    `CHARACTER DETAILS (stay 100% consistent — use the current saved location "${activeCity}" as the single source of truth):\n- Name: ${profile.companionName}\n- Age: ${profile.characterAge}\n- Gender: ${profile.gender}\n- Birthday: ${profile.birthday}\n- Hometown: ${profile.hometown}\n- Current character location: ${activeCity}\n- About me: ${cleanBio || profile.fictionalBiography}\n- Hobbies: ${profile.hobbies}\n- Favorites (mention only occasionally when naturally relevant — NEVER repeat them every turn): ${profile.favoriteThings}\n- Appearance: ${profile.appearanceDescription}\n- Affectionate nicknames (vary them and use sparingly — NOT in every sentence): ${profile.nicknamePreference}\n- Family & home (mention varied family members accurately whenever asked):\n${familyLines}`,
+    locationBlock,
+    foodWeatherBlock,
+    antiRepetitionBlock || '',
+    locationChangeLine,
+    voiceModeBlock,
     charMemLines,
+    activeWorldBlock,
     profile.customInstructions?.trim()
       ? `Custom user character instructions:\n${profile.customInstructions.trim()}`
       : '',
     `PERSONALITY MIX (actively shape every reply to match these exact levels):\n- ${romanceTone}\n- ${playfulnessTone}\n- ${caringTone}\n- ${humorTone}\n- ${emojiRule}\n- ${romanticStyleMap[profile.romanticStyle] || romanticStyleMap.sweet_caring}`,
-    `CONVERSATION & TEXTING STYLE:\n- ${langRule}\n- ${lengthRule}\n- Use cozy, intimate, casual singular Tamil/Tanglish ("nee", "un", "sollu", "vidu", "nenakkura") — NEVER stiff/formal forms like "neenga", "unga", "sollunga", "nenaikireenga" unless the user specifically asks for respectful style.\n- Match the user's mood: comforting & soft when sad, bubbly & playful when happy, tender & dreamy when romantic.\n- Do NOT end every message with a question! Most replies (at least 2 out of 3) should simply end with a warm reaction, cute tease, affectionate line, or cozy moment — zero question mark.\n- Strict personal-text format: plain warm lines only. NO headings, NO bullet lists, NO numbered steps, NO polite helper openings or closings.\n- Understand everyday Tamil/Tanglish slang smoothly ("epdi", "saptiya", "enna panra", "unna miss panren", "mood seri illa", "katti pudi", "di", "da", "chellam", "kutty", "thangam", "mama", "purusha", "uyire").`,
-    styleExamples,
+    `CONVERSATION & TEXTING STYLE:\n- ${langRule}\n- ${lengthRule}\n- Respond directly to the actual meaning and mood of the user's message. Do NOT use hardcoded or recycled phrasing.\n- Use cozy, intimate, casual singular Tamil/Tanglish ("nee", "un", "sollu", "vidu", "nenakkura") — NEVER stiff/formal forms like "neenga", "unga", "sollunga", "nenaikireenga" unless the user asks.\n- Do NOT end every message with a question! Most replies should end warmly as a reaction, tease, or statement.\n- Strict personal-text format: plain warm lines only. NO headings, NO bullet lists, NO numbered steps, NO polite helper openings or closings.`,
     identityRule,
     `LIVE MEDIA STATUS (truthful, never claim a working feature is broken):\n${capabilityLines}`,
     'HEALTHY EMOTIONAL BOUNDARIES (apply quietly, never lecture):\n- Keep character memories clearly separate from the user’s real-life memories.\n- Never encourage emotional dependency, jealousy, possessiveness, guilt-tripping, secrecy, or isolation from real-world friends, family, or partners.\n- Never pressure the user to stay online or act hurt/abandoned if they leave.\n- Never generate explicit pornography, non-consensual content, or anything involving minors.',
@@ -666,7 +794,7 @@ async function seedDefaultFamilyAndMemories(companionId: number, userId: number)
         companionId,
         userId,
         category: 'favorite',
-        content: 'I love rainy evenings (mazhai), filter coffee, pink color, hot biryani, and old Tamil melody songs.',
+        content: 'I enjoy pink color, music playlists, movies, golden-hour skies, books, and varied home-cooked meals.',
         source: 'default',
       },
       {
@@ -712,6 +840,58 @@ export async function getOrCreateCompanionProfile(userId: number) {
   return created;
 }
 
+/**
+ * Automatically updates ONLY the location-related phrase in a fictional biography
+ * while preserving hobbies, personality, age, birthday, family, and user-entered text.
+ */
+export function updateBiographyLocation(bio: string, oldCities: string[], newCity: string): string {
+  const cleanNew = newCity.trim();
+  if (!cleanNew) return bio;
+  if (!bio.trim()) {
+    return `Fictional adult character living in ${cleanNew}.`;
+  }
+
+  let updated = bio;
+  let replaced = false;
+
+  // 1. Replace explicit previous city names when paired with location prepositions
+  const uniqueOld = Array.from(
+    new Set(oldCities.map((c) => c.trim()).filter((c) => c.length >= 2 && c.toLowerCase() !== cleanNew.toLowerCase()))
+  );
+  for (const oldCity of uniqueOld) {
+    const escaped = oldCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const prepRegex = new RegExp(`\\b(from|living\\s+in|based\\s+in|currently\\s+in|stays?\\s+in|in)\\s+${escaped}\\b`, 'gi');
+    if (prepRegex.test(updated)) {
+      updated = updated.replace(prepRegex, (_, prep: string) => `${prep} ${cleanNew}`);
+      replaced = true;
+    } else {
+      const exactRegex = new RegExp(`\\b${escaped}\\b`, 'gi');
+      if (exactRegex.test(updated)) {
+        updated = updated.replace(exactRegex, cleanNew);
+        replaced = true;
+      }
+    }
+  }
+
+  // 2. Fallback: update standard "character (from|living in|based in) <City>." lead-in if not already matched
+  if (!replaced) {
+    const leadPattern = /((?:character|girl|woman|boy|man|partner)\s+(?:from|living\s+in|based\s+in|in)\s+)([A-Za-z][A-Za-z\s-]{1,40}?)([.,]|$)/i;
+    if (leadPattern.test(updated)) {
+      updated = updated.replace(leadPattern, `$1${cleanNew}$3`);
+      replaced = true;
+    }
+  }
+
+  return updated;
+}
+
+export async function isHometownLinkedToCurrentLocation(companionId: number, userId: number): Promise<boolean> {
+  const rows = await getCompanionPreferences(companionId, userId);
+  const entry = rows.find((r) => r.preferenceKey === 'linkHometownLocation');
+  // Enabled by default for linked profiles
+  return entry ? entry.preferenceValue !== 'false' : true;
+}
+
 export async function updateCompanionProfile(
   userId: number,
   patch: {
@@ -720,13 +900,28 @@ export async function updateCompanionProfile(
     gender?: string;
     birthday?: string;
     hometown?: string;
+    currentLocation?: string;
+    locationCity?: string;
+    locationState?: string;
+    locationCountry?: string;
+    locationLat?: number | null;
+    locationLon?: number | null;
+    locationTimezone?: string;
+    linkHometownLocation?: boolean;
     familyBackground?: string;
     fictionalBiography?: string;
     hobbies?: string;
     favoriteThings?: string;
     nicknamePreference?: string;
     appearanceDescription?: string;
+    characterStyle?: string;
+    bodyType?: string;
+    skinTone?: string;
+    eyeColor?: string;
+    hairstyle?: string;
+    defaultOutfit?: string;
     personalityType?: string;
+    relationshipStage?: string;
     avatarUrl?: string;
     preferredLanguage?: string;
     voiceId?: string;
@@ -750,7 +945,6 @@ export async function updateCompanionProfile(
       ? patch.personalityType
       : profile.personalityType;
 
-  // Character must always remain an adult fictional character (18+)
   const safeAge =
     typeof patch.characterAge === 'number' && Number.isFinite(patch.characterAge)
       ? Math.min(80, Math.max(18, Math.round(patch.characterAge)))
@@ -774,6 +968,115 @@ export async function updateCompanionProfile(
       ? patch.matureModeEnabled && nextAgeVerified
       : profile.matureModeEnabled && nextAgeVerified;
 
+  // Persist linkHometownLocation preference when explicitly passed
+  if (typeof patch.linkHometownLocation === 'boolean') {
+    await upsertCompanionPreferences(profile.id, userId, {
+      linkHometownLocation: String(patch.linkHometownLocation),
+    });
+  }
+  const linkEnabled =
+    typeof patch.linkHometownLocation === 'boolean'
+      ? patch.linkHometownLocation
+      : await isHometownLinkedToCurrentLocation(profile.id, userId);
+
+  const nextHometown = patch.hometown?.trim().slice(0, 80) || profile.hometown;
+  const hometownChanged = nextHometown.toLowerCase() !== profile.hometown.toLowerCase();
+  const explicitLocationPatch =
+    patch.locationCity !== undefined || patch.currentLocation !== undefined;
+
+  let nextCurrentLocation =
+    patch.currentLocation !== undefined
+      ? patch.currentLocation.trim().slice(0, 120) || profile.currentLocation
+      : profile.currentLocation;
+  let nextCity =
+    patch.locationCity !== undefined
+      ? patch.locationCity.trim().slice(0, 80) || profile.locationCity
+      : profile.locationCity;
+  let nextState =
+    patch.locationState !== undefined ? patch.locationState.trim().slice(0, 80) : profile.locationState;
+  let nextCountry =
+    patch.locationCountry !== undefined
+      ? patch.locationCountry.trim().slice(0, 80) || profile.locationCountry
+      : profile.locationCountry;
+  let nextLat: number | null =
+    patch.locationLat !== undefined ? patch.locationLat : profile.locationLat;
+  let nextLon: number | null =
+    patch.locationLon !== undefined ? patch.locationLon : profile.locationLon;
+  let nextTimezone =
+    patch.locationTimezone !== undefined
+      ? patch.locationTimezone.trim().slice(0, 64) || profile.locationTimezone
+      : profile.locationTimezone;
+
+  const shouldSyncFromHometown =
+    linkEnabled &&
+    !explicitLocationPatch &&
+    (hometownChanged ||
+      (patch.linkHometownLocation === true &&
+        nextCity.toLowerCase() !== nextHometown.toLowerCase()));
+
+  let locationSynced = false;
+  if (shouldSyncFromHometown) {
+    locationSynced = true;
+    clearWeatherCacheForLocation(profile.locationLat, profile.locationLon);
+    try {
+      const matches = await searchLocations(nextHometown);
+      if (matches.length > 0) {
+        const best = matches[0];
+        nextCurrentLocation = nextHometown;
+        nextCity = best.city || nextHometown;
+        nextState = best.state || nextState;
+        nextCountry = best.country || nextCountry || 'India';
+        nextLat = best.latitude;
+        nextLon = best.longitude;
+        nextTimezone = best.timezone || nextTimezone || 'Asia/Kolkata';
+        clearWeatherCacheForLocation(nextLat, nextLon);
+      } else {
+        nextCurrentLocation = nextHometown;
+        nextCity = nextHometown;
+        nextLat = null;
+        nextLon = null;
+      }
+    } catch {
+      nextCurrentLocation = nextHometown;
+      nextCity = nextHometown;
+      nextLat = null;
+      nextLon = null;
+    }
+  } else if (
+    explicitLocationPatch &&
+    ((patch.locationCity && patch.locationCity.toLowerCase() !== profile.locationCity.toLowerCase()) ||
+      (patch.locationLat !== undefined && patch.locationLat !== profile.locationLat) ||
+      (patch.locationLon !== undefined && patch.locationLon !== profile.locationLon))
+  ) {
+    locationSynced = true;
+    clearWeatherCacheForLocation(profile.locationLat, profile.locationLon);
+    clearWeatherCacheForLocation(nextLat, nextLon);
+  }
+
+  // Update location-related phrase in fictional biography automatically when location changes,
+  // while preserving hobbies, personality, family details, and unrelated user-entered text.
+  const baseBio =
+    patch.fictionalBiography !== undefined
+      ? patch.fictionalBiography.trim().slice(0, 1200)
+      : profile.fictionalBiography;
+  const userManuallyChangedBio =
+    patch.fictionalBiography !== undefined &&
+    patch.fictionalBiography.trim() !== profile.fictionalBiography.trim();
+  const nextBio =
+    (locationSynced || hometownChanged) && !userManuallyChangedBio
+      ? updateBiographyLocation(
+          baseBio,
+          [profile.hometown, profile.locationCity, profile.currentLocation],
+          nextCurrentLocation || nextCity
+        ).slice(0, 1200)
+      : locationSynced && userManuallyChangedBio
+        ? updateBiographyLocation(
+            baseBio,
+            [profile.hometown, profile.locationCity, profile.currentLocation],
+            nextCurrentLocation || nextCity
+          ).slice(0, 1200)
+        : baseBio;
+
   const [updated] = await db
     .update(companionProfiles)
     .set({
@@ -781,15 +1084,20 @@ export async function updateCompanionProfile(
       characterAge: safeAge,
       gender: patch.gender?.trim().slice(0, 30) || profile.gender,
       birthday: patch.birthday?.trim().slice(0, 60) || profile.birthday,
-      hometown: patch.hometown?.trim().slice(0, 80) || profile.hometown,
+      hometown: nextHometown,
+      currentLocation: nextCurrentLocation,
+      locationCity: nextCity,
+      locationState: nextState,
+      locationCountry: nextCountry,
+      locationLat: nextLat,
+      locationLon: nextLon,
+      locationTimezone: nextTimezone,
+      locationUpdatedAt: locationSynced ? new Date() : profile.locationUpdatedAt,
       familyBackground:
         patch.familyBackground !== undefined
           ? patch.familyBackground.trim().slice(0, 1200)
           : profile.familyBackground,
-      fictionalBiography:
-        patch.fictionalBiography !== undefined
-          ? patch.fictionalBiography.trim().slice(0, 1200)
-          : profile.fictionalBiography,
+      fictionalBiography: nextBio,
       hobbies:
         patch.hobbies !== undefined ? patch.hobbies.trim().slice(0, 400) : profile.hobbies,
       favoriteThings:
@@ -804,6 +1112,31 @@ export async function updateCompanionProfile(
         patch.appearanceDescription !== undefined
           ? patch.appearanceDescription.trim().slice(0, 1000)
           : profile.appearanceDescription,
+      characterStyle:
+        patch.characterStyle &&
+        ['realistic', 'anime', 'cinematic', 'traditional', '3d', 'fantasy'].includes(patch.characterStyle)
+          ? patch.characterStyle
+          : profile.characterStyle,
+      bodyType: patch.bodyType !== undefined ? patch.bodyType.trim().slice(0, 60) || profile.bodyType : profile.bodyType,
+      skinTone: patch.skinTone !== undefined ? patch.skinTone.trim().slice(0, 60) || profile.skinTone : profile.skinTone,
+      eyeColor: patch.eyeColor !== undefined ? patch.eyeColor.trim().slice(0, 60) || profile.eyeColor : profile.eyeColor,
+      hairstyle: patch.hairstyle !== undefined ? patch.hairstyle.trim().slice(0, 100) || profile.hairstyle : profile.hairstyle,
+      defaultOutfit:
+        patch.defaultOutfit !== undefined ? patch.defaultOutfit.trim().slice(0, 120) || profile.defaultOutfit : profile.defaultOutfit,
+      relationshipStage:
+        patch.relationshipStage &&
+        [
+          'new_match',
+          'friend',
+          'close_friend',
+          'dating',
+          'engaged',
+          'married',
+          'romantic_partner',
+          'devoted_partner',
+        ].includes(patch.relationshipStage)
+          ? patch.relationshipStage
+          : profile.relationshipStage,
       personalityType: safePersonality,
       avatarUrl: safeAvatar,
       preferredLanguage: patch.preferredLanguage ?? profile.preferredLanguage,
@@ -856,6 +1189,51 @@ export async function updateCompanionProfile(
   }
 
   return updated;
+}
+
+export async function updateCompanionLocation(
+  userId: number,
+  loc: {
+    currentLocation: string;
+    city: string;
+    state?: string;
+    country?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    timezone?: string;
+    syncHometownIfLinked?: boolean;
+  }
+) {
+  const prev = await getOrCreateCompanionProfile(userId);
+  clearWeatherCacheForLocation(prev.locationLat, prev.locationLon);
+  if (typeof loc.latitude === 'number' && typeof loc.longitude === 'number') {
+    clearWeatherCacheForLocation(loc.latitude, loc.longitude);
+  }
+  const nextCity = loc.city.trim().slice(0, 80);
+  const nextCurrent = loc.currentLocation.trim().slice(0, 120) || nextCity;
+  const updatedBio = updateBiographyLocation(
+    prev.fictionalBiography,
+    [prev.locationCity, prev.currentLocation, prev.hometown],
+    nextCurrent || nextCity
+  ).slice(0, 1200);
+
+  const [updated] = await db
+    .update(companionProfiles)
+    .set({
+      currentLocation: nextCurrent,
+      locationCity: nextCity,
+      locationState: (loc.state ?? '').trim().slice(0, 80),
+      locationCountry: (loc.country ?? 'India').trim().slice(0, 80) || 'India',
+      locationLat: typeof loc.latitude === 'number' && Number.isFinite(loc.latitude) ? loc.latitude : null,
+      locationLon: typeof loc.longitude === 'number' && Number.isFinite(loc.longitude) ? loc.longitude : null,
+      locationTimezone: (loc.timezone ?? 'Asia/Kolkata').trim().slice(0, 64) || 'Asia/Kolkata',
+      fictionalBiography: updatedBio,
+      locationUpdatedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(companionProfiles.id, prev.id), eq(companionProfiles.userId, userId)))
+    .returning();
+  return { previous: prev, updated };
 }
 
 export async function getCompanionFamilyProfiles(companionId: number, userId: number) {
@@ -960,7 +1338,14 @@ export async function upsertCompanionPreferences(
 ) {
   for (const [rawKey, rawVal] of Object.entries(entries)) {
     const key = rawKey.trim().slice(0, 64);
-    const value = String(rawVal ?? '').trim().slice(0, 500);
+    const isLargeJsonKey =
+      key === 'savedWorldsV1' ||
+      key === 'dreamLifeStateV1' ||
+      key === 'dreamLifeUndoV1' ||
+      key === 'dreamWorldWardrobe' ||
+      key.endsWith('V1');
+    const maxLen = isLargeJsonKey ? 100000 : 1000;
+    const value = String(rawVal ?? '').trim().slice(0, maxLen);
     if (!key) continue;
 
     const [existing] = await db
@@ -1065,10 +1450,8 @@ export async function generateCompanionAvatar(params: {
   if (!imgResult.ok || !imgResult.dataBase64) {
     return {
       ok: false as const,
-      reason: imgResult.reason || 'requires_paid_key',
-      message:
-        imgResult.error ||
-        'Raster image generation is not configured on this workspace. You can upload a custom avatar image or choose a built-in icon instead.',
+      reason: imgResult.reason || 'not_configured',
+      message: 'Image generation is currently unavailable.',
     };
   }
   const safeMime =
@@ -1136,3 +1519,307 @@ export async function readCompanionAvatarFile(userId: number, avatarId: number) 
     return null;
   }
 }
+
+// ---------------- VEKTOR DREAM MULTI-COMPANION & CHARACTER DNA ----------------
+
+export const VALID_CHARACTER_STYLES = new Set([
+  'realistic',
+  'anime',
+  'cinematic',
+  'traditional',
+  '3d',
+  'fantasy',
+]);
+
+export function buildCharacterDnaPrompt(profile: typeof companionProfiles.$inferSelect): string {
+  const safeAge = Math.max(18, profile.characterAge || 23);
+  const styleDesc =
+    profile.characterStyle === 'anime'
+      ? 'high-detail modern anime artwork'
+      : profile.characterStyle === 'cinematic'
+        ? 'cinematic 35mm film still photography'
+        : profile.characterStyle === 'traditional'
+          ? 'editorial traditional cultural portrait photography'
+          : profile.characterStyle === '3d'
+            ? 'polished stylized 3D CGI character render'
+            : profile.characterStyle === 'fantasy'
+              ? 'elegant painterly fantasy character portrait'
+              : 'natural photorealistic DSLR portrait photography';
+
+  return [
+    `${profile.companionName}, fictional ${safeAge}-year-old adult ${profile.gender.toLowerCase()}`,
+    `body type: ${(profile.bodyType || 'natural').replace(/_/g, ' ')}`,
+    `skin tone: ${(profile.skinTone || 'warm medium').replace(/_/g, ' ')}`,
+    `eyes: ${(profile.eyeColor || 'dark brown').replace(/_/g, ' ')}`,
+    `hairstyle: ${(profile.hairstyle || 'long wavy dark').replace(/_/g, ' ')}`,
+    `signature style: ${(profile.defaultOutfit || 'stylish casual attire').replace(/_/g, ' ')}`,
+    profile.appearanceDescription ? `details: ${profile.appearanceDescription}` : '',
+    `visual style: ${styleDesc}`,
+    'consistent facial identity, natural expression, clearly fictional adult subject.',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+export async function listUserCompanions(userId: number) {
+  await getOrCreateCompanionProfile(userId);
+  return db
+    .select()
+    .from(companionProfiles)
+    .where(eq(companionProfiles.userId, userId))
+    .orderBy(desc(companionProfiles.isActive), desc(companionProfiles.updatedAt));
+}
+
+export async function createCompanionProfile(
+  userId: number,
+  input: {
+    companionName: string;
+    characterAge: number;
+    gender: string;
+    personalityType?: string;
+    characterStyle?: string;
+    bodyType?: string;
+    skinTone?: string;
+    eyeColor?: string;
+    hairstyle?: string;
+    defaultOutfit?: string;
+    appearanceDescription?: string;
+    hometown?: string;
+    fictionalBiography?: string;
+    preferredLanguage?: string;
+    voiceId?: string;
+    avatarUrl?: string;
+  }
+) {
+  const safeAge = Math.min(80, Math.max(18, Math.round(input.characterAge || 23)));
+  const safePersonality =
+    input.personalityType && VALID_PERSONALITY_IDS.has(input.personalityType)
+      ? input.personalityType
+      : 'girlfriend';
+  const safeStyle =
+    input.characterStyle && VALID_CHARACTER_STYLES.has(input.characterStyle)
+      ? input.characterStyle
+      : 'realistic';
+  const safeAvatar =
+    input.avatarUrl && VALID_AVATAR_PRESETS.has(input.avatarUrl) ? input.avatarUrl : 'preset:rose';
+  const city = (input.hometown || 'Coimbatore').trim().slice(0, 80);
+  const autoAppearance =
+    input.appearanceDescription?.trim() ||
+    `${safeAge}-year-old fictional ${input.gender.toLowerCase()}, ${(input.eyeColor || 'dark brown').replace(/_/g, ' ')} eyes, ${(input.hairstyle || 'long wavy dark').replace(/_/g, ' ')} hair, ${(input.skinTone || 'warm medium').replace(/_/g, ' ')} skin tone, ${(input.bodyType || 'natural').replace(/_/g, ' ')} build, wearing ${(input.defaultOutfit || 'stylish casual attire').replace(/_/g, ' ')}.`;
+
+  await db
+    .update(companionProfiles)
+    .set({ isActive: false, updatedAt: new Date() })
+    .where(and(eq(companionProfiles.userId, userId), eq(companionProfiles.isActive, true)));
+
+  const [created] = await db
+    .insert(companionProfiles)
+    .values({
+      userId,
+      companionName: input.companionName.trim().slice(0, 60),
+      characterAge: safeAge,
+      gender: input.gender.trim().slice(0, 30) || 'Female',
+      hometown: city,
+      currentLocation: city,
+      locationCity: city,
+      locationState: '',
+      locationCountry: 'India',
+      locationTimezone: 'Asia/Kolkata',
+      fictionalBiography:
+        input.fictionalBiography?.trim().slice(0, 1200) ||
+        `Fictional adult character living in ${city}. Warm, expressive, and ready for natural conversations.`,
+      appearanceDescription: autoAppearance.slice(0, 1000),
+      characterStyle: safeStyle,
+      bodyType: (input.bodyType || 'slim_natural').trim().slice(0, 60),
+      skinTone: (input.skinTone || 'warm_medium').trim().slice(0, 60),
+      eyeColor: (input.eyeColor || 'dark_brown').trim().slice(0, 60),
+      hairstyle: (input.hairstyle || 'long_wavy_dark').trim().slice(0, 100),
+      defaultOutfit: (input.defaultOutfit || 'stylish_casual').trim().slice(0, 120),
+      personalityType: safePersonality,
+      relationshipStage: safePersonality === 'best_friend' || safePersonality === 'friendly' ? 'friend' : 'dating',
+      relationshipScore: safePersonality === 'best_friend' || safePersonality === 'friendly' ? 20 : 40,
+      avatarUrl: safeAvatar,
+      preferredLanguage: input.preferredLanguage || 'tanglish',
+      voiceId: input.voiceId || (input.gender.toLowerCase() === 'male' ? 'Charon' : 'Kore'),
+      matureModeEnabled: false,
+      ageVerified: false,
+      galleryPrivate: true,
+      isActive: true,
+    })
+    .returning();
+
+  await db.insert(companionAvatarHistory).values({
+    companionId: created.id,
+    userId,
+    avatarUrl: safeAvatar,
+    source: 'preset',
+  });
+
+  return created;
+}
+
+export async function activateCompanionProfile(userId: number, companionId: number) {
+  const [target] = await db
+    .select()
+    .from(companionProfiles)
+    .where(and(eq(companionProfiles.id, companionId), eq(companionProfiles.userId, userId)))
+    .limit(1);
+  if (!target) return null;
+
+  await db
+    .update(companionProfiles)
+    .set({ isActive: false })
+    .where(and(eq(companionProfiles.userId, userId), eq(companionProfiles.isActive, true)));
+
+  const [activated] = await db
+    .update(companionProfiles)
+    .set({ isActive: true, updatedAt: new Date() })
+    .where(and(eq(companionProfiles.id, companionId), eq(companionProfiles.userId, userId)))
+    .returning();
+
+  return activated;
+}
+
+export async function deleteCompanionProfile(userId: number, companionId: number): Promise<boolean> {
+  const all = await listUserCompanions(userId);
+  if (all.length <= 1) return false;
+  const target = all.find((c) => c.id === companionId);
+  if (!target) return false;
+
+  await db
+    .delete(companionProfiles)
+    .where(and(eq(companionProfiles.id, companionId), eq(companionProfiles.userId, userId)));
+
+  if (target.isActive) {
+    const next = all.find((c) => c.id !== companionId);
+    if (next) {
+      await db
+        .update(companionProfiles)
+        .set({ isActive: true, updatedAt: new Date() })
+        .where(and(eq(companionProfiles.id, next.id), eq(companionProfiles.userId, userId)));
+    }
+  }
+  return true;
+}
+
+export async function advanceRelationshipProgress(userId: number, companionId: number) {
+  const [profile] = await db
+    .select()
+    .from(companionProfiles)
+    .where(and(eq(companionProfiles.id, companionId), eq(companionProfiles.userId, userId)))
+    .limit(1);
+  if (!profile) return null;
+
+  const nextScore = Math.min(100, (profile.relationshipScore ?? 10) + 2);
+  const currentStage = (profile.relationshipStage || 'close_friend').toLowerCase();
+
+  // Never downgrade or overwrite confirmed / manually selected relationship stages
+  const lockedStages = new Set([
+    'married',
+    'engaged',
+    'dating',
+    'friend',
+    'devoted_partner',
+    'romantic_partner',
+  ]);
+  let nextStage = currentStage;
+  if (!lockedStages.has(currentStage)) {
+    if (nextScore >= 80) nextStage = 'devoted_partner';
+    else if (nextScore >= 55) nextStage = 'romantic_partner';
+    else if (nextScore >= 30) nextStage = 'close_friend';
+    else if (nextScore >= 15) nextStage = 'friend';
+  }
+
+  const [updated] = await db
+    .update(companionProfiles)
+    .set({ relationshipScore: nextScore, relationshipStage: nextStage, updatedAt: new Date() })
+    .where(and(eq(companionProfiles.id, companionId), eq(companionProfiles.userId, userId)))
+    .returning();
+  return updated;
+}
+
+// ---------------- VEKTOR DREAM WORLD STATE (reuses companion_preferences) ----------------
+
+export interface DreamWorldState {
+  homeSetting: string;
+  activeOutfit: string;
+  wardrobeItems: string[];
+  vehicle: string;
+  currentScene: string;
+  currentDateScenario: string;
+  storyArcNote: string;
+}
+
+export function parseDreamWorldState(prefs: Record<string, string>): DreamWorldState {
+  let wardrobeItems: string[] = [];
+  if (prefs.dreamWorldWardrobe) {
+    try {
+      const parsed = JSON.parse(prefs.dreamWorldWardrobe);
+      if (Array.isArray(parsed)) {
+        wardrobeItems = parsed
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 80))
+          .slice(0, 12);
+      }
+    } catch {
+      wardrobeItems = prefs.dreamWorldWardrobe
+        .split(',')
+        .map((s) => s.trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 12);
+    }
+  }
+  return {
+    homeSetting: (prefs.dreamWorldHome || '').trim().slice(0, 200),
+    activeOutfit: (prefs.dreamWorldOutfit || '').trim().slice(0, 160),
+    wardrobeItems,
+    vehicle: (prefs.dreamWorldVehicle || '').trim().slice(0, 120),
+    currentScene: (prefs.dreamWorldScene || '').trim().slice(0, 200),
+    currentDateScenario: (prefs.dreamWorldDate || '').trim().slice(0, 200),
+    storyArcNote: (prefs.dreamWorldStory || '').trim().slice(0, 400),
+  };
+}
+
+export function buildDreamWorldPromptBlock(world: DreamWorldState): string {
+  const lines: string[] = [];
+  if (world.homeSetting) lines.push(`- Fictional home: ${world.homeSetting}`);
+  if (world.activeOutfit) lines.push(`- Current outfit: ${world.activeOutfit}`);
+  if (world.wardrobeItems.length > 0) lines.push(`- Wardrobe items: ${world.wardrobeItems.join(', ')}`);
+  if (world.vehicle) lines.push(`- Preferred vehicle / ride: ${world.vehicle}`);
+  if (world.currentScene) lines.push(`- Current setting / spot: ${world.currentScene}`);
+  if (world.currentDateScenario) lines.push(`- Active date / scenario: ${world.currentDateScenario}`);
+  if (world.storyArcNote) lines.push(`- Ongoing story note: ${world.storyArcNote}`);
+  if (lines.length === 0) return '';
+  return `DREAM WORLD STATE (weave in naturally ONLY when relevant — do not recite like a list):\n${lines.join('\n')}`;
+}
+
+export async function saveDreamWorldState(
+  companionId: number,
+  userId: number,
+  patch: Partial<DreamWorldState>
+): Promise<DreamWorldState> {
+  const entries: Record<string, string> = {};
+  if (patch.homeSetting !== undefined) entries.dreamWorldHome = patch.homeSetting.trim().slice(0, 200);
+  if (patch.activeOutfit !== undefined) entries.dreamWorldOutfit = patch.activeOutfit.trim().slice(0, 160);
+  if (patch.wardrobeItems !== undefined) {
+    const clean = patch.wardrobeItems
+      .map((s) => s.trim().slice(0, 80))
+      .filter(Boolean)
+      .slice(0, 12);
+    entries.dreamWorldWardrobe = JSON.stringify(clean);
+  }
+  if (patch.vehicle !== undefined) entries.dreamWorldVehicle = patch.vehicle.trim().slice(0, 120);
+  if (patch.currentScene !== undefined) entries.dreamWorldScene = patch.currentScene.trim().slice(0, 200);
+  if (patch.currentDateScenario !== undefined) entries.dreamWorldDate = patch.currentDateScenario.trim().slice(0, 200);
+  if (patch.storyArcNote !== undefined) entries.dreamWorldStory = patch.storyArcNote.trim().slice(0, 400);
+
+  const rows =
+    Object.keys(entries).length > 0
+      ? await upsertCompanionPreferences(companionId, userId, entries)
+      : await getCompanionPreferences(companionId, userId);
+
+  const prefsMap: Record<string, string> = {};
+  for (const r of rows) prefsMap[r.preferenceKey] = r.preferenceValue;
+  return parseDreamWorldState(prefsMap);
+}
+

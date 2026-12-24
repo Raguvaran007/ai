@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Menu, RefreshCw, Save } from 'lucide-react';
 import { authFetch } from '../lib/firebase.ts';
 import type { ModelInfo } from '../types.ts';
+import { AdminProviderKeysPanel } from './AdminProviderKeysPanel.tsx';
 
 interface AdminOverviewData {
   stats: {
@@ -72,6 +73,141 @@ interface AdminOverviewData {
   }>;
 }
 
+interface AdminProvidersData {
+  image: {
+    available: boolean;
+    provider: string;
+    kind: string;
+    model: string;
+    supportsConditioning?: boolean;
+    note: string;
+  };
+  imageCandidates?: Array<{
+    providerKind: string;
+    provider: string;
+    model: string;
+    tier: 'free' | 'local' | 'paid';
+    supportsConditioning: boolean;
+  }>;
+  discoveredGeminiImageModels?: string[];
+  missingImageConfiguration?: string[];
+  imageProviderHealth?: Array<{
+    key: string;
+    provider: string;
+    model: string;
+    consecutiveFailures: number;
+    lastOkAt: string | null;
+    lastFailureAt: string | null;
+    lastHttpCode: number | null;
+    lastError: string | null;
+    coolingDown: boolean;
+  }>;
+  recentImageAttempts?: Array<{
+    timestamp: string;
+    operation: 'generate' | 'edit' | 'probe';
+    provider: string;
+    model: string;
+    ok: boolean;
+    httpCode: number | null;
+    reason: string;
+    errorMessage: string | null;
+    durationMs: number;
+    width?: number | null;
+    height?: number | null;
+    byteLength?: number;
+    qualityScore?: number;
+  }>;
+  tts: {
+    available: boolean;
+    provider: string;
+    model: string;
+    note: string;
+  };
+  music: {
+    available: boolean;
+    provider: string;
+    model: string;
+    note: string;
+  };
+  voice: {
+    available: boolean;
+    provider?: string;
+    model?: string;
+    note?: string;
+  };
+  envFlags: {
+    hasGeminiKey: boolean;
+    hasImageProviderUrl: boolean;
+    hasImageProviderApiKey: boolean;
+    hasHfToken: boolean;
+    imageProviderModel: string | null;
+    paidImageEnabled: boolean;
+    hasTtsProviderUrl: boolean;
+    hasMusicProviderUrl: boolean;
+    paidMusicEnabled: boolean;
+    paidVoiceEnabled: boolean;
+    hasOllamaUrl?: boolean;
+    hasOpenAiKey?: boolean;
+    hasOpenAiCompat?: boolean;
+    hasAnthropicKey?: boolean;
+    hasDeepSeekKey?: boolean;
+    hasQwenKey?: boolean;
+    hasGroqKey?: boolean;
+    hasOpenRouterKey?: boolean;
+    paidLlmEnabled?: boolean;
+  };
+  externalProviders?: Array<{
+    id: string;
+    label: string;
+    tier: string;
+    configured: boolean;
+    autoRoutingAllowed?: boolean;
+    baseUrlConfigured: boolean;
+    model: string | null;
+    note: string;
+  }>;
+  router?: {
+    paidLlmEnabled: boolean;
+    health: Array<{
+      key: string;
+      provider: string;
+      model: string;
+      successCount: number;
+      failureCount: number;
+      consecutiveFailures: number;
+      avgLatencyMs: number | null;
+      lastErrorCode: string | null;
+      coolingDown: boolean;
+      cooldownRemainingSec: number;
+    }>;
+    recentDecisions: Array<{
+      timestamp: string;
+      taskType: string;
+      complexity: string;
+      selectedKey: string;
+      finalKey: string;
+      fallbackUsed: boolean;
+      consensusUsed: boolean;
+      ttftMs: number | null;
+      totalDurationMs: number;
+      ok: boolean;
+    }>;
+    qualitySignals?: Array<{
+      model: string;
+      up: number;
+      down: number;
+      approvalRate: number | null;
+    }>;
+  };
+  setupGuide: {
+    image: Array<{
+      name: string;
+      envVars: string[];
+      notes: string;
+    }>;
+  };
+}
+
 interface AdminViewProps {
   onConfigUpdated: () => void;
   onOpenMobileMenu: () => void;
@@ -80,25 +216,157 @@ interface AdminViewProps {
 
 export function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }: AdminViewProps) {
   const [data, setData] = useState<AdminOverviewData | null>(null);
+  const [providers, setProviders] = useState<AdminProvidersData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'overview' | 'models' | 'settings' | 'users' | 'logs'>('overview');
+  const [tab, setTab] = useState<'overview' | 'models' | 'providers' | 'settings' | 'users' | 'logs'>('overview');
   const [draft, setDraft] = useState<AdminOverviewData['settings'] | null>(null);
   const [saving, setSaving] = useState(false);
   const [testingModelId, setTestingModelId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, { ok: boolean; message: string; latencyMs: number }>>({});
+  const [testingImageProvider, setTestingImageProvider] = useState(false);
+  const [imageProbeResult, setImageProbeResult] = useState<{
+    ok: boolean;
+    provider?: string;
+    model?: string;
+    httpCode?: number | null;
+    width?: number | null;
+    height?: number | null;
+    bytesLength?: number;
+    qualityScore?: number | null;
+    latencyMs?: number;
+    missingConfiguration?: string[];
+    message: string;
+  } | null>(null);
+  const [diagnosingImages, setDiagnosingImages] = useState(false);
+  const [imageDiagResult, setImageDiagResult] = useState<{
+    checkedAt: string;
+    activeCandidateCount: number;
+    paidImageModelsEnabled: boolean;
+    geminiImageModelsDetected: string[];
+    summary: string;
+    entries: Array<{
+      provider: string;
+      model: string;
+      tier: 'free' | 'local' | 'paid';
+      configured: boolean;
+      available: boolean;
+      reason: string;
+      httpCode?: number | null;
+    }>;
+  } | null>(null);
+  const [probingOllama, setProbingOllama] = useState(false);
+  const [ollamaProbeResult, setOllamaProbeResult] = useState<{
+    reachable: boolean;
+    models?: string[];
+    message?: string;
+    error?: string;
+  } | null>(null);
+  const [testingAllProviders, setTestingAllProviders] = useState(false);
+  const [allProviderResults, setAllProviderResults] = useState<
+    Array<{
+      provider: string;
+      label: string;
+      model: string | null;
+      costTier: string;
+      configured: boolean;
+      autoRoutingAllowed: boolean;
+      ok: boolean;
+      latencyMs: number;
+      message: string;
+    }>
+  >([]);
 
   const loadOverview = async () => {
     setLoading(true);
     try {
-      const res = await authFetch('/api/admin/overview');
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || 'Failed to load admin dashboard.');
+      const [overviewRes, providersRes] = await Promise.all([
+        authFetch('/api/admin/overview'),
+        authFetch('/api/admin/providers'),
+      ]);
+      const payload = await overviewRes.json();
+      if (!overviewRes.ok) throw new Error(payload.error || 'Failed to load admin dashboard.');
       setData(payload);
       setDraft(payload.settings);
+      if (providersRes.ok) {
+        const provPayload = await providersRes.json();
+        setProviders(provPayload);
+      }
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Admin access error.', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTestImageProvider = async () => {
+    setTestingImageProvider(true);
+    try {
+      const res = await authFetch('/api/admin/providers/test-image', { method: 'POST' });
+      const result = await res.json();
+      setImageProbeResult(result);
+      onToast(result.ok ? 'Image provider probe succeeded.' : result.message || 'Image provider unavailable.', result.ok ? 'info' : 'error');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Probe failed.';
+      setImageProbeResult({ ok: false, message: msg });
+      onToast(msg, 'error');
+    } finally {
+      setTestingImageProvider(false);
+    }
+  };
+
+  const handleDiagnoseImages = async () => {
+    setDiagnosingImages(true);
+    try {
+      const res = await authFetch('/api/admin/providers/diagnose-images', { method: 'POST' });
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.error || 'Image diagnostics failed.');
+      }
+      setImageDiagResult(result);
+      onToast('Image model diagnostics completed.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Diagnostics failed.', 'error');
+    } finally {
+      setDiagnosingImages(false);
+    }
+  };
+
+  const handleProbeOllama = async () => {
+    setProbingOllama(true);
+    try {
+      const res = await authFetch('/api/admin/providers/probe-ollama', { method: 'POST' });
+      const result = await res.json();
+      setOllamaProbeResult(result);
+      onToast(
+        result.reachable
+          ? `Ollama reachable (${result.models?.length ?? 0} model(s) detected).`
+          : result.error || 'Ollama not reachable.',
+        result.reachable ? 'info' : 'error'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Probe failed.';
+      setOllamaProbeResult({ reachable: false, error: msg });
+      onToast(msg, 'error');
+    } finally {
+      setProbingOllama(false);
+    }
+  };
+
+  const handleTestAllProviders = async () => {
+    setTestingAllProviders(true);
+    try {
+      const res = await authFetch('/api/admin/providers/test-all', { method: 'POST' });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Provider check failed.');
+      setAllProviderResults(payload.results || []);
+      const okCount = (payload.results || []).filter((r: { ok: boolean }) => r.ok).length;
+      const cfgCount = (payload.results || []).filter((r: { configured: boolean }) => r.configured).length;
+      onToast(`Live check complete: ${okCount}/${cfgCount} configured route(s) responded.`);
+      await loadOverview();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Diagnostics failed.', 'error');
+    } finally {
+      setTestingAllProviders(false);
     }
   };
 
@@ -212,18 +480,27 @@ export function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }: AdminV
         <div className="mx-auto max-w-5xl space-y-6">
           {/* Segmented tabs */}
           <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1 w-fit">
-            {(['overview', 'models', 'settings', 'users', 'logs'] as const).map((t) => (
+            {(
+              [
+                ['overview', 'Overview'],
+                ['models', 'Models'],
+                ['providers', 'AI Providers'],
+                ['settings', 'Settings'],
+                ['users', 'Users'],
+                ['logs', 'Logs'],
+              ] as const
+            ).map(([id, label]) => (
               <button
-                key={t}
+                key={id}
                 type="button"
-                onClick={() => setTab(t)}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-medium capitalize transition-colors whitespace-nowrap ${
-                  tab === t
+                onClick={() => setTab(id)}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  tab === id
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {t}
+                {label}
               </button>
             ))}
           </div>
@@ -309,6 +586,430 @@ export function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }: AdminV
                   })}
                 </tbody>
               </table>
+            </div>
+          ) : tab === 'providers' ? (
+            <div className="space-y-5">
+              <AdminProviderKeysPanel
+                onToast={onToast}
+                onUpdated={() => {
+                  void loadOverview();
+                }}
+              />
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                      Image Generation Provider
+                    </h2>
+                    <span
+                      className={`text-xs font-medium ${
+                        providers?.image.available ? 'text-emerald-400' : 'text-amber-400'
+                      }`}
+                    >
+                      {providers?.image.available ? 'Active' : 'Not configured'}
+                    </span>
+                  </div>
+                  <dl className="space-y-1.5 text-xs">
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[var(--text-muted)]">Provider</dt>
+                      <dd className="text-[var(--text-primary)] font-mono">{providers?.image.provider || 'None'}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[var(--text-muted)]">Kind / Model</dt>
+                      <dd className="text-[var(--text-primary)] font-mono text-right">
+                        {providers?.image.kind || 'none'} / {providers?.image.model || 'none'}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[var(--text-muted)]">Conditioning (img2img)</dt>
+                      <dd className="text-[var(--text-primary)]">{providers?.image.supportsConditioning ? 'Supported' : 'No'}</dd>
+                    </div>
+                  </dl>
+                  {providers?.image.note && (
+                    <p className="rounded-lg bg-[var(--bg-input)] p-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                      {providers.image.note}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={testingImageProvider}
+                      onClick={handleTestImageProvider}
+                      className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                    >
+                      {testingImageProvider ? 'Testing…' : 'Test Image Provider'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={diagnosingImages}
+                      onClick={handleDiagnoseImages}
+                      className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50"
+                    >
+                      {diagnosingImages ? 'Scanning…' : 'Diagnose Image Models'}
+                    </button>
+                    {imageProbeResult && (
+                      <div className={`w-full rounded-lg bg-[var(--bg-input)] p-2.5 text-[11px] ${imageProbeResult.ok ? 'text-emerald-400' : 'text-amber-300'}`}>
+                        <p>
+                          {imageProbeResult.message}
+                          {imageProbeResult.httpCode ? ` · HTTP ${imageProbeResult.httpCode}` : ''}
+                          {typeof imageProbeResult.latencyMs === 'number' ? ` (${imageProbeResult.latencyMs}ms)` : ''}
+                        </p>
+                        {imageProbeResult.ok && imageProbeResult.width && imageProbeResult.height && (
+                          <p className="mt-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                            {imageProbeResult.width}×{imageProbeResult.height} · {imageProbeResult.bytesLength ?? 0} bytes · Quality {imageProbeResult.qualityScore ?? '?'}/100
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {providers?.imageCandidates && providers.imageCandidates.length > 0 && (
+                    <div className="space-y-1.5 pt-1 text-[11px]">
+                      <h3 className="font-semibold text-[var(--text-secondary)]">
+                        Active Failover Queue ({providers.imageCandidates.length})
+                      </h3>
+                      <div className="space-y-1">
+                        {providers.imageCandidates.map((cand, i) => (
+                          <div key={`${cand.providerKind}-${cand.model}-${i}`} className="flex items-center justify-between gap-2 rounded-md bg-[var(--bg-input)] px-2.5 py-1.5">
+                            <span className="truncate text-[var(--text-primary)]">
+                              <span className="font-mono text-[10px] text-[var(--text-muted)]">#{i + 1}</span> {cand.provider}{' '}
+                              <span className="font-mono text-[10px] text-cyan-300">{cand.model}</span>
+                            </span>
+                            <span className="shrink-0 uppercase text-[10px] text-[var(--text-muted)]">
+                              {cand.tier}{cand.supportsConditioning ? ' · img2img' : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {providers?.missingImageConfiguration && providers.missingImageConfiguration.length > 0 && (
+                    <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-[10px] leading-relaxed text-amber-200/90">
+                      <span className="font-semibold">Missing optional config:</span>{' '}
+                      <span className="font-mono">{providers.missingImageConfiguration.join(' · ')}</span>
+                    </div>
+                  )}
+                  {providers?.imageProviderHealth && providers.imageProviderHealth.length > 0 && (
+                    <div className="space-y-1 pt-1 text-[10px]">
+                      <h3 className="font-semibold text-[var(--text-secondary)]">Provider Health &amp; Cooldowns</h3>
+                      <div className="divide-y divide-[var(--border-subtle)] rounded-md bg-[var(--bg-input)]">
+                        {providers.imageProviderHealth.map((h) => (
+                          <div key={h.key} className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5">
+                            <span className="font-mono text-[var(--text-primary)]">{h.provider} / {h.model}</span>
+                            <span className={h.coolingDown ? 'text-amber-300' : h.consecutiveFailures > 0 ? 'text-orange-300' : 'text-emerald-400'}>
+                              {h.coolingDown ? 'Cooldown' : h.consecutiveFailures > 0 ? `${h.consecutiveFailures} fail` : 'Healthy'}
+                              {h.lastHttpCode ? ` · HTTP ${h.lastHttpCode}` : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {providers?.recentImageAttempts && providers.recentImageAttempts.length > 0 && (
+                    <div className="space-y-1 pt-1 text-[10px]">
+                      <h3 className="font-semibold text-[var(--text-secondary)]">Recent Image Attempts</h3>
+                      <div className="max-h-40 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-md bg-[var(--bg-input)]">
+                        {providers.recentImageAttempts.slice(0, 10).map((att, idx) => (
+                          <div key={`${att.timestamp}-${idx}`} className="px-2.5 py-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={att.ok ? 'text-emerald-400' : 'text-amber-300'}>
+                                {att.operation} · {att.provider} ({att.model})
+                              </span>
+                              <span className="font-mono text-[var(--text-muted)] tabular-nums">
+                                {att.httpCode ? `HTTP ${att.httpCode} · ` : ''}{att.durationMs}ms
+                              </span>
+                            </div>
+                            {att.errorMessage && (
+                              <p className="mt-0.5 truncate text-[var(--text-muted)]">{att.errorMessage}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {imageDiagResult && (
+                    <div className="mt-3 space-y-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3 text-[11px]">
+                      <p className="text-[var(--text-primary)] font-medium">{imageDiagResult.summary}</p>
+                      <div className="space-y-1.5">
+                        {imageDiagResult.entries.map((entry) => (
+                          <div
+                            key={`${entry.provider}-${entry.model}`}
+                            className="flex flex-col gap-0.5 rounded-md bg-[var(--bg-surface)] px-2.5 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {entry.provider}{' '}
+                                <span className="font-normal uppercase text-[10px] text-[var(--text-muted)]">
+                                  ({entry.tier})
+                                </span>
+                              </span>
+                              <span
+                                className={`text-[10px] font-medium ${
+                                  entry.available
+                                    ? 'text-emerald-400'
+                                    : entry.httpCode === 429
+                                      ? 'text-amber-300'
+                                      : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                {entry.available
+                                  ? 'Ready'
+                                  : entry.httpCode
+                                    ? `HTTP ${entry.httpCode}`
+                                    : entry.configured
+                                      ? 'Gated'
+                                      : 'Not set'}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[10px] text-cyan-300">{entry.model}</span>
+                            <span className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                              {entry.reason}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      {imageDiagResult.geminiImageModelsDetected.length > 0 && (
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          Detected Gemini image models:{' '}
+                          <span className="font-mono text-[var(--text-secondary)]">
+                            {imageDiagResult.geminiImageModelsDetected.join(', ')}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                  <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                    Environment Configuration Flags
+                  </h2>
+                  <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                    {[
+                      ['GEMINI_API_KEY', providers?.envFlags.hasGeminiKey],
+                      ['IMAGE_PROVIDER_URL', providers?.envFlags.hasImageProviderUrl],
+                      ['IMAGE_PROVIDER_API_KEY', providers?.envFlags.hasImageProviderApiKey],
+                      ['HF_TOKEN', providers?.envFlags.hasHfToken],
+                      ['ENABLE_PAID_IMAGE_MODELS', providers?.envFlags.paidImageEnabled],
+                      ['TTS_PROVIDER_URL', providers?.envFlags.hasTtsProviderUrl],
+                      ['MUSIC_PROVIDER_URL', providers?.envFlags.hasMusicProviderUrl],
+                      ['ENABLE_PAID_MUSIC_MODELS', providers?.envFlags.paidMusicEnabled],
+                      ['ENABLE_PAID_VOICE_MODELS', providers?.envFlags.paidVoiceEnabled],
+                      ['ENABLE_PAID_LLM_PROVIDERS', providers?.envFlags.paidLlmEnabled],
+                      ['OLLAMA_BASE_URL', providers?.envFlags.hasOllamaUrl],
+                      ['OPENAI_API_KEY', providers?.envFlags.hasOpenAiKey],
+                      ['OPENAI_COMPAT_BASE_URL', providers?.envFlags.hasOpenAiCompat],
+                      ['ANTHROPIC_API_KEY', providers?.envFlags.hasAnthropicKey],
+                      ['DEEPSEEK_API_KEY', providers?.envFlags.hasDeepSeekKey],
+                      ['QWEN_API_KEY', providers?.envFlags.hasQwenKey],
+                    ].map(([label, enabled]) => (
+                      <div key={String(label)} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-input)] px-2.5 py-1.5">
+                        <dt className="truncate font-mono text-[10px] text-[var(--text-secondary)]">{String(label)}</dt>
+                        <dd className={`text-[10px] font-medium ${enabled ? 'text-emerald-400' : 'text-[var(--text-muted)]'}`}>
+                          {enabled ? 'Set' : 'Unset'}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {providers?.envFlags.imageProviderModel && (
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      IMAGE_PROVIDER_MODEL: <span className="font-mono text-[var(--text-primary)]">{providers.envFlags.imageProviderModel}</span>
+                    </p>
+                  )}
+                </section>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {[
+                  { title: 'Voice / TTS', info: providers?.tts },
+                  { title: 'Music / Singing', info: providers?.music },
+                  { title: 'Live Voice', info: providers?.voice },
+                ].map(({ title, info }) => (
+                  <section key={title} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-xs font-semibold text-[var(--text-primary)]">{title}</h3>
+                      <span className={`text-[11px] font-medium ${info?.available ? 'text-emerald-400' : 'text-amber-400'}`}>
+                        {info?.available ? 'Active' : 'Unavailable'}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      {info?.provider || 'None'}{info?.model ? ` · ${info.model}` : ''}
+                    </p>
+                    {info?.note && (
+                      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">{info.note}</p>
+                    )}
+                  </section>
+                ))}
+              </div>
+
+              {providers?.externalProviders && providers.externalProviders.length > 0 && (
+                <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                        Multi-AI Smart Router &amp; Providers
+                      </h2>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        Free-tier and local providers are prioritized. Paid APIs stay paused unless ENABLE_PAID_LLM_PROVIDERS=true.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={testingAllProviders}
+                        onClick={handleTestAllProviders}
+                        className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                      >
+                        {testingAllProviders ? 'Testing…' : 'Test All Connections'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={probingOllama}
+                        onClick={handleProbeOllama}
+                        className="rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50"
+                      >
+                        {probingOllama ? 'Probing Ollama…' : 'Probe Local Ollama'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {ollamaProbeResult && (
+                    <p className={`rounded-lg bg-[var(--bg-input)] p-2.5 text-[11px] ${ollamaProbeResult.reachable ? 'text-emerald-400' : 'text-amber-300'}`}>
+                      {ollamaProbeResult.reachable
+                        ? `Ollama online — ${(ollamaProbeResult.models || []).length} model(s): ${(ollamaProbeResult.models || []).slice(0, 5).join(', ') || 'none pulled yet'}`
+                        : ollamaProbeResult.error || ollamaProbeResult.message || 'Ollama not configured or unreachable.'}
+                    </p>
+                  )}
+
+                  {allProviderResults.length > 0 && (
+                    <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)]">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
+                          <tr>
+                            <th className="px-3 py-2 font-medium">Route</th>
+                            <th className="px-3 py-2 font-medium">Tier</th>
+                            <th className="px-3 py-2 font-medium">Status</th>
+                            <th className="px-3 py-2 font-medium text-right">Latency</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-subtle)]">
+                          {allProviderResults.map((r) => (
+                            <tr key={`${r.provider}:${r.model || 'none'}`}>
+                              <td className="px-3 py-2">
+                                <div className="font-medium text-[var(--text-primary)]">{r.label}</div>
+                                <div className="font-mono text-[10px] text-[var(--text-muted)]">{r.model || '—'}</div>
+                              </td>
+                              <td className="px-3 py-2 uppercase text-[10px] text-[var(--text-secondary)]">
+                                {r.costTier}
+                                {!r.autoRoutingAllowed && r.configured ? ' (gated)' : ''}
+                              </td>
+                              <td className="px-3 py-2">
+                                <span className={r.ok ? 'text-emerald-400' : r.configured ? 'text-amber-300' : 'text-[var(--text-muted)]'}>
+                                  {r.message}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 text-right font-mono text-[var(--text-secondary)] tabular-nums">
+                                {r.latencyMs > 0 ? `${r.latencyMs}ms` : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {providers.externalProviders.map((ep) => (
+                      <div key={ep.id} className="rounded-lg bg-[var(--bg-input)] p-3.5 space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[var(--text-primary)]">{ep.label}</span>
+                          <span
+                            className={`text-[10px] font-medium ${
+                              ep.configured && ep.autoRoutingAllowed !== false
+                                ? 'text-emerald-400'
+                                : ep.configured
+                                  ? 'text-amber-300'
+                                  : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {ep.configured
+                              ? ep.autoRoutingAllowed === false
+                                ? 'Gated (paid off)'
+                                : 'Active'
+                              : 'Not set'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                          {ep.tier.replace(/_/g, ' ')}{ep.model ? ` · ${ep.model}` : ''}
+                        </p>
+                        <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">{ep.note}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {providers.router && providers.router.recentDecisions.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                        Recent Smart Router Decisions
+                      </h3>
+                      <div className="max-h-48 overflow-y-auto divide-y divide-[var(--border-subtle)] rounded-lg bg-[var(--bg-input)] text-[11px]">
+                        {providers.router.recentDecisions.slice(0, 12).map((d, idx) => (
+                          <div key={`${d.timestamp}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                            <span className="text-[var(--text-primary)]">
+                              <span className="font-medium capitalize">{d.taskType}</span> · {d.complexity}
+                              {d.consensusUsed ? ' · Verified (2 routes)' : ''}
+                              {d.fallbackUsed ? ' · Fallback' : ''}
+                            </span>
+                            <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                              {d.finalKey} · {d.totalDurationMs}ms
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {providers.router?.qualitySignals && providers.router.qualitySignals.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <div>
+                        <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                          Feedback Quality Signals
+                        </h3>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Ratings gently tune routing priority scores between configured models (does not retrain foundation models).
+                        </p>
+                      </div>
+                      <div className="divide-y divide-[var(--border-subtle)] rounded-lg bg-[var(--bg-input)] text-[11px]">
+                        {providers.router.qualitySignals.map((sig) => (
+                          <div key={sig.model} className="flex items-center justify-between gap-2 px-3 py-2">
+                            <span className="font-mono text-[11px] text-[var(--text-primary)]">{sig.model}</span>
+                            <span className="font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
+                              +{sig.up} / -{sig.down}
+                              {sig.approvalRate !== null ? ` · ${sig.approvalRate}%` : ''}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+                <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+                  Supported Image Provider Setup Reference
+                </h2>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {(providers?.setupGuide.image || []).map((item) => (
+                    <div key={item.name} className="rounded-lg bg-[var(--bg-input)] p-3.5 space-y-1.5 text-xs">
+                      <div className="font-semibold text-[var(--text-primary)]">{item.name}</div>
+                      <div className="font-mono text-[10px] text-[var(--accent)]">
+                        {item.envVars.join(' · ')}
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">{item.notes}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
           ) : tab === 'overview' ? (
             <>

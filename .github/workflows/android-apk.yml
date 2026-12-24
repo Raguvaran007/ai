@@ -24,7 +24,7 @@ on:
       - '.github/workflows/android-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -82,6 +82,18 @@ jobs:
           else
             npm install --legacy-peer-deps
           fi
+
+      - name: Verify production HTTPS backend URL (no localhost)
+        run: |
+          if [[ ! "$VITE_API_BASE_URL" =~ ^https:// ]]; then
+            echo "::error::VITE_API_BASE_URL must start with https:// (got: $VITE_API_BASE_URL)"
+            exit 1
+          fi
+          if echo "$VITE_API_BASE_URL" | grep -qiE "localhost|127\.0\.0\.1|10\.0\.2\.2"; then
+            echo "::error::VITE_API_BASE_URL must not reference localhost/loopback in mobile builds (got: $VITE_API_BASE_URL)"
+            exit 1
+          fi
+          echo "Verified mobile API base URL: $VITE_API_BASE_URL"
 
       - name: Type-check frontend
         run: npm run lint
@@ -192,6 +204,16 @@ jobs:
       - name: Clean up temporary keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/vektor-release.jks"
+
+      - name: Publish APK to GitHub Release (on tags)
+        if: startsWith(github.ref, 'refs/tags/')
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-android/Vektor_AI.apk
+            dist-android-release/Vektor_AI-release.apk
+            dist-android-release/Vektor_AI-release.aab
 
       - name: Publish download summary
         run: |

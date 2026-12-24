@@ -32,6 +32,7 @@ interface ArtifactCardProps {
   artifact: ArtifactItem;
   onToast?: (msg: string, kind?: 'info' | 'error') => void;
   onArtifactCreated?: (artifact: ArtifactItem, summary?: string) => void;
+  onImageAction?: (prompt: string) => void;
 }
 
 interface DocSpecPreview {
@@ -119,7 +120,12 @@ function iconForKind(kind: ArtifactItem['kind']) {
   }
 }
 
-export function ArtifactCard({ artifact: initialArtifact, onToast, onArtifactCreated }: ArtifactCardProps) {
+export function ArtifactCard({
+  artifact: initialArtifact,
+  onToast,
+  onArtifactCreated,
+  onImageAction,
+}: ArtifactCardProps) {
   const [activeArtifact, setActiveArtifact] = useState<ArtifactItem>(initialArtifact);
   const [showPreview, setShowPreview] = useState(
     initialArtifact.kind === 'svg' ||
@@ -545,6 +551,17 @@ export function ArtifactCard({ artifact: initialArtifact, onToast, onArtifactCre
 
   // Raster generated / edited image card
   if (artifact.kind === 'image') {
+    const sourcePrompt =
+      (typeof artifact.metadata?.sourcePrompt === 'string' && artifact.metadata.sourcePrompt.trim()) ||
+      artifact.title;
+    const submitImageEdit = () => {
+      const clean = editInstruction.trim();
+      if (!clean || !onImageAction) return;
+      onImageAction(`Edit the previous image: ${clean}`);
+      setEditInstruction('');
+      setEditOpen(false);
+    };
+
     return (
       <>
         <div className="my-3 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
@@ -552,10 +569,36 @@ export function ArtifactCard({ artifact: initialArtifact, onToast, onArtifactCre
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{artifact.title}</p>
               <p className="text-[10px] text-[var(--text-muted)]">
-                {artifact.metadata?.provider || 'Image'} · {formatBytes(artifact.fileSize)}
+                {artifact.metadata?.provider || 'Image'}
+                {artifact.metadata?.width && artifact.metadata?.height
+                  ? ` · ${artifact.metadata.width}×${artifact.metadata.height}`
+                  : ''}{' '}
+                · {formatBytes(artifact.fileSize)}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
+              {onImageAction && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEditOpen((v) => !v)}
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--bg-input)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    title="Edit image"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onImageAction(`Regenerate image: ${sourcePrompt}`)}
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-[var(--bg-input)] px-2 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    title="Regenerate"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Regenerate</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => handleSaveOrShare(true)}
@@ -569,14 +612,36 @@ export function ArtifactCard({ artifact: initialArtifact, onToast, onArtifactCre
                 type="button"
                 onClick={() => handleSaveOrShare(false)}
                 disabled={downloading}
-                className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1.5 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                className="btn-neon-cyan inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold hover:opacity-95 disabled:opacity-50"
               >
                 <Download className="h-3 w-3" />
                 <span>Download</span>
               </button>
             </div>
           </div>
-          <div className="relative flex items-center justify-center bg-[#0d0e11] p-4">
+          {editOpen && onImageAction && (
+            <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3.5 py-2">
+              <input
+                type="text"
+                value={editInstruction}
+                onChange={(e) => setEditInstruction(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submitImageEdit();
+                }}
+                placeholder="Describe change (e.g., sunset background, blue jacket)..."
+                className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={submitImageEdit}
+                disabled={!editInstruction.trim()}
+                className="btn-neon-cyan shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+              >
+                Apply
+              </button>
+            </div>
+          )}
+          <div className="relative flex items-center justify-center bg-[#030B16]/85 p-4">
             {blobUrl ? (
               <>
                 <img

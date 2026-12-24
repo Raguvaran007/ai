@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 
-export const ai = new GoogleGenAI({
+export let ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   httpOptions: {
     headers: { 'User-Agent': 'aistudio-build' },
@@ -9,7 +9,7 @@ export const ai = new GoogleGenAI({
 });
 
 // Dedicated v1beta client for transcription and text-to-speech
-export const audioAi = new GoogleGenAI({
+export let audioAi = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   apiVersion: 'v1beta',
   httpOptions: {
@@ -18,6 +18,42 @@ export const audioAi = new GoogleGenAI({
   },
 });
 
+// Dedicated v1beta client for Gemini Live real-time bidirectional audio API
+export let liveAi = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  apiVersion: 'v1beta',
+  httpOptions: {
+    headers: { 'User-Agent': 'aistudio-build' },
+  },
+});
+
+export function refreshGeminiClients(): void {
+  const key = process.env.GEMINI_API_KEY;
+  ai = new GoogleGenAI({
+    apiKey: key,
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+      timeout: 45_000,
+    },
+  });
+  audioAi = new GoogleGenAI({
+    apiKey: key,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+      timeout: 45_000,
+    },
+  });
+  liveAi = new GoogleGenAI({
+    apiKey: key,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+    },
+  });
+}
+
+export const LIVE_VOICE_MODEL = process.env.GEMINI_LIVE_MODEL?.trim() || 'gemini-4-live';
 export const FAST_MODEL_ID = 'gemini-3.5-flash-lite';
 
 export interface ModelDescriptor {

@@ -15,7 +15,7 @@
 		]
 	},
 	"android": {
-		"backgroundColor": "#131416",
+		"backgroundColor": "#030B16",
 		"allowMixedContent": false,
 		"captureInput": true,
 		"webContentsDebuggingEnabled": false
@@ -24,14 +24,14 @@
 		"SplashScreen": {
 			"launchShowDuration": 1400,
 			"launchAutoHide": true,
-			"backgroundColor": "#131416",
+			"backgroundColor": "#030B16",
 			"androidSplashResourceName": "splash",
 			"androidScaleType": "CENTER_CROP",
 			"showSpinner": false
 		},
 		"StatusBar": {
 			"style": "DARK",
-			"backgroundColor": "#131416",
+			"backgroundColor": "#030B16",
 			"overlaysWebView": false
 		},
 		"Keyboard": {

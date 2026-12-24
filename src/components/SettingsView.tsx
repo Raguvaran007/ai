@@ -29,6 +29,32 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportData = async () => {
+    setExporting(true);
+    try {
+      const res = await authFetch('/api/me/export');
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error || 'Could not export account data.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vektor-ai-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      onToast('Your data export has downloaded.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Export failed.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleDeleteAccount = async () => {
     setDeleting(true);
@@ -192,6 +218,13 @@ export function SettingsView({
             </div>
           </section>
 
+          {/* Optional 18+ Mature Mode (global across Assistant, Companion, Studio, Voice) */}
+          <MatureModeSection
+            preferences={preferences}
+            onUpdatePreference={onUpdatePreference}
+            onToast={onToast}
+          />
+
           {/* App & Downloads */}
           <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
             <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
@@ -227,6 +260,17 @@ export function SettingsView({
                   : `Signed in as ${label} · Role: ${user.role}`;
               })()}
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={handleExportData}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{exporting ? 'Preparing export…' : 'Download my data (JSON)'}</span>
+              </button>
+            </div>
             <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
               {confirmDelete ? (
                 <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -264,5 +308,145 @@ export function SettingsView({
         </div>
       </div>
     </div>
+  );
+}
+
+function MatureModeSection({
+  preferences,
+  onUpdatePreference,
+  onToast,
+}: {
+  preferences: UserPreferences;
+  onUpdatePreference: (patch: Partial<UserPreferences>) => Promise<void>;
+  onToast: (msg: string, kind?: 'info' | 'error') => void;
+}) {
+  const [showConsent, setShowConsent] = useState(false);
+  const [confirmAdult, setConfirmAdult] = useState(false);
+  const [confirmConsent, setConfirmConsent] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const isVerified = Boolean(preferences.ageVerified && preferences.matureConsentAccepted);
+  const isEnabled = Boolean(preferences.matureModeEnabled && isVerified);
+
+  const handleToggle = async (next: boolean) => {
+    if (next && !isVerified) {
+      setShowConsent(true);
+      return;
+    }
+    await onUpdatePreference({ matureModeEnabled: next });
+  };
+
+  const handleVerify = async () => {
+    if (!confirmAdult || !confirmConsent) return;
+    setSaving(true);
+    try {
+      const res = await authFetch('/api/preferences/verify-age', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confirmedAdult: true,
+          consentAccepted: true,
+          enableMatureMode: true,
+          matureStylePref: preferences.matureStylePref || 'romantic_tasteful',
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; preferences?: UserPreferences; error?: string };
+      if (!res.ok || !data.preferences) throw new Error(data.error || 'Verification failed.');
+      await onUpdatePreference({
+        matureModeEnabled: true,
+        matureStylePref: data.preferences.matureStylePref,
+      });
+      setShowConsent(false);
+      onToast('Mature Mode (18+) preferences saved.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Could not save verification.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+      <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+        Mature Mode (18+)
+      </h2>
+      <p className="mt-1 text-xs text-[var(--text-muted)]">
+        Optional private preference across Assistant, Vektor Dream, Creative Studio, and Voice. Disabled by default. Non-explicit adult content only.
+      </p>
+
+      <div className="mt-4 space-y-3">
+        <label className="flex cursor-pointer items-center justify-between gap-4">
+          <span className="text-sm text-[var(--text-primary)]">Enable Mature Mode (18+)</span>
+          <input
+            type="checkbox"
+            checked={isEnabled}
+            onChange={(e) => handleToggle(e.target.checked)}
+            className="h-4 w-4 accent-pink-500"
+          />
+        </label>
+
+        {isEnabled && (
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-xs text-[var(--text-secondary)]">Content preference</span>
+            <select
+              value={preferences.matureStylePref || 'romantic_tasteful'}
+              onChange={(e) =>
+                onUpdatePreference({
+                  matureStylePref: e.target.value as UserPreferences['matureStylePref'],
+                })
+              }
+              className="rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
+            >
+              <option value="romantic_tasteful">Romantic &amp; Relationship</option>
+              <option value="glamour_fashion">Glamour, Fashion &amp; Swimwear</option>
+              <option value="adult_education">Adult Health Education</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+        )}
+
+        {showConsent && !isVerified && (
+          <div className="space-y-2.5 rounded-lg border border-pink-500/25 bg-pink-950/15 p-3.5 text-xs">
+            <label className="flex items-start gap-2 text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={confirmAdult}
+                onChange={(e) => setConfirmAdult(e.target.checked)}
+                className="mt-0.5 accent-pink-500"
+              />
+              <span>I confirm that I am 18 years of age or older.</span>
+            </label>
+            <label className="flex items-start gap-2 text-[var(--text-primary)]">
+              <input
+                type="checkbox"
+                checked={confirmConsent}
+                onChange={(e) => setConfirmConsent(e.target.checked)}
+                className="mt-0.5 accent-pink-500"
+              />
+              <span>
+                I consent to optional mature romantic conversations and non-explicit adult imagery within provider policies.
+              </span>
+            </label>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowConsent(false)}
+                className="px-2.5 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={saving || !confirmAdult || !confirmConsent}
+                onClick={handleVerify}
+                className="rounded-md bg-pink-600 px-3 py-1 font-medium text-white disabled:opacity-40"
+              >
+                {saving ? 'Saving…' : 'Confirm & Enable'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

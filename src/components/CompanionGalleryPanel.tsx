@@ -15,7 +15,8 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
-import { authFetch } from '../lib/firebase.ts';
+import { resolveApiUrl } from '../lib/api.ts';
+import { auth, authFetch } from '../lib/firebase.ts';
 import { saveAndShareBlob } from '../lib/native.ts';
 import type {
   CompanionGalleryCategory,
@@ -84,7 +85,9 @@ function GalleryCard({
   onDelete: (item: CompanionGalleryItem) => void;
   onToast: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob } = usePrivateMediaUrl(item.mediaType === 'image' ? item.fileUrl : null);
+  const { blobUrl, blob } = usePrivateMediaUrl(
+    item.mediaType === 'image' || item.mediaType === 'video' ? item.fileUrl : null
+  );
 
   const handleSave = async (share: boolean) => {
     if (!blob) return;
@@ -172,11 +175,21 @@ function GalleryCard({
         className="relative h-48 w-full overflow-hidden bg-[#1b1922]"
       >
         {blobUrl ? (
-          <img
-            src={blobUrl}
-            alt={item.title}
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-          />
+          item.mediaType === 'video' ? (
+            <video
+              src={blobUrl}
+              controls
+              playsInline
+              className="h-full w-full object-contain bg-black"
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            <img
+              src={blobUrl}
+              alt={item.title}
+              className="h-full w-full bg-black/50 object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+            />
+          )
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-[#A1A1AA]">Loading…</div>
         )}
@@ -276,6 +289,8 @@ export function CompanionGalleryPanel({
   const [items, setItems] = useState<CompanionGalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [importingZip, setImportingZip] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ pct: number; label: string } | null>(null);
   const [natureQuery, setNatureQuery] = useState('misty mountains sunset');
   const [searchingNature, setSearchingNature] = useState(false);
   const [songQuery, setSongQuery] = useState('');
@@ -283,8 +298,78 @@ export function CompanionGalleryPanel({
   const [songResults, setSongResults] = useState<CompanionSongTrack[]>([]);
   const [genPrompt, setGenPrompt] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<CompanionGalleryItem | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const zipFileRef = useRef<HTMLInputElement | null>(null);
+
+  const safeParseJson = async <T,>(res: Response, fallbackMsg: string): Promise<T> => {
+    const contentType = res.headers.get('content-type') || '';
+    const text = await res.text();
+    if (!contentType.toLowerCase().includes('application/json')) {
+      const snippet = text.trim().slice(0, 120);
+      if (snippet.startsWith('<')) {
+        throw new Error(`${fallbackMsg} (Server returned HTML instead of JSON — HTTP ${res.status}. Please retry or refresh.)`);
+      }
+      throw new Error(snippet || `${fallbackMsg} (HTTP ${res.status})`);
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new Error(`${fallbackMsg} (Invalid JSON response — HTTP ${res.status})`);
+    }
+  };
+
+  const uploadWithProgress = async <T,>(
+    endpoint: string,
+    form: FormData,
+    extractingLabel: string,
+    fallbackMsg: string
+  ): Promise<T> => {
+    const user = await auth.authStateReady().then(() => auth.currentUser);
+    if (!user) throw new Error('Please sign in to upload media.');
+    const token = await user.getIdToken(false);
+    const url = resolveApiUrl(endpoint);
+
+    return new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.timeout = 120_000;
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.min(95, Math.round((ev.loaded / ev.total) * 100));
+          setUploadProgress({ pct, label: pct >= 95 ? extractingLabel : `Uploading… ${pct}%` });
+        }
+      };
+      xhr.onload = () => {
+        const ct = xhr.getResponseHeader('content-type') || '';
+        const raw = xhr.responseText || '';
+        if (!ct.toLowerCase().includes('application/json')) {
+          if (raw.trim().startsWith('<')) {
+            reject(new Error(`${fallbackMsg} (Server returned HTML — HTTP ${xhr.status}).`));
+            return;
+          }
+          reject(new Error(raw.trim().slice(0, 140) || `${fallbackMsg} (HTTP ${xhr.status}).`));
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw) as T & { error?: string; ok?: boolean };
+          if (xhr.status < 200 || xhr.status >= 300) {
+            reject(new Error(parsed.error || `${fallbackMsg} (HTTP ${xhr.status}).`));
+            return;
+          }
+          resolve(parsed);
+        } catch {
+          reject(new Error(`${fallbackMsg} (Invalid JSON — HTTP ${xhr.status}).`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error during upload. Check your connection and retry.'));
+      xhr.ontimeout = () => reject(new Error('Upload timed out. Try a smaller file or retry.'));
+      xhr.send(form);
+    });
+  };
 
   const loadGallery = useCallback(async () => {
     setLoading(true);
@@ -295,10 +380,17 @@ export function CompanionGalleryPanel({
       if (dateFilter) qs.set('date', dateFilter);
       if (favoritesOnly) qs.set('favoritesOnly', 'true');
       const res = await authFetch(`/api/companion/gallery?${qs.toString()}`);
-      const data = await res.json();
-      if (res.ok) setItems(data.items || []);
-    } catch {
-      onToast('Could not load private gallery.', 'error');
+      const data = await safeParseJson<{ items?: CompanionGalleryItem[]; error?: string }>(
+        res,
+        'Could not load private gallery'
+      );
+      if (!res.ok) {
+        onToast(data.error || 'Could not load private gallery.', 'error');
+        return;
+      }
+      setItems(data.items || []);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Could not load private gallery.', 'error');
     } finally {
       setLoading(false);
     }
@@ -312,6 +404,7 @@ export function CompanionGalleryPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadProgress({ pct: 5, label: `Uploading ${file.name}…` });
     try {
       const form = new FormData();
       form.append('file', file);
@@ -328,16 +421,122 @@ export function CompanionGalleryPanel({
         form.append('isReference', 'true');
         form.append('referenceRole', 'companion');
       }
-      const res = await authFetch('/api/companion/gallery/upload', { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      const data = await uploadWithProgress<{ item?: CompanionGalleryItem; error?: string }>(
+        '/api/companion/gallery/upload',
+        form,
+        'Saving to private storage…',
+        'Upload failed'
+      );
+      if (!data.item) throw new Error(data.error || 'Upload failed.');
+      setUploadProgress({ pct: 100, label: 'Saved!' });
       onToast('Saved to your private gallery.');
-      loadGallery();
+      await loadGallery();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Upload failed.', 'error');
     } finally {
       setUploading(false);
+      setTimeout(() => setUploadProgress(null), 900);
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const handleImportZip = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingZip(true);
+    setUploadProgress({ pct: 5, label: `Preparing ${file.name}…` });
+    try {
+      const CHUNK_THRESHOLD = 4 * 1024 * 1024;
+      let data: { ok?: boolean; importedCount?: number; skippedCount?: number; error?: string };
+
+      if (file.size > CHUNK_THRESHOLD) {
+        const cfgRes = await authFetch('/api/companion/gallery/import-zip/config');
+        const cfg = await safeParseJson<{ ok?: boolean; chunkSizeBytes?: number; maxUploadBytes?: number; maxUploadMb?: number }>(
+          cfgRes,
+          'Could not read ZIP upload limits'
+        );
+        const chunkSize = cfg.chunkSizeBytes || 4 * 1024 * 1024;
+        if (cfg.maxUploadBytes && file.size > cfg.maxUploadBytes) {
+          throw new Error(`Archive exceeds maximum upload limit of ${cfg.maxUploadMb ?? 250} MB.`);
+        }
+        const totalChunks = Math.ceil(file.size / chunkSize);
+        const initRes = await authFetch('/api/companion/gallery/import-zip/init', {
+          method: 'POST',
+          body: JSON.stringify({
+            archiveName: file.name,
+            totalBytes: file.size,
+            totalChunks,
+          }),
+        });
+        const initData = await safeParseJson<{ ok?: boolean; uploadId?: string; error?: string }>(
+          initRes,
+          'Could not initialize chunked ZIP upload'
+        );
+        if (!initRes.ok || !initData.ok || !initData.uploadId) {
+          throw new Error(initData.error || 'Could not initialize chunked ZIP upload.');
+        }
+
+        const token = await auth.currentUser?.getIdToken(false);
+        if (!token) throw new Error('Please sign in to upload media.');
+
+        for (let idx = 0; idx < totalChunks; idx += 1) {
+          const start = idx * chunkSize;
+          const end = Math.min(file.size, start + chunkSize);
+          const chunkForm = new FormData();
+          chunkForm.append('chunk', file.slice(start, end), `part_${idx}.bin`);
+          const pct = Math.min(92, Math.round(((idx + 1) / totalChunks) * 90));
+          setUploadProgress({ pct, label: `Uploading chunk ${idx + 1}/${totalChunks}…` });
+          const chunkRes = await fetch(
+            resolveApiUrl(`/api/companion/gallery/import-zip/chunk/${encodeURIComponent(initData.uploadId)}/${idx}`),
+            {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+              body: chunkForm,
+            }
+          );
+          const chunkData = await safeParseJson<{ ok?: boolean; error?: string }>(chunkRes, 'Chunk upload failed');
+          if (!chunkRes.ok || !chunkData.ok) {
+            throw new Error(chunkData.error || `Failed uploading chunk ${idx + 1}/${totalChunks}.`);
+          }
+        }
+
+        setUploadProgress({ pct: 95, label: 'Extracting & validating ZIP media…' });
+        const finRes = await authFetch(
+          `/api/companion/gallery/import-zip/finalize/${encodeURIComponent(initData.uploadId)}`,
+          { method: 'POST' }
+        );
+        data = await safeParseJson(finRes, 'ZIP extraction failed');
+        if (!finRes.ok && !data.error) throw new Error('ZIP extraction failed.');
+      } else {
+        const form = new FormData();
+        form.append('file', file);
+        data = await uploadWithProgress<{
+          ok?: boolean;
+          importedCount?: number;
+          skippedCount?: number;
+          error?: string;
+        }>(
+          '/api/companion/gallery/import-zip',
+          form,
+          'Extracting & validating ZIP media…',
+          'ZIP import failed'
+        );
+      }
+
+      if (!data.ok) {
+        throw new Error(data.error || 'No valid media files found in ZIP archive.');
+      }
+      setUploadProgress({ pct: 100, label: `Imported ${data.importedCount ?? 0} file(s)!` });
+      onToast(
+        `Imported ${data.importedCount ?? 0} media file(s)${data.skippedCount ? ` (${data.skippedCount} skipped)` : ''}.`
+      );
+      await loadGallery();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'ZIP import failed.', 'error');
+    } finally {
+      setImportingZip(false);
+      setTimeout(() => setUploadProgress(null), 1200);
+      if (zipFileRef.current) zipFileRef.current.value = '';
     }
   };
 
@@ -349,9 +548,12 @@ export function CompanionGalleryPanel({
         method: 'POST',
         body: JSON.stringify({ query: natureQuery.trim(), limit: 3 }),
       });
-      const data = await res.json();
+      const data = await safeParseJson<{ ok?: boolean; items?: CompanionGalleryItem[]; error?: string }>(
+        res,
+        'Nature search failed'
+      );
       if (!res.ok || !data.ok) throw new Error(data.error || 'Nature search failed.');
-      onToast(`Saved ${data.items.length} real nature photo(s) to Gallery!`);
+      onToast(`Saved ${(data.items || []).length} real nature photo(s) to Gallery!`);
       setCategory('nature');
       loadGallery();
     } catch (err) {
@@ -369,7 +571,10 @@ export function CompanionGalleryPanel({
       qs.set('mood', 'romantic');
       qs.set('limit', '4');
       const res = await authFetch(`/api/companion/music/search?${qs.toString()}`);
-      const data = await res.json();
+      const data = await safeParseJson<{ ok?: boolean; songs?: CompanionSongTrack[]; error?: string }>(
+        res,
+        'Song search failed'
+      );
       if (!res.ok || !data.ok) throw new Error(data.error || 'Song search failed.');
       setSongResults(data.songs || []);
     } catch (err) {
@@ -400,6 +605,7 @@ export function CompanionGalleryPanel({
     const prompt = (promptOverride ?? genPrompt).trim();
     if (!prompt) return;
     setGenerating(true);
+    setGenError(null);
     try {
       const targetCat =
         catOverride ||
@@ -418,13 +624,25 @@ export function CompanionGalleryPanel({
           prompt,
         }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Image provider unavailable.');
+      const data = await safeParseJson<{ ok?: boolean; reason?: string; error?: string }>(
+        res,
+        'Image generation failed'
+      );
+      if (!res.ok || !data.ok) {
+        const msg = data.reason === 'mature_mode_locked' && data.error
+          ? data.error
+          : data.error || 'Image generation is currently unavailable.';
+        setGenError(msg);
+        onToast(msg, 'error');
+        return;
+      }
       setGenPrompt('');
       onToast('Generated fictional image and saved privately.');
       loadGallery();
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Image generation unavailable.', 'error');
+    } catch {
+      const msg = 'Image generation is currently unavailable.';
+      setGenError(msg);
+      onToast(msg, 'error');
     } finally {
       setGenerating(false);
     }
@@ -437,9 +655,11 @@ export function CompanionGalleryPanel({
         body: JSON.stringify({ isFavorite: !item.isFavorite }),
       });
       if (res.ok) {
-        const data = await res.json();
-        setItems((cur) => cur.map((x) => (x.id === item.id ? data.item : x)));
-        if (previewItem?.id === item.id) setPreviewItem(data.item);
+        const data = await safeParseJson<{ item?: CompanionGalleryItem }>(res, 'Could not update favorite');
+        if (data.item) {
+          setItems((cur) => cur.map((x) => (x.id === item.id ? data.item! : x)));
+          if (previewItem?.id === item.id) setPreviewItem(data.item);
+        }
       }
     } catch {
       onToast('Could not update favorite.', 'error');
@@ -533,9 +753,16 @@ export function CompanionGalleryPanel({
         <input
           ref={fileRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/mpeg,audio/ogg,audio/webm"
+          accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/wav,audio/mpeg,audio/ogg,audio/webm"
           className="hidden"
           onChange={handleUpload}
+        />
+        <input
+          ref={zipFileRef}
+          type="file"
+          accept=".zip,application/zip,application/x-zip-compressed"
+          className="hidden"
+          onChange={handleImportZip}
         />
         <button
           type="button"
@@ -546,7 +773,33 @@ export function CompanionGalleryPanel({
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           <span>Upload</span>
         </button>
+        <button
+          type="button"
+          disabled={importingZip}
+          onClick={() => zipFileRef.current?.click()}
+          className="flex items-center gap-1.5 rounded-lg border border-purple-400/40 bg-purple-600/20 px-3 py-1.5 text-xs font-medium text-purple-200 hover:bg-purple-600/30 disabled:opacity-50"
+          title="Import Vektor_Dream_100_Media.zip or any ZIP media archive"
+        >
+          {importingZip ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+          <span>{importingZip ? 'Importing…' : 'Import ZIP'}</span>
+        </button>
       </div>
+
+      {/* Upload / ZIP extraction progress bar */}
+      {uploadProgress && (
+        <div className="shrink-0 border-b border-cyan-500/25 bg-[#0B192B] px-3 py-2 sm:px-4">
+          <div className="flex items-center justify-between text-[11px] font-medium text-cyan-200 mb-1">
+            <span>{uploadProgress.label}</span>
+            <span className="font-mono tabular-nums">{uploadProgress.pct}%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#10243A]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#00D9FF] to-[#EC4899] transition-all duration-200"
+              style={{ width: `${Math.max(4, Math.min(100, uploadProgress.pct))}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 space-y-4">
@@ -615,12 +868,12 @@ export function CompanionGalleryPanel({
         )}
 
         {category === 'original_songs' && !musicProvider.available && (
-          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-100">
-            <div className="flex items-center gap-1.5 font-semibold text-amber-300">
-              <Music className="h-4 w-4" />
-              <span>Original AI Singing Engine Not Connected</span>
+          <div className="rounded-2xl border border-white/10 bg-[#29262F] p-3.5 text-xs text-[#A1A1AA]">
+            <div className="flex items-center gap-1.5 font-semibold text-white">
+              <Music className="h-4 w-4 text-[#F472B6]" />
+              <span>Original Songs</span>
             </div>
-            <p className="mt-1 text-amber-100/80">{musicProvider.note}</p>
+            <p className="mt-1">Singing audio is currently unavailable. Original lyrics and matching song search are ready.</p>
           </div>
         )}
 
@@ -631,32 +884,30 @@ export function CompanionGalleryPanel({
                 <Sparkles className="h-3.5 w-3.5 text-[#F472B6]" />
                 <span>Generate Fictional Photo ({profile.companionName})</span>
               </span>
-              <span className={imageProvider.available ? 'text-emerald-400' : 'text-amber-300'}>
-                {imageProvider.available ? 'Provider active' : 'Upload reference or connect provider'}
-              </span>
             </div>
-            {!imageProvider.available && (
-              <p className="text-[11px] text-[#A1A1AA]">
-                No raster image provider is active yet on this free-tier host. Upload a reference photo above to preserve {profile.companionName}&apos;s look, or connect <code className="text-white">IMAGE_PROVIDER_URL</code> / <code className="text-white">ENABLE_PAID_IMAGE_MODELS=true</code>.
-              </p>
-            )}
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
                 value={genPrompt}
                 onChange={(e) => setGenPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && genPrompt.trim() && !generating) {
+                    handleGenerate();
+                  }
+                }}
                 placeholder="e.g., smiling in a pink silk saree on a rainy evening balcony…"
                 className="flex-1 rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
               />
               <button
                 type="button"
-                disabled={generating || !genPrompt.trim() || !imageProvider.available}
+                disabled={generating || !genPrompt.trim()}
                 onClick={() => handleGenerate()}
                 className="rounded-lg bg-[#DB2777] px-3.5 py-2 text-xs font-medium text-white disabled:opacity-40"
               >
                 {generating ? 'Generating…' : 'Generate'}
               </button>
             </div>
+            {genError && <p className="text-[11px] text-amber-300">{genError}</p>}
           </div>
         )}
 

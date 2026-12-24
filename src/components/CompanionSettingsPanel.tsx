@@ -1,15 +1,20 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Brain,
   Check,
+  Globe,
   Heart,
   ImagePlus,
   Loader2,
   Lock,
+  MapPin,
+  Navigation,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   Square,
@@ -21,6 +26,7 @@ import {
 } from 'lucide-react';
 import { applyVoiceTuning, claimAudioPlayback, releaseAudioPlayback } from '../lib/audio-manager.ts';
 import { authFetch } from '../lib/firebase.ts';
+import { requestCurrentDevicePosition } from '../lib/location.ts';
 import type {
   CompanionAvatarItem,
   CompanionCharacterMemory,
@@ -30,14 +36,20 @@ import type {
   CompanionPersonalitySettings,
   CompanionPresetAvatar,
   CompanionProfile,
+  CompanionVoiceDuration,
   CompanionVoiceMeta,
   CompanionVoiceMode,
   CompanionVoiceSettings,
   CompanionVoiceTone,
+  CompanionWeatherSnapshot,
+  LocationSearchResult,
   MemoryItem,
+  VoiceEngineMode,
+  VoicePersonalityPreset,
 } from '../types.ts';
 import { CompanionAvatar } from './CompanionAvatar.tsx';
 import { usePrivateMediaUrl } from './CompanionMediaMessage.tsx';
+import { CompanionWeatherCard } from './CompanionWeatherCard.tsx';
 
 interface CompanionSettingsPanelProps {
   profile: CompanionProfile;
@@ -51,16 +63,25 @@ interface CompanionSettingsPanelProps {
   memories: MemoryItem[];
   voiceSettings: CompanionVoiceSettings;
   personalitySettings: CompanionPersonalitySettings;
+  linkHometownLocation?: boolean;
+  onLinkHometownChange?: (linked: boolean) => void;
   embedded?: boolean;
   onBack: () => void;
   onProfileUpdated: (
     profile: CompanionProfile,
     avatarHistory?: CompanionAvatarItem[],
     familyMembers?: CompanionFamilyMember[],
-    characterMemories?: CompanionCharacterMemory[]
+    characterMemories?: CompanionCharacterMemory[],
+    weather?: CompanionWeatherSnapshot | null
   ) => void;
+  onWorldSynced?: (payload: {
+    worlds: import('../types.ts').CompanionWorld[];
+    activeWorldId: string;
+    activeWorld: import('../types.ts').CompanionWorld;
+  }) => void;
   onVoiceSettingsUpdated: (settings: CompanionVoiceSettings) => void;
   onPersonalitySettingsUpdated: (settings: CompanionPersonalitySettings) => void;
+  onWeatherUpdated?: (weather: CompanionWeatherSnapshot | null) => void;
   onMemoriesRefresh: () => void;
   onConversationsCleared: () => void;
   onToast: (msg: string, kind?: 'info' | 'error') => void;
@@ -110,20 +131,196 @@ export function CompanionSettingsPanel({
   memories,
   voiceSettings,
   personalitySettings,
+  linkHometownLocation = true,
+  onLinkHometownChange,
   embedded = false,
   onBack,
   onProfileUpdated,
+  onWorldSynced,
   onVoiceSettingsUpdated,
   onPersonalitySettingsUpdated,
+  onWeatherUpdated,
   onMemoriesRefresh,
   onConversationsCleared,
   onToast,
 }: CompanionSettingsPanelProps) {
-  const [tab, setTab] = useState<'profile' | 'family' | 'avatar' | 'voice' | 'memory'>('profile');
+  const [tab, setTab] = useState<'profile' | 'location' | 'family' | 'avatar' | 'voice' | 'memory'>('profile');
   const [draft, setDraft] = useState<CompanionProfile>(profile);
+  const [ageInput, setAgeInput] = useState<string>(String(profile.characterAge));
+  const [ageError, setAgeError] = useState<string | null>(null);
   const [voiceDraft, setVoiceDraft] = useState<CompanionVoiceSettings>(voiceSettings);
   const [personalityDraft, setPersonalityDraft] = useState<CompanionPersonalitySettings>(personalitySettings);
   const [saving, setSaving] = useState(false);
+
+  // Location & Environment state (kept strictly separate from character hometown & user device location)
+  const [locSearch, setLocSearch] = useState('');
+  const [locResults, setLocResults] = useState<LocationSearchResult[]>([]);
+  const [locSearching, setLocSearching] = useState(false);
+  const [locCity, setLocCity] = useState(profile.locationCity || profile.currentLocation || profile.hometown);
+  const [locState, setLocState] = useState(profile.locationState || 'Tamil Nadu');
+  const [locCountry, setLocCountry] = useState(profile.locationCountry || 'India');
+  const [locTimezone, setLocTimezone] = useState(profile.locationTimezone || 'Asia/Kolkata');
+  const [locLat, setLocLat] = useState<number | null>(profile.locationLat ?? null);
+  const [locLon, setLocLon] = useState<number | null>(profile.locationLon ?? null);
+  const [linkEnabled, setLinkEnabled] = useState<boolean>(linkHometownLocation);
+  const [locSaving, setLocSaving] = useState(false);
+  const [locWeather, setLocWeather] = useState<CompanionWeatherSnapshot | null>(null);
+  const [locWeatherLoading, setLocWeatherLoading] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [userDeviceLocation, setUserDeviceLocation] = useState<LocationSearchResult | null>(null);
+  const weatherSeqRef = useRef(0);
+
+  useEffect(() => {
+    setLinkEnabled(linkHometownLocation);
+  }, [linkHometownLocation]);
+
+  useEffect(() => {
+    setDraft(profile);
+    setLocCity(profile.locationCity || profile.currentLocation || profile.hometown);
+    setLocState(profile.locationState || '');
+    setLocCountry(profile.locationCountry || '');
+    setLocTimezone(profile.locationTimezone || 'Asia/Kolkata');
+    setLocLat(profile.locationLat ?? null);
+    setLocLon(profile.locationLon ?? null);
+  }, [profile]);
+
+  const fetchWeatherPreview = async (forceRefresh = false) => {
+    const seq = ++weatherSeqRef.current;
+    setLocWeatherLoading(true);
+    try {
+      const res = await authFetch(`/api/companion/weather${forceRefresh ? '?refresh=1' : ''}`);
+      const data = await res.json();
+      if (seq !== weatherSeqRef.current) return;
+      if (res.ok && data.weather) {
+        setLocWeather(data.weather as CompanionWeatherSnapshot);
+        onWeatherUpdated?.(data.weather as CompanionWeatherSnapshot);
+      }
+    } catch {
+      // handled silently; weather card shows honest unavailable state
+    } finally {
+      if (seq === weatherSeqRef.current) {
+        setLocWeatherLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (tab === 'location' && !locWeather && !locWeatherLoading) {
+      void fetchWeatherPreview(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  useEffect(() => {
+    const q = locSearch.trim();
+    if (q.length < 2) {
+      setLocResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setLocSearching(true);
+      try {
+        const res = await authFetch(`/api/location/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.results)) {
+          setLocResults(data.results as LocationSearchResult[]);
+        }
+      } catch {
+        setLocResults([]);
+      } finally {
+        setLocSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [locSearch]);
+
+  const handleSelectSearchLocation = (loc: LocationSearchResult) => {
+    setLocCity(loc.city);
+    setLocState(loc.state);
+    setLocCountry(loc.country);
+    setLocTimezone(loc.timezone);
+    setLocLat(loc.latitude);
+    setLocLon(loc.longitude);
+    setLocSearch('');
+    setLocResults([]);
+  };
+
+  const handleUseCurrentLocation = async () => {
+    setGpsLoading(true);
+    setGpsStatus(null);
+    try {
+      const pos = await requestCurrentDevicePosition();
+      const res = await authFetch('/api/location/reverse', {
+        method: 'POST',
+        body: JSON.stringify({ latitude: pos.latitude, longitude: pos.longitude }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.location) {
+        throw new Error(data.error || 'Could not resolve your city name.');
+      }
+      const loc = data.location as LocationSearchResult;
+      setUserDeviceLocation(loc);
+      setGpsStatus(`Detected your device location: ${loc.displayName}. Tap "Apply to Character" or "Save Location" if you want ${draft.companionName} there too.`);
+    } catch (err) {
+      setGpsStatus(
+        err instanceof Error
+          ? err.message
+          : 'Location permission denied or unavailable. You can search and select a city manually above.'
+      );
+    } finally {
+      setGpsLoading(false);
+    }
+  };
+
+  const handleSaveLocation = async () => {
+    const cleanCity = locCity.trim();
+    if (!cleanCity) {
+      onToast('Please enter or select a city.', 'error');
+      return;
+    }
+    setLocSaving(true);
+    try {
+      const matchesHometown =
+        cleanCity.toLowerCase() === (draft.hometown || '').trim().toLowerCase();
+      const nextLinked = matchesHometown ? linkEnabled : false;
+      const res = await authFetch('/api/companion/location', {
+        method: 'PUT',
+        body: JSON.stringify({
+          currentLocation: cleanCity,
+          city: cleanCity,
+          state: locState.trim(),
+          country: locCountry.trim() || 'India',
+          latitude: locLat,
+          longitude: locLon,
+          timezone: locTimezone.trim() || 'Asia/Kolkata',
+          linkHometownLocation: nextLinked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not update location.');
+      const nextProf = data.profile as CompanionProfile;
+      setDraft(nextProf);
+      setLocCity(nextProf.locationCity || nextProf.currentLocation || cleanCity);
+      setLocState(nextProf.locationState || locState);
+      setLocCountry(nextProf.locationCountry || locCountry);
+      setLocTimezone(nextProf.locationTimezone || locTimezone);
+      setLocLat(nextProf.locationLat ?? null);
+      setLocLon(nextProf.locationLon ?? null);
+      setLinkEnabled(nextLinked);
+      onLinkHometownChange?.(nextLinked);
+      weatherSeqRef.current += 1;
+      const nextWeather = (data.weather ?? null) as CompanionWeatherSnapshot | null;
+      setLocWeather(nextWeather);
+      onWeatherUpdated?.(nextWeather);
+      onProfileUpdated(nextProf, undefined, undefined, undefined, nextWeather);
+      onToast(`${nextProf.companionName}'s location updated to ${nextProf.locationCity || cleanCity}.`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Location save failed.', 'error');
+    } finally {
+      setLocSaving(false);
+    }
+  };
 
   // Family form
   const [newFamRelation, setNewFamRelation] = useState<CompanionFamilyRelation>('sister');
@@ -149,16 +346,28 @@ export function CompanionSettingsPanel({
     setVoiceDraft(next);
     onVoiceSettingsUpdated(next);
     try {
+      const payload: Record<string, string> = {
+        voiceSpeed: String(next.voiceSpeed),
+        voicePitch: String(next.voicePitch),
+        voiceLanguage: next.voiceLanguage,
+        voiceMode: next.voiceMode,
+        autoVoiceReply: String(next.autoVoiceReply),
+        voiceTone: next.voiceTone,
+        voiceExpressiveness: String(next.voiceExpressiveness ?? 75),
+        voiceDuration: next.voiceDuration || 'standard',
+        voiceGender: next.voiceGender || 'auto',
+        voicePersonality: next.voicePersonality || 'sweet',
+        voiceVolume: String(next.voiceVolume ?? 1),
+        voiceAutoListen: String(next.voiceAutoListen ?? true),
+        voiceInterruptible: String(next.voiceInterruptible ?? true),
+        voiceNoiseReduction: String(next.voiceNoiseReduction ?? true),
+        voiceEchoCancellation: String(next.voiceEchoCancellation ?? true),
+        voiceLiveCaptions: String(next.voiceLiveCaptions ?? true),
+        voiceEngineMode: next.voiceEngineMode || 'auto',
+      };
       const res = await authFetch('/api/companion/preferences', {
         method: 'PUT',
-        body: JSON.stringify({
-          voiceSpeed: String(next.voiceSpeed),
-          voicePitch: String(next.voicePitch),
-          voiceLanguage: next.voiceLanguage,
-          voiceMode: next.voiceMode,
-          autoVoiceReply: String(next.autoVoiceReply),
-          voiceTone: next.voiceTone,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error('Save failed');
     } catch {
@@ -215,7 +424,7 @@ export function CompanionSettingsPanel({
   const [confirmClearChats, setConfirmClearChats] = useState(false);
   const [confirmClearMedia, setConfirmClearMedia] = useState(false);
 
-  const saveProfile = async (patch: Partial<CompanionProfile>) => {
+  const saveProfile = async (patch: Partial<CompanionProfile> & { linkHometownLocation?: boolean }) => {
     setSaving(true);
     try {
       const res = await authFetch('/api/companion/profile', {
@@ -224,9 +433,44 @@ export function CompanionSettingsPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save companion settings.');
-      setDraft(data.profile);
-      onProfileUpdated(data.profile, data.avatarHistory);
-      onToast('Companion settings saved.');
+      const nextProf = data.profile as CompanionProfile;
+      setDraft(nextProf);
+      setLocCity(nextProf.locationCity || nextProf.currentLocation || nextProf.hometown);
+      setLocState(nextProf.locationState || '');
+      setLocCountry(nextProf.locationCountry || '');
+      setLocTimezone(nextProf.locationTimezone || 'Asia/Kolkata');
+      setLocLat(nextProf.locationLat ?? null);
+      setLocLon(nextProf.locationLon ?? null);
+      if (data.preferences?.linkHometownLocation !== undefined) {
+        const nextLinked = data.preferences.linkHometownLocation !== 'false';
+        setLinkEnabled(nextLinked);
+        onLinkHometownChange?.(nextLinked);
+      }
+      if (patch.characterAge !== undefined) {
+        setAgeInput(String(nextProf.characterAge));
+        setAgeError(null);
+      }
+      const nextWeather = data.weather !== undefined
+        ? (data.weather as CompanionWeatherSnapshot | null)
+        : undefined;
+      if (nextWeather !== undefined) {
+        weatherSeqRef.current += 1;
+        setLocWeather(nextWeather);
+        onWeatherUpdated?.(nextWeather);
+      }
+      onProfileUpdated(nextProf, data.avatarHistory, undefined, undefined, nextWeather);
+      if (data.activeWorld && data.activeWorldId && data.worlds) {
+        onWorldSynced?.({
+          worlds: data.worlds,
+          activeWorldId: data.activeWorldId,
+          activeWorld: data.activeWorld,
+        });
+      }
+      onToast(
+        patch.relationshipStage
+          ? `Relationship set to ${patch.relationshipStage.replace(/_/g, ' ')} & synced everywhere.`
+          : 'Companion settings saved.'
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Save failed.', 'error');
     } finally {
@@ -241,8 +485,12 @@ export function CompanionSettingsPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Reset failed.');
       setDraft(data.profile);
-      onProfileUpdated(data.profile, undefined, data.familyMembers, data.characterMemories);
-      onToast('Character profile restored to Nila (23, Coimbatore).');
+      setAgeInput(String(data.profile.characterAge));
+      setAgeError(null);
+      weatherSeqRef.current += 1;
+      setLocWeather(null);
+      onProfileUpdated(data.profile, undefined, data.familyMembers, data.characterMemories, null);
+      onToast('Character profile restored to default Nila profile.');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Could not reset.', 'error');
     } finally {
@@ -260,7 +508,7 @@ export function CompanionSettingsPanel({
         body: JSON.stringify({
           relation: newFamRelation,
           name: newFamName.trim(),
-          age: newFamAge ? Number(newFamAge) : null,
+          age: newFamAge.trim() ? Number.parseInt(newFamAge.trim(), 10) : null,
           description: newFamDesc.trim(),
           appearanceNotes: newFamLook.trim(),
         }),
@@ -351,15 +599,15 @@ export function CompanionSettingsPanel({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setGenError(data.message || data.error || 'Image generation is currently unavailable.');
+        setGenError('Image generation is currently unavailable.');
         return;
       }
       const nextProfile = { ...draft, avatarUrl: data.avatar.avatarUrl };
       setDraft(nextProfile);
       onProfileUpdated(nextProfile, data.avatarHistory);
       onToast('Generated new companion avatar.');
-    } catch (err) {
-      setGenError(err instanceof Error ? err.message : 'Avatar generation failed.');
+    } catch {
+      setGenError('Image generation is currently unavailable.');
     } finally {
       setGenerating(false);
     }
@@ -414,6 +662,7 @@ export function CompanionSettingsPanel({
           tone: voiceDraft.voiceTone,
           speed: voiceDraft.voiceSpeed,
           pitch: voiceDraft.voicePitch,
+          expressiveness: voiceDraft.voiceExpressiveness ?? 75,
         }),
       });
       const data = await res.json();
@@ -567,10 +816,34 @@ export function CompanionSettingsPanel({
           <button
             type="button"
             disabled={saving}
-            onClick={() =>
+            onClick={() => {
+              const trimmedAge = ageInput.trim();
+              if (!/^\d+$/.test(trimmedAge)) {
+                const msg = 'Please enter a whole number age (18 or older).';
+                setAgeError(msg);
+                setTab('profile');
+                onToast(msg, 'error');
+                return;
+              }
+              const parsedAge = Number.parseInt(trimmedAge, 10);
+              if (parsedAge < 18) {
+                const msg = 'Character age must be 18 or older.';
+                setAgeError(msg);
+                setTab('profile');
+                onToast(msg, 'error');
+                return;
+              }
+              if (parsedAge > 80) {
+                const msg = 'Character age must be between 18 and 80.';
+                setAgeError(msg);
+                setTab('profile');
+                onToast(msg, 'error');
+                return;
+              }
+              setAgeError(null);
               saveProfile({
                 companionName: draft.companionName,
-                characterAge: draft.characterAge,
+                characterAge: parsedAge,
                 gender: draft.gender,
                 birthday: draft.birthday,
                 hometown: draft.hometown,
@@ -596,8 +869,9 @@ export function CompanionSettingsPanel({
                 matureModeEnabled: draft.matureModeEnabled,
                 ageVerified: draft.ageVerified,
                 galleryPrivate: draft.galleryPrivate,
-              })
-            }
+                linkHometownLocation: linkEnabled,
+              });
+            }}
             className="flex items-center gap-1.5 rounded-lg bg-[#DB2777] px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
@@ -611,6 +885,7 @@ export function CompanionSettingsPanel({
         {(
           [
             { id: 'profile', label: 'Character & Style' },
+            { id: 'location', label: 'Location & Environment' },
             { id: 'family', label: 'Family & Refs' },
             { id: 'avatar', label: 'Avatar' },
             { id: 'voice', label: 'Voice' },
@@ -653,15 +928,19 @@ export function CompanionSettingsPanel({
                   <div>
                     <label className="mb-1 block text-xs text-[#A1A1AA]">Age (18+ adult)</label>
                     <input
-                      type="number"
-                      min={18}
-                      max={80}
-                      value={draft.characterAge}
-                      onChange={(e) =>
-                        setDraft((c) => ({ ...c, characterAge: Math.max(18, Number(e.target.value) || 18) }))
-                      }
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
+                      value={ageInput}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, '');
+                        setAgeInput(digitsOnly);
+                        if (ageError) setAgeError(null);
+                      }}
                       className="w-full rounded-lg bg-[#141419] px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
                     />
+                    {ageError && <p className="mt-1 text-[11px] text-rose-400">{ageError}</p>}
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-[#A1A1AA]">Birthday</label>
@@ -761,6 +1040,61 @@ export function CompanionSettingsPanel({
                     onChange={(e) => setDraft((c) => ({ ...c, appearanceDescription: e.target.value }))}
                     className="w-full rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
                   />
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-[#235475] bg-[#10243A] p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-xs font-semibold uppercase tracking-wide text-[#EC4899]">
+                    Relationship Stage (Single Source of Truth)
+                  </h3>
+                  <span className="rounded-md border border-[#39F5A6]/40 bg-[#39F5A6]/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#39F5A6]">
+                    Current: {(draft.relationshipStage || 'dating').replace(/_/g, ' ')}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#94A3B8]">
+                  No affection scores or message counts required. Changing this updates Chat, Header, My World, and Our Life immediately.
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {(
+                    [
+                      { id: 'friend', label: 'Friends', desc: 'Warm close friend' },
+                      { id: 'dating', label: 'Dating', desc: 'Loving relationship' },
+                      { id: 'engaged', label: 'Engaged', desc: 'Wedding planning' },
+                      { id: 'married', label: 'Married', desc: 'Confirmed spouse' },
+                    ] as const
+                  ).map((st) => {
+                    const currentNorm =
+                      draft.relationshipStage === 'married'
+                        ? 'married'
+                        : draft.relationshipStage === 'engaged'
+                          ? 'engaged'
+                          : draft.relationshipStage === 'dating' ||
+                              draft.relationshipStage === 'romantic_partner' ||
+                              draft.relationshipStage === 'devoted_partner'
+                            ? 'dating'
+                            : 'friend';
+                    const active = currentNorm === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void saveProfile({ relationshipStage: st.id })}
+                        className={`rounded-xl border p-3 text-left transition-colors disabled:opacity-60 ${
+                          active
+                            ? 'border-[#EC4899] bg-[#302039] text-[#F1F5F9]'
+                            : 'border-[#235475] bg-[#0B192B] text-[#94A3B8] hover:border-[#00D9FF]/60 hover:text-[#F1F5F9]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold">{st.label}</span>
+                          {active && <Check className="h-3.5 w-3.5 text-[#39F5A6]" />}
+                        </div>
+                        <p className="mt-0.5 text-[10px] opacity-80">{st.desc}</p>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
@@ -943,6 +1277,241 @@ export function CompanionSettingsPanel({
             </>
           )}
 
+          {/* LOCATION & ENVIRONMENT */}
+          {tab === 'location' && (
+            <div className="space-y-4">
+              <section className="rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-wide text-[#F472B6]">
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>Location &amp; Environment</span>
+                    </h3>
+                    <p className="mt-1 text-xs text-[#A1A1AA]">
+                      Set where {draft.companionName} currently is for live weather, local time, festivals, places, and food awareness. Changes apply immediately in chat.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#141419] px-3 py-1.5 text-[11px] text-[#A1A1AA]">
+                    Hometown: <span className="font-medium text-white">{draft.hometown}</span>
+                  </div>
+                </div>
+
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#141419] p-3 text-xs text-white cursor-pointer">
+                  <div>
+                    <p className="font-medium">Use hometown as current location</p>
+                    <p className="text-[10px] text-[#A1A1AA]">
+                      Automatically updates location, biography, time zone, and weather whenever you change Hometown in Character &amp; Style.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={linkEnabled}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setLinkEnabled(next);
+                      onLinkHometownChange?.(next);
+                      void saveProfile({ hometown: draft.hometown, linkHometownLocation: next });
+                    }}
+                    className="h-4 w-4 shrink-0 accent-[#DB2777]"
+                  />
+                </label>
+
+                {/* Searchable location input */}
+                <div className="relative">
+                  <label className="mb-1 block text-xs text-[#A1A1AA]">Search Current Character Location</label>
+                  <div className="relative flex items-center">
+                    <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#A1A1AA]" />
+                    <input
+                      type="text"
+                      value={locSearch}
+                      onChange={(e) => setLocSearch(e.target.value)}
+                      placeholder="Search city (e.g., Ooty, Chennai, Madurai, Kodaikanal, Bengaluru)..."
+                      className="w-full rounded-lg bg-[#141419] py-2 pl-9 pr-9 text-sm text-white placeholder:text-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                    />
+                    {locSearching && (
+                      <Loader2 className="absolute right-3 h-3.5 w-3.5 animate-spin text-[#F472B6]" />
+                    )}
+                  </div>
+                  {locResults.length > 0 && (
+                    <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-white/15 bg-[#1a1821] p-1 shadow-xl">
+                      {locResults.map((res, idx) => (
+                        <button
+                          key={`${res.city}-${res.latitude}-${res.longitude}-${idx}`}
+                          type="button"
+                          onClick={() => handleSelectSearchLocation(res)}
+                          className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F472B6]/15"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-white">{res.city}</p>
+                            <p className="truncate text-[11px] text-[#A1A1AA]">
+                              {[res.state, res.country].filter(Boolean).join(', ')}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-[10px] text-[#F472B6]">{res.timezone}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Editable location details */}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className="mb-1 block text-xs text-[#A1A1AA]">City</label>
+                    <input
+                      value={locCity}
+                      onChange={(e) => {
+                        setLocCity(e.target.value);
+                        setLocLat(null);
+                        setLocLon(null);
+                      }}
+                      placeholder="Enter city"
+                      className="w-full rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[#A1A1AA]">State / Region</label>
+                    <input
+                      value={locState}
+                      onChange={(e) => setLocState(e.target.value)}
+                      placeholder="Tamil Nadu"
+                      className="w-full rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[#A1A1AA]">Country</label>
+                    <input
+                      value={locCountry}
+                      onChange={(e) => setLocCountry(e.target.value)}
+                      placeholder="India"
+                      className="w-full rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[#A1A1AA]">Time Zone</label>
+                    <input
+                      value={locTimezone}
+                      onChange={(e) => setLocTimezone(e.target.value)}
+                      placeholder="Asia/Kolkata"
+                      className="w-full rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Tamil Nadu / India shortcuts */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] text-[#A1A1AA]">Quick places:</span>
+                  {[
+                    { city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', lat: 11.0168, lon: 76.9558, tz: 'Asia/Kolkata' },
+                    { city: 'Ooty', state: 'Tamil Nadu', country: 'India', lat: 11.4102, lon: 76.695, tz: 'Asia/Kolkata' },
+                    { city: 'Chennai', state: 'Tamil Nadu', country: 'India', lat: 13.0827, lon: 80.2707, tz: 'Asia/Kolkata' },
+                    { city: 'Madurai', state: 'Tamil Nadu', country: 'India', lat: 9.9252, lon: 78.1198, tz: 'Asia/Kolkata' },
+                    { city: 'Kodaikanal', state: 'Tamil Nadu', country: 'India', lat: 10.2381, lon: 77.4892, tz: 'Asia/Kolkata' },
+                    { city: 'Bengaluru', state: 'Karnataka', country: 'India', lat: 12.9716, lon: 77.5946, tz: 'Asia/Kolkata' },
+                  ].map((q) => {
+                    const active = locCity.toLowerCase() === q.city.toLowerCase();
+                    return (
+                      <button
+                        key={q.city}
+                        type="button"
+                        onClick={() => {
+                          setLocCity(q.city);
+                          setLocState(q.state);
+                          setLocCountry(q.country);
+                          setLocLat(q.lat);
+                          setLocLon(q.lon);
+                          setLocTimezone(q.tz);
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          active
+                            ? 'border border-[#F472B6]/40 bg-[#DB2777]/25 text-[#F472B6]'
+                            : 'border border-white/10 bg-[#141419] text-[#A1A1AA] hover:text-white'
+                        }`}
+                      >
+                        {q.city}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Action row: optional GPS + Save Location */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={gpsLoading}
+                    onClick={handleUseCurrentLocation}
+                    className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#141419] px-3 py-2 text-xs text-white hover:border-[#F472B6]/50 hover:text-[#F472B6] disabled:opacity-50"
+                  >
+                    {gpsLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Navigation className="h-3.5 w-3.5" />
+                    )}
+                    <span>Use My Current Location</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={locSaving || !locCity.trim()}
+                    onClick={handleSaveLocation}
+                    className="flex items-center gap-1.5 rounded-lg bg-[#DB2777] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {locSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                    <span>{locSaving ? 'Saving…' : 'Save Location'}</span>
+                  </button>
+                </div>
+
+                {/* Separate user device location note */}
+                {gpsStatus && (
+                  <div className="rounded-xl border border-white/10 bg-[#141419] p-3 text-xs text-[#A1A1AA] space-y-2">
+                    <div className="flex items-start gap-2">
+                      <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#F472B6]" />
+                      <p>{gpsStatus}</p>
+                    </div>
+                    {userDeviceLocation && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSearchLocation(userDeviceLocation)}
+                        className="rounded-lg bg-[#DB2777]/20 px-2.5 py-1 text-[11px] font-medium text-[#F472B6] hover:bg-[#DB2777]/30"
+                      >
+                        Apply {userDeviceLocation.city} to {draft.companionName}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {/* Environmental Context Card */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-xs font-medium text-[#A1A1AA]">
+                    Environmental Context ({draft.locationCity || draft.currentLocation || draft.hometown})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => fetchWeatherPreview(true)}
+                    disabled={locWeatherLoading}
+                    className="flex items-center gap-1 text-[11px] text-[#F472B6] hover:underline disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${locWeatherLoading ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+                {locWeather ? (
+                  <CompanionWeatherCard
+                    weather={locWeather}
+                    onRefresh={() => fetchWeatherPreview(true)}
+                    refreshing={locWeatherLoading}
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-white/10 bg-[#29262F] p-4 text-xs text-[#A1A1AA]">
+                    {locWeatherLoading ? 'Loading live weather…' : 'Save a location to inspect live weather and forecast.'}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
           {/* FAMILY & VISUAL REFERENCES */}
           {tab === 'family' && (
             <div className="space-y-4">
@@ -1025,11 +1594,14 @@ export function CompanionSettingsPanel({
                     className="rounded-lg bg-[#141419] px-3 py-2 text-xs text-white"
                   />
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
                     value={newFamAge}
-                    onChange={(e) => setNewFamAge(e.target.value)}
+                    onChange={(e) => setNewFamAge(e.target.value.replace(/\D/g, ''))}
                     placeholder="Age (optional)"
-                    className="rounded-lg bg-[#141419] px-3 py-2 text-xs text-white"
+                    className="rounded-lg bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
                   />
                 </div>
                 <input
@@ -1107,9 +1679,6 @@ export function CompanionSettingsPanel({
                     <Sparkles className="h-3.5 w-3.5 text-[#F472B6]" />
                     <span>Generate Fictional Avatar</span>
                   </span>
-                  <span className={imageProvider.available ? 'text-emerald-400' : 'text-amber-300'}>
-                    {imageProvider.available ? 'Active' : 'Requires image provider'}
-                  </span>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
@@ -1171,12 +1740,13 @@ export function CompanionSettingsPanel({
                     Choose how {draft.companionName} replies during normal chats.
                   </p>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(
                     [
-                      { id: 'text_and_voice', label: 'Text & Voice' },
-                      { id: 'voice_only', label: 'Voice Only' },
                       { id: 'text_only', label: 'Text Only' },
+                      { id: 'voice_only', label: 'Voice Only' },
+                      { id: 'text_and_voice', label: 'Text & Voice' },
+                      { id: 'match_user', label: 'Match My Message' },
                     ] as Array<{ id: CompanionVoiceMode; label: string }>
                   ).map((m) => (
                     <button
@@ -1228,7 +1798,21 @@ export function CompanionSettingsPanel({
 
               {/* Voice Tuning: Language, Tone, Speed & Pitch */}
               <section className="rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-4">
-                <h3 className="text-sm font-semibold text-white">Voice Tone, Speed &amp; Pitch</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-white">Voice Tone, Speed &amp; Pitch</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const activeVoice =
+                        voices.find((v) => v.id === draft.voiceId) || voices[0];
+                      if (activeVoice) void handleTestVoice(activeVoice);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#F472B6]/40 bg-[#F472B6]/15 px-3 py-1.5 text-xs font-medium text-[#F472B6] hover:bg-[#F472B6]/25 transition-colors"
+                  >
+                    {testingVoiceId ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
+                    <span>{testingVoiceId ? 'Stop Test' : 'Test Voice'}</span>
+                  </button>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1.5 text-xs">
                     <span className="text-[#A1A1AA]">Voice language</span>
@@ -1310,53 +1894,225 @@ export function CompanionSettingsPanel({
                       <span>Cuter / Brighter</span>
                     </div>
                   </label>
+                  <label className="space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#A1A1AA]">Expressiveness</span>
+                      <span className="font-medium text-[#F472B6] tabular-nums">
+                        {voiceDraft.voiceExpressiveness ?? 75}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={voiceDraft.voiceExpressiveness ?? 75}
+                      onChange={(e) =>
+                        setVoiceDraft((c) => ({ ...c, voiceExpressiveness: Number(e.target.value) }))
+                      }
+                      onMouseUp={(e) =>
+                        saveVoicePrefs({ voiceExpressiveness: Number((e.target as HTMLInputElement).value) })
+                      }
+                      onTouchEnd={(e) =>
+                        saveVoicePrefs({ voiceExpressiveness: Number((e.target as HTMLInputElement).value) })
+                      }
+                      className="w-full accent-[#DB2777]"
+                    />
+                    <div className="flex justify-between text-[10px] text-[#A1A1AA]">
+                      <span>Calm</span>
+                      <span>Natural</span>
+                      <span>Expressive</span>
+                    </div>
+                  </label>
+
+                  <label className="space-y-1.5 text-xs">
+                    <span className="text-[#A1A1AA]">Voice message duration</span>
+                    <select
+                      value={voiceDraft.voiceDuration || 'standard'}
+                      onChange={(e) =>
+                        saveVoicePrefs({
+                          voiceDuration: e.target.value as CompanionVoiceDuration,
+                        })
+                      }
+                      className="w-full rounded-xl bg-[#141419] px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                    >
+                      <option value="short">Short (5–15 sec)</option>
+                      <option value="standard">Standard (15–30 sec)</option>
+                      <option value="extended">Extended (30–60 sec)</option>
+                    </select>
+                  </label>
+
+                  <label className="space-y-1.5 text-xs sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#A1A1AA]">Playback volume</span>
+                      <span className="font-medium text-[#F472B6] tabular-nums">
+                        {Math.round((voiceDraft.voiceVolume ?? 1) * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={1}
+                      step={0.05}
+                      value={voiceDraft.voiceVolume ?? 1}
+                      onChange={(e) => setVoiceDraft((c) => ({ ...c, voiceVolume: Number(e.target.value) }))}
+                      onMouseUp={(e) => saveVoicePrefs({ voiceVolume: Number((e.target as HTMLInputElement).value) })}
+                      onTouchEnd={(e) => saveVoicePrefs({ voiceVolume: Number((e.target as HTMLInputElement).value) })}
+                      className="w-full accent-[#DB2777]"
+                    />
+                  </label>
+                </div>
+
+                {/* Voice Personality Presets */}
+                <div className="space-y-1.5">
+                  <span className="block text-xs text-[#A1A1AA]">Real-time Voice Personality Preset</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'natural', label: 'Natural' },
+                        { id: 'sweet', label: 'Sweet' },
+                        { id: 'romantic', label: 'Romantic' },
+                        { id: 'caring', label: 'Caring' },
+                        { id: 'playful', label: 'Playful' },
+                        { id: 'calm', label: 'Calm' },
+                        { id: 'professional', label: 'Professional' },
+                        { id: 'friendly', label: 'Friendly' },
+                      ] as Array<{ id: VoicePersonalityPreset; label: string }>
+                    ).map((preset) => {
+                      const active = (voiceDraft.voicePersonality || 'sweet') === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => saveVoicePrefs({ voicePersonality: preset.id })}
+                          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'border border-[#F472B6] bg-[#DB2777]/25 text-[#F472B6]'
+                              : 'border border-white/10 bg-[#141419] text-[#A1A1AA] hover:text-white'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              {/* Real-Time Voice Call Controls */}
+              <section className="rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">Real-Time Voice Chat Engine</h3>
+                    <p className="text-[11px] text-[#A1A1AA]">
+                      Uses Gemini Live bidirectional audio when available, with automatic Standard Voice fallback.
+                    </p>
+                  </div>
+                  <select
+                    value={voiceDraft.voiceEngineMode || 'auto'}
+                    onChange={(e) => saveVoicePrefs({ voiceEngineMode: e.target.value as VoiceEngineMode })}
+                    className="rounded-lg bg-[#141419] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
+                  >
+                    <option value="auto">Auto (Live Audio → Standard Fallback)</option>
+                    <option value="live">Live Audio Preferred</option>
+                    <option value="fallback">Standard Voice (STT → LLM → TTS)</option>
+                  </select>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      { key: 'voiceAutoListen', label: 'Auto-listen hands-free', desc: 'Resume mic automatically after reply' },
+                      { key: 'voiceInterruptible', label: 'Allow barge-in interrupt', desc: 'Speak anytime to interrupt response' },
+                      { key: 'voiceNoiseReduction', label: 'Noise suppression', desc: 'Filter background mic noise' },
+                      { key: 'voiceEchoCancellation', label: 'Echo cancellation', desc: 'Prevent speaker feedback loops' },
+                      { key: 'voiceLiveCaptions', label: 'Live captions', desc: 'Show spoken transcript on screen' },
+                    ] as const
+                  ).map((opt) => (
+                    <label
+                      key={opt.key}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-[#141419] p-3 text-xs text-white cursor-pointer"
+                    >
+                      <div>
+                        <p className="font-medium">{opt.label}</p>
+                        <p className="text-[10px] text-[#A1A1AA]">{opt.desc}</p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={voiceDraft[opt.key] ?? true}
+                        onChange={(e) => saveVoicePrefs({ [opt.key]: e.target.checked })}
+                        className="h-4 w-4 accent-[#DB2777]"
+                      />
+                    </label>
+                  ))}
                 </div>
               </section>
 
               {/* Voice Selection */}
               <section className="rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-white">Select Companion Voice</h3>
-                  <span className="text-[11px] text-[#A1A1AA]">Preview applies speed, pitch &amp; style</span>
-                </div>
-                <div className="space-y-2">
-                  {voices.map((v) => {
-                    const selected = draft.voiceId === v.id;
-                    const playing = testingVoiceId === v.id;
-                    return (
-                      <div
-                        key={v.id}
-                        className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
-                          selected ? 'border-[#F472B6] bg-[#F472B6]/10' : 'border-white/10 bg-[#141419]'
+                  <div className="flex items-center gap-1 rounded-lg bg-[#141419] p-0.5">
+                    {(['auto', 'female', 'male'] as const).map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => saveVoicePrefs({ voiceGender: g })}
+                        className={`rounded-md px-2 py-1 text-[10px] font-medium capitalize transition-colors ${
+                          (voiceDraft.voiceGender || 'auto') === g
+                            ? 'bg-[#DB2777] text-white'
+                            : 'text-[#A1A1AA] hover:text-white'
                         }`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDraft((c) => ({ ...c, voiceId: v.id }));
-                            saveProfile({ voiceId: v.id });
-                          }}
-                          className="flex flex-1 items-center gap-3 text-left"
+                        {g === 'auto' ? 'All' : g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {voices
+                    .filter((v) => {
+                      const filter = voiceDraft.voiceGender || 'auto';
+                      if (filter === 'auto') return true;
+                      return v.gender.toLowerCase().includes(filter);
+                    })
+                    .map((v) => {
+                      const selected = draft.voiceId === v.id;
+                      const playing = testingVoiceId === v.id;
+                      return (
+                        <div
+                          key={v.id}
+                          className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
+                            selected ? 'border-[#F472B6] bg-[#F472B6]/10' : 'border-white/10 bg-[#141419]'
+                          }`}
                         >
-                          <Volume2 className={`h-4 w-4 ${selected ? 'text-[#F472B6]' : 'text-[#A1A1AA]'}`} />
-                          <div>
-                            <p className="text-sm font-medium text-white">
-                              {v.label} <span className="text-xs text-[#F472B6]">· {v.gender}</span>
-                            </p>
-                            <p className="text-[11px] text-[#A1A1AA]">{v.tone} · {v.languages}</p>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTestVoice(v)}
-                          className="flex items-center gap-1.5 rounded-lg bg-[#29262F] px-3 py-1.5 text-xs text-white hover:bg-white/10"
-                        >
-                          {playing ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
-                          <span>{playing ? 'Stop' : 'Preview'}</span>
-                        </button>
-                      </div>
-                    );
-                  })}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraft((c) => ({ ...c, voiceId: v.id }));
+                              saveProfile({ voiceId: v.id });
+                            }}
+                            className="flex flex-1 items-center gap-3 text-left"
+                          >
+                            <Volume2 className={`h-4 w-4 ${selected ? 'text-[#F472B6]' : 'text-[#A1A1AA]'}`} />
+                            <div>
+                              <p className="text-sm font-medium text-white">
+                                {v.label} <span className="text-xs text-[#F472B6]">· {v.gender}</span>
+                              </p>
+                              <p className="text-[11px] text-[#A1A1AA]">{v.tone} · {v.languages}</p>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTestVoice(v)}
+                            className="flex items-center gap-1.5 rounded-lg bg-[#29262F] px-3 py-1.5 text-xs text-white hover:bg-white/10"
+                          >
+                            {playing ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
+                            <span>{playing ? 'Stop' : 'Preview'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
                 </div>
               </section>
             </div>
@@ -1436,7 +2192,7 @@ export function CompanionSettingsPanel({
                   <input
                     value={charText}
                     onChange={(e) => setCharText(e.target.value)}
-                    placeholder="e.g., Adopted a stray puppy named Milo in Coimbatore"
+                    placeholder="e.g., Adopted a stray puppy named Milo"
                     className="flex-1 rounded-lg bg-[#141419] px-3 py-2 text-xs text-white"
                   />
                   <button

@@ -392,10 +392,19 @@ export function classifyQueryComplexity(params: {
     !isLogoRequest &&
     !isDiagramRequest &&
     !hasImageAttachment &&
-    /\b(image|photo|photograph|picture|wallpaper|background|poster|banner|illustration|realistic|painting|render|portrait|mountain|landscape|thumbnail|ui\s+mockup)\b/i.test(
+    ((/\b(image|photo|photograph|picture|pic|wallpaper|background|poster|banner|illustration|realistic|painting|render|portrait|mountain|landscape|thumbnail|ui\s+mockup)\b/i.test(
       lower
     ) &&
-    /\b(create|generate|make|draw|design|render|paint|show\s+me\s+a)\b/i.test(lower);
+      /\b(create|generate|make|draw|design|render|paint|show\s+me\s+a|give\s+me\s+a|send\s+me\s+a|anuppu|kudu|uruvakku)\b/i.test(
+        lower
+      )) ||
+      /(படம்|போட்டோ|ஓவியம்).*(உருவாக்கு|வரை|கொடு|காட்டு|அனுப்பு|வேணும்|வேண்டும்)/.test(trimmed) ||
+      (/\b(cute\s+girl|pretty\s+girl|beautiful\s+girl|beautiful\s+woman|young\s+woman|handsome\s+man|azhagana\s+ponnu|oru\s+ponnu|tamil\s+girl|indian\s+woman)\b/i.test(
+        lower
+      ) &&
+        trimmed.length <= 160 &&
+        !/^(who|why|how|when|where|what\s+is\s+the\s+meaning|explain|write\s+code|debug|fix)\b/i.test(trimmed)) ||
+      (/(அழகான\s+பெண்|அழகான\s+மலை|அழகான\s+இயற்கை)/.test(trimmed) && trimmed.length <= 120));
 
   const isPoetryRequest =
     /\b(poem|poetry|kavithai|கவிதை|love\s+letter|romantic\s+note|shayari|verse|sonnet)\b/i.test(lower);

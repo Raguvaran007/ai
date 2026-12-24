@@ -4,9 +4,14 @@ import path from 'node:path';
 import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { companionFamilyProfiles, companionGallery, companionProfiles } from '../db/schema.ts';
-import { buildVoiceStylePrompt } from './companion.ts';
+import {
+  buildCharacterDnaPrompt,
+  buildVoiceStylePrompt,
+  getCompanionPreferences,
+  parseDreamWorldState,
+} from './companion.ts';
 import { editRasterImage, generateRasterImage } from './image-provider.ts';
-import { getImageProviderStatus } from './model-registry.ts';
+import { buildGlamourImageSafetyFraming, resolveEffectiveMaturePolicy } from './mature-policy.ts';
 import { validatePublicUrl } from './security.ts';
 import { synthesizeSpeech } from './tts-provider.ts';
 
@@ -93,7 +98,7 @@ export interface CompanionGalleryDTO {
   conversationId: number | null;
   messageId: number | null;
   category: CompanionGalleryCategory;
-  mediaType: 'image' | 'audio';
+  mediaType: 'image' | 'audio' | 'video';
   title: string;
   caption: string;
   prompt: string | null;
@@ -160,7 +165,8 @@ function toGalleryDTO(row: typeof companionGallery.$inferSelect): CompanionGalle
     conversationId: row.conversationId ?? null,
     messageId: row.messageId ?? null,
     category: row.category as CompanionGalleryCategory,
-    mediaType: row.mediaType === 'audio' ? 'audio' : 'image',
+    mediaType:
+      row.mediaType === 'audio' ? 'audio' : row.mediaType === 'video' ? 'video' : 'image',
     title: row.title,
     caption: row.caption,
     prompt: row.prompt ?? null,
@@ -247,7 +253,64 @@ export interface CompanionMultimediaIntent {
 }
 
 const REQUEST_VERBS_RE =
-  /\b(anupu|anuppu|anupunga|kaatu|kaattu|kattu|send|show|share|give|create|generate|make|paadu|padu|paadunga|sing|record|play|pics?|photos?|images?|selfie|dp|portrait|album|voice\s*message|voice\s*note|audio|song|paatu|music|kavithai)\b/i;
+  /\b(anupu|anuppu|anupunga|kaatu|kaattu|kattu|send|show|share|give|create|generate|make|paadu|padu|paadunga|sing|record|play|pics?|photos?|images?|selfie|dp|portrait|album|voice\s*(?:message|msg|note)|audio|song|paatu|music|kavithai)\b/i;
+
+export type AudioIntentClass =
+  | 'NORMAL_CHAT'
+  | 'VOICE_MESSAGE'
+  | 'ORIGINAL_SONG'
+  | 'EXISTING_SONG'
+  | 'LIVE_VOICE'
+  | 'AUDIO_TRANSCRIPTION';
+
+export function classifyAudioIntent(
+  text: string,
+  hasAudioAttachment = false
+): AudioIntentClass {
+  if (hasAudioAttachment) return 'AUDIO_TRANSCRIPTION';
+  const lower = text.trim().toLowerCase();
+  if (!lower) return 'NORMAL_CHAT';
+
+  if (/\b(live\s+voice|start\s+(?:a\s+)?(?:voice\s+)?call|call\s+pannu|call\s+me|voice\s+call\s+start|pesalam\s+call)\b/i.test(lower)) {
+    return 'LIVE_VOICE';
+  }
+  const mm = detectCompanionMultimediaIntent(text);
+  if (mm.kind === 'voice_message') return 'VOICE_MESSAGE';
+  if (mm.kind === 'song_sing' || mm.kind === 'song_create') return 'ORIGINAL_SONG';
+  if (mm.kind === 'song_share') return 'EXISTING_SONG';
+  return 'NORMAL_CHAT';
+}
+
+/**
+ * Validates that generated or uploaded audio bytes look like real audio
+ * (RIFF/WAV, ID3/MP3 frame, MP4/M4A ftyp, OggS, WebM EBML, or AAC ADTS).
+ */
+export function validateAudioBuffer(bytes: Buffer, mimeType: string): { valid: boolean; normalizedMime: string; reason?: string } {
+  if (!bytes || bytes.length < 128) {
+    return { valid: false, normalizedMime: mimeType || 'audio/wav', reason: 'Audio payload is empty or too short.' };
+  }
+  const baseMime = (mimeType || 'audio/wav').split(';')[0].trim().toLowerCase();
+  const h4 = bytes.subarray(0, 4).toString('ascii');
+  const h8 = bytes.subarray(4, 8).toString('ascii');
+  const isWav = h4 === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WAVE';
+  const isId3 = bytes.subarray(0, 3).toString('ascii') === 'ID3';
+  const isMp3Sync = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  const isOgg = h4 === 'OggS';
+  const isWebm = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  const isMp4 = h8 === 'ftyp';
+  const isFlac = h4 === 'fLaC';
+  if (isWav) return { valid: true, normalizedMime: 'audio/wav' };
+  if (isId3 || isMp3Sync) return { valid: true, normalizedMime: 'audio/mpeg' };
+  if (isOgg) return { valid: true, normalizedMime: 'audio/ogg' };
+  if (isWebm) return { valid: true, normalizedMime: 'audio/webm' };
+  if (isMp4) return { valid: true, normalizedMime: baseMime === 'audio/x-m4a' ? 'audio/mp4' : baseMime.startsWith('audio/') ? baseMime : 'audio/mp4' };
+  if (isFlac) return { valid: true, normalizedMime: 'audio/flac' };
+  // Allow declared audio/* from providers if it is substantial raw/encoded PCM/AAC bytes
+  if (baseMime.startsWith('audio/') && bytes.length >= 1000) {
+    return { valid: true, normalizedMime: baseMime };
+  }
+  return { valid: false, normalizedMime: baseMime, reason: `Unrecognized audio content (MIME: ${baseMime}).` };
+}
 
 export function detectSongMood(text: string): string {
   const lower = text.toLowerCase();
@@ -255,6 +318,7 @@ export function detectSongMood(text: string): string {
   if (/\b(good\s*night|night|lullaby|thoonga|sleep|iravu)\b/i.test(lower)) return 'good_night';
   if (/\b(sad|crying|alone|miss|hurt|broken|feel|lonely|emotional|sogam)\b/i.test(lower)) return 'sad';
   if (/\b(happy|dance|party|kuthu|celebrate|fun|cheer|joy)\b/i.test(lower)) return 'happy';
+  if (/\b(romantic|romance|love|kaadhal|kadhal)\b/i.test(lower)) return 'romantic';
   if (/\b(relax|calm|peace|rain|mazhai|chill|soothing|melody)\b/i.test(lower)) return 'relaxing';
   if (/\b(motivat|inspir|gym|workout|confidence|energy|mass)\b/i.test(lower)) return 'motivational';
   if (/\b(friend|natpu|nanban|buddy|bestie)\b/i.test(lower)) return 'friendship';
@@ -288,14 +352,14 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
 
   // Original AI singing request (checked BEFORE voice_message so "Un voice la paadu" never falls into voice_message!)
   if (
-    /\b(song\s+create|create\s+(?:a\s+)?(?:tamil\s+|english\s+)?(?:love\s+)?song|compose\s+(?:a\s+)?song|love\s+song\s+create|oru\s+.*song\s+create|paatu\s+ezhuthu|create\s+pannu.*song|original\s+song)\b/i.test(
+    /\b(song\s+create|create\s+(?:a\s+)?(?:custom\s+)?(?:tamil\s+|english\s+)?(?:love\s+|romantic\s+|sad\s+|happy\s+|melody\s+)?song|compose\s+(?:a\s+)?song|love\s+song\s+create|oru\s+.*song\s+create|paatu\s+ezhuthu|create\s+pannu.*song|original\s+song|custom\s+song)\b/i.test(
       lower
     )
   ) {
     return { kind: 'song_create', songMood: detectSongMood(lower) };
   }
   if (
-    /\b(song\s+paadu|paatu\s+paadu|un\s+voice\s+la\s+paadu|nee\s+.*paadu|sing\s+(?:a\s+|me\s+a\s+)?(?:love\s+)?song|enak+aga\s+.*song|enak+aga\s+.*paadu|birthday\s+song|lullaby\s+paadu|hum\s+a\s+song|oru\s+(?:song|paatu)\s+paadu|sing\s+for\s+me|sing\s+in\s+your\s+voice|voice\s+la\s+song\s+paadu)\b/i.test(
+    /\b(song\s+paadu|paatu\s+paadu|paatu\s+padu|song\s+padu|un\s+voice\s+la\s+paadu|nee\s+.*paadu|sing\s+(?:a\s+|me\s+a\s+)?(?:tamil\s+|english\s+|love\s+|romantic\s+|sad\s+|happy\s+|melody\s+)?song|enak+aga\s+.*song|enak+aga\s+.*paadu|birthday\s+song|lullaby\s+paadu|hum\s+a\s+song|oru\s+(?:tamil\s+|english\s+|love\s+|romantic\s+)?(?:song|paatu)\s+paadu|sing\s+for\s+me|sing\s+in\s+your\s+voice|voice\s+la\s+song\s+paadu)\b/i.test(
       lower
     ) ||
     /(பாடு|பாட\s*முடியுமா|உன்\s*குரலில்\s*பாடு)/.test(text)
@@ -303,9 +367,19 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
     return { kind: 'song_sing', songMood: detectSongMood(lower) };
   }
 
-  // Voice message request (Tamil / English / Tanglish)
+  // Natural mic-check questions like "En voice kekkutha?" / "Can you hear me?" should stay normal chat!
   if (
-    /\b(voice\s*message|voice\s*note|audio\s*message|audio\s+anupu|audio\s+anuppu|audio\s+send|send\s+(?:me\s+)?(?:an?\s+)?audio|audio\s+kudu|voice\s+kudu|voice\s+send|enakku\s+audio|enakku\s+voice|un\s*voice|un\s*kural|kural\s+anupu|kural\s+kekanum|voice\s+kekanum|voice\s+la\s+pesu|voice\s+la\s+sollu|audio\s+la\s+pesu|audio\s+la\s+sollu|voice\s+la\b|kural\s+la\b|nu\s+voice|speak\s+to\s+me|send\s+(?:me\s+)?(?:a\s+)?(?:good\s*night\s+|good\s*morning\s+)?voice|pesu\s+di|pesi\s+anupu|voice\s+anupu|voice\s+anuppu|good\s*night\s+(?:voice|audio)|good\s*morning\s+(?:voice|audio)|kavi(?:th|dh)ai\s+(?:sollu|anupu|anuppu|send|pesu)|oru\s+(?:cute\s+|sweet\s+)?(?:voice|audio))\b/i.test(
+    /\b(voice\s+ke+k+u+tha|voice\s+kekudha|voice\s+audib|can\s+you\s+hear\s+me|kekkutha|kekudha)\b/i.test(
+      lower
+    ) &&
+    !/\b(anupu|anuppu|send|msg|message|note|audio\s+send)\b/i.test(lower)
+  ) {
+    return { kind: null };
+  }
+
+  // Voice message request (Tamil / English / Tanglish — including msg, kekkanum, good morning/night voice note)
+  if (
+    /\b(voice\s*(?:message|msg|note)|audio\s*(?:message|msg|note)|(?:voice|audio)\s+(?:msg\s+|note\s+|message\s+)?(?:anup+u|anupunga|send|kudu|pannu|podu)|send\s+(?:me\s+)?(?:a\s+|an?\s+)?(?:good\s*morning\s+|good\s*night\s+|cute\s+|sweet\s+|romantic\s+)?(?:voice|audio)(?:\s+(?:message|msg|note))?|enak+u\s+(?:oru\s+)?(?:audio|voice)|un\s*voice(?:\s+ke+k+anum|\s+anup+u|\s+la|\s+kudu)?|un\s*kural|kural\s+(?:anup+u|ke+k+anum|la)|voice\s+ke+k+anum|voice\s+la\s+(?:pesu|sollu|anup+u)|audio\s+la\s+(?:pesu|sollu)|voice\s+la\b|kural\s+la\b|nu\s+voice|speak\s+to\s+me|pesu\s+di|pesi\s+anup+u|good\s*night\s+(?:voice|audio)|good\s*morning\s+(?:voice|audio)|kavi(?:th|dh)ai\s+(?:sollu|anup+u|send|pesu)|oru\s+(?:cute\s+|sweet\s+|kutty\s+)?(?:voice|audio))\b/i.test(
       lower
     ) ||
     /(வாய்ஸ்|குரல்|ஆடியோ\s*(?:அனுப்பு|சென்ட்)|பேசு|கவிதை\s*சொல்லு)/.test(text)
@@ -323,20 +397,20 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
   // Existing authorized song sharing request (Tamil / English / Tanglish)
   if (
     /\b(song|songs|paatu|music|track|playlist|melody)\b/i.test(lower) &&
-    /\b(anupu|anuppu|anupunga|send|share|play|recommend|suggest|kaatu|kudu|give|favourite|favorite|love|tamil|sad|romantic|trending|happy|relaxing|calm|friendship|motivational|good\s*morning|good\s*night|rain|mazhai)\b/i.test(
+    /\b(anupu|anuppu|anupunga|send|share|play|recommend|suggest|find|search|kaatu|kudu|give|existing|movie|album|favourite|favorite|love|tamil|english|hindi|sad|romantic|trending|happy|relaxing|calm|friendship|motivational|good\s*morning|good\s*night|rain|mazhai)\b/i.test(
       lower
     )
   ) {
     const mood = detectSongMood(lower);
     const stripped = lower
       .replace(
-        /\b(anupu|anuppu|anupunga|pannu|panni|kudu|sollu|kaatu|venum|di|da|chellam|send|me|a|the|share|play|please|oru|good|un|your|en|enakku|recommend|suggest|song|songs|paatu|music|track|playlist|melody|la|ku)\b/gi,
+        /\b(anupu|anuppu|anupunga|pannu|panni|kudu|sollu|kaatu|venum|di|da|chellam|send|me|a|an|the|share|play|find|search|please|oru|good|un|your|en|enakku|recommend|suggest|existing|movie|album|song|songs|paatu|music|track|playlist|melody|la|ku)\b/gi,
         ' '
       )
       .replace(/\s+/g, ' ')
       .trim();
     const isGenericMoodWord =
-      /^(love|romantic|sad|happy|relaxing|calm|friendship|motivational|trending|latest|new|hit|tamil|morning|night|favorite|favourite)$/i.test(
+      /^(love|romantic|sad|happy|relaxing|calm|friendship|motivational|trending|latest|new|hit|tamil|english|morning|night|favorite|favourite)$/i.test(
         stripped
       );
     return {
@@ -475,7 +549,7 @@ export async function saveCompanionGalleryBytes(params: {
   conversationId?: number | null;
   messageId?: number | null;
   category: CompanionGalleryCategory;
-  mediaType: 'image' | 'audio';
+  mediaType: 'image' | 'audio' | 'video';
   title: string;
   caption?: string;
   prompt?: string | null;
@@ -494,14 +568,23 @@ export async function saveCompanionGalleryBytes(params: {
     'image/jpeg': '.jpg',
     'image/webp': '.webp',
     'image/gif': '.gif',
+    'video/mp4': '.mp4',
+    'video/webm': '.webm',
+    'video/quicktime': '.mov',
     'audio/wav': '.wav',
     'audio/x-wav': '.wav',
     'audio/mpeg': '.mp3',
     'audio/mp3': '.mp3',
+    'audio/aac': '.aac',
+    'audio/mp4': '.m4a',
+    'audio/x-m4a': '.m4a',
+    'audio/flac': '.flac',
     'audio/ogg': '.ogg',
     'audio/webm': '.webm',
   };
-  const ext = extMap[params.mimeType] || (params.mediaType === 'audio' ? '.wav' : '.jpg');
+  const ext =
+    extMap[params.mimeType] ||
+    (params.mediaType === 'audio' ? '.wav' : params.mediaType === 'video' ? '.mp4' : '.jpg');
   const storageKey = `${crypto.randomUUID()}${ext}`;
   const userDir = ensureUserGalleryDir(params.userId);
   await fs.mkdir(userDir, { recursive: true });
@@ -692,6 +775,7 @@ export async function generateAndSaveCompanionVoiceMessage(params: {
   tone?: string;
   speed?: number;
   pitch?: number;
+  expressiveness?: number;
   style?: string;
 }): Promise<{ ok: boolean; item?: CompanionGalleryDTO; error?: string }> {
   try {
@@ -711,6 +795,7 @@ export async function generateAndSaveCompanionVoiceMessage(params: {
         pitch: params.pitch,
         speed: params.speed,
         gender: params.gender,
+        expressiveness: params.expressiveness,
         isRomantic: true,
       });
 
@@ -728,7 +813,11 @@ export async function generateAndSaveCompanionVoiceMessage(params: {
       return { ok: false, error: synth.error || 'Voice synthesizer returned no audio bytes.' };
     }
     const bytes = Buffer.from(synth.audioBase64, 'base64');
-    const mimeType = synth.mimeType || 'audio/wav';
+    const audioCheck = validateAudioBuffer(bytes, synth.mimeType || 'audio/wav');
+    if (!audioCheck.valid) {
+      return { ok: false, error: audioCheck.reason || 'Generated audio failed validation.' };
+    }
+    const mimeType = audioCheck.normalizedMime;
     const durationSec = estimateWavDurationSec(bytes, mimeType);
 
     const item = await saveCompanionGalleryBytes({
@@ -738,7 +827,8 @@ export async function generateAndSaveCompanionVoiceMessage(params: {
       category: 'voice_messages',
       mediaType: 'audio',
       title: `Voice note from ${params.companionName}`,
-      caption: cleanText.slice(0, 180),
+      caption: cleanText.slice(0, 500),
+      prompt: cleanText.slice(0, 1500),
       source: 'tts',
       provider: synth.provider || 'gemini-3.8-flash-tts',
       mimeType,
@@ -991,6 +1081,9 @@ export async function generateAndSaveCompanionSong(params: {
   lyrics: string;
   prompt: string;
   mood?: string;
+  language?: string;
+  vocalGender?: 'female' | 'male';
+  durationSec?: number;
   companionName: string;
 }): Promise<{ ok: boolean; item?: CompanionGalleryDTO; reason?: string; error?: string }> {
   const localUrl = process.env.MUSIC_PROVIDER_URL?.trim();
@@ -999,30 +1092,39 @@ export async function generateAndSaveCompanionSong(params: {
       ok: false,
       reason: 'provider_not_configured',
       error:
-        'Live singing synthesis (MUSIC_PROVIDER_URL, e.g. ACE-Step) is not connected on this server yet. Paid music models remain disabled. Original lyrics are provided instead.',
+        'Dedicated singing/music generation (MUSIC_PROVIDER_URL, e.g. ACE-Step) is not configured on this server yet. Paid music models remain disabled. Original lyrics or authorized song links are provided instead.',
     };
   }
 
-  const urlCheck = await validatePublicUrl(localUrl);
-  // Allow explicit private/local server URL only if configured directly by admin via MUSIC_PROVIDER_URL
-  const targetEndpoint = `${localUrl.replace(/\/+$/, '')}/generate`;
+  const targetEndpoint = /\/generate\/?$/i.test(localUrl)
+    ? localUrl.replace(/\/+$/, '')
+    : `${localUrl.replace(/\/+$/, '')}/generate`;
   if (!/^https?:\/\//i.test(targetEndpoint)) {
     return { ok: false, reason: 'invalid_provider_url', error: 'Invalid MUSIC_PROVIDER_URL.' };
   }
-  void urlCheck;
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const apiKey = process.env.MUSIC_PROVIDER_API_KEY?.trim();
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+  const durationSec = Math.min(Math.max(Math.round(params.durationSec ?? 30), 10), 180);
+  const lang = params.language || (/[\u0B80-\u0BFF]/.test(params.lyrics) ? 'ta' : 'en');
+  const vocal = params.vocalGender || 'female';
 
   try {
     const res = await fetch(targetEndpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
-        prompt: params.prompt,
+        model: process.env.MUSIC_PROVIDER_MODEL?.trim() || undefined,
+        prompt: `${params.prompt}, ${vocal} vocal`,
         lyrics: params.lyrics,
         title: params.title,
-        duration_sec: 30,
-        language: /[\u0B80-\u0BFF]/.test(params.lyrics) ? 'ta' : 'en',
+        duration_sec: durationSec,
+        duration: durationSec,
+        language: lang,
       }),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(120_000),
     });
     if (!res.ok) {
       return {
@@ -1036,26 +1138,37 @@ export async function generateAndSaveCompanionSong(params: {
     let bytes: Buffer;
     let mimeType = 'audio/mpeg';
     if (contentType.includes('application/json')) {
-      const json = (await res.json()) as { audioBase64?: string; mimeType?: string };
-      if (!json.audioBase64) {
+      const json = (await res.json()) as {
+        audioBase64?: string;
+        audio?: string;
+        mimeType?: string;
+        mime_type?: string;
+      };
+      const b64 = json.audioBase64 || json.audio;
+      if (!b64) {
         return { ok: false, reason: 'empty_audio', error: 'Music engine returned no audio data.' };
       }
-      bytes = Buffer.from(json.audioBase64, 'base64');
-      mimeType = json.mimeType || 'audio/mpeg';
+      bytes = Buffer.from(b64, 'base64');
+      mimeType = json.mimeType || json.mime_type || 'audio/mpeg';
     } else {
       bytes = Buffer.from(await res.arrayBuffer());
       mimeType = contentType.split(';')[0] || 'audio/mpeg';
     }
 
-    if (bytes.length < 1000) {
-      return { ok: false, reason: 'empty_audio', error: 'Music engine returned an empty audio clip.' };
+    const audioCheck = validateAudioBuffer(bytes, mimeType);
+    if (!audioCheck.valid) {
+      return {
+        ok: false,
+        reason: 'invalid_audio',
+        error: audioCheck.reason || 'Music engine returned invalid audio.',
+      };
     }
 
     const item = await saveCompanionGalleryBytes({
       userId: params.userId,
       companionId: params.companionId,
       conversationId: params.conversationId,
-      category: 'songs',
+      category: 'original_songs',
       mediaType: 'audio',
       title: params.title.slice(0, 120),
       caption: `Original AI song by ${params.companionName} (${params.mood || 'romantic'})`,
@@ -1068,10 +1181,10 @@ export async function generateAndSaveCompanionSong(params: {
         lyrics: params.lyrics.slice(0, 900),
       }).slice(0, 1500),
       source: 'song',
-      provider: 'MUSIC_PROVIDER_URL',
-      mimeType,
+      provider: process.env.MUSIC_PROVIDER_MODEL?.trim() || 'MUSIC_PROVIDER_URL',
+      mimeType: audioCheck.normalizedMime,
       bytes,
-      durationSec: estimateWavDurationSec(bytes, mimeType),
+      durationSec: estimateWavDurationSec(bytes, audioCheck.normalizedMime),
       isFictional: true,
     });
 
@@ -1105,16 +1218,7 @@ export async function generateAndSaveCompanionImage(params: {
   reason?: string;
   error?: string;
 }> {
-  const status = getImageProviderStatus();
-  if (!status.available) {
-    return {
-      ok: false,
-      reason: 'provider_not_configured',
-      error: status.note,
-    };
-  }
-
-  // Enforce mature mode gating
+  // Enforce mature mode gating before any reference lookup or provider call
   if (params.category === 'mature_romantic' && (!params.profile.matureModeEnabled || !params.profile.ageVerified)) {
     return {
       ok: false,
@@ -1162,12 +1266,23 @@ export async function generateAndSaveCompanionImage(params: {
     refRow = found;
   }
 
-  const safetyClause =
-    params.category === 'mature_romantic'
-      ? 'tasteful romantic aesthetic, fully clothed adult eveningwear, warm mood lighting, non-explicit, artistic photography, clearly adult subject'
-      : 'tasteful, natural, warm candid photography, photorealistic fictional adult character';
+  const prefRows = await getCompanionPreferences(params.profile.id, params.userId);
+  const prefsMap: Record<string, string> = {};
+  for (const r of prefRows) prefsMap[r.preferenceKey] = r.preferenceValue;
+  const world = parseDreamWorldState(prefsMap);
+  const worldHints = [
+    world.activeOutfit ? `outfit hint: ${world.activeOutfit}` : '',
+    world.homeSetting ? `home aesthetic: ${world.homeSetting}` : '',
+    world.currentScene ? `setting: ${world.currentScene}` : '',
+    world.vehicle ? `vehicle if relevant: ${world.vehicle}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 
-  const fullPrompt = `${params.profile.companionName} fictional character universe. Visual identity: ${params.profile.appearanceDescription}. Scene: ${params.scenePrompt}. Style: ${safetyClause}. Keep face, eyes, hairstyle, and age consistent.`;
+  const policy = resolveEffectiveMaturePolicy({ companionProfile: params.profile });
+  const safetyClause = buildGlamourImageSafetyFraming(policy);
+  const dnaPrompt = buildCharacterDnaPrompt(params.profile);
+  const fullPrompt = `${dnaPrompt}${worldHints ? ` World context: ${worldHints}.` : ''} Scene: ${params.scenePrompt}. Style: ${safetyClause}. Keep face, eyes, hairstyle, and age consistent.`;
 
   let result;
   if (refRow?.storageKey) {

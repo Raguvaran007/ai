@@ -7,6 +7,7 @@ export type ViewId =
   | 'documents'
   | 'voice'
   | 'projects'
+  | 'tasks'
   | 'memory'
   | 'admin'
   | 'settings'
@@ -82,6 +83,7 @@ export interface ArtifactItem {
     model?: string;
     width?: number;
     height?: number;
+    sourcePrompt?: string;
     svgMarkup?: string;
     version?: number;
     parentArtifactId?: number | null;
@@ -140,6 +142,11 @@ export interface UserPreferences {
   memoryEnabled: boolean;
   voiceName: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
   accentColor: string | null;
+  matureModeEnabled?: boolean;
+  ageVerified?: boolean;
+  ageVerifiedAt?: string | null;
+  matureConsentAccepted?: boolean;
+  matureStylePref?: 'off' | 'romantic_tasteful' | 'glamour_fashion' | 'adult_education';
 }
 
 export interface ProjectItem {
@@ -160,8 +167,32 @@ export interface ConversationItem {
   model: string;
   assistantType: 'assistant' | 'developer' | 'research' | 'companion';
   webSearchDefault: boolean;
+  isPinned?: boolean;
+  isArchived?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TaskItem {
+  id: number;
+  title: string;
+  description: string;
+  category: 'reminder' | 'task' | 'report' | 'automation';
+  schedule: 'once' | 'daily' | 'weekly' | 'monthly';
+  dueAt: string | null;
+  status: 'active' | 'paused' | 'completed';
+  lastRunAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CanvasFile {
+  id: string;
+  filename: string;
+  language: string;
+  content: string;
+  history: string[];
+  historyIndex: number;
 }
 
 export interface SourceCitation {
@@ -209,6 +240,10 @@ export interface StreamMetrics {
   effectiveModel?: string;
   fastPath?: boolean;
   errorCode?: string;
+  fallbackUsed?: boolean;
+  consensusUsed?: boolean;
+  consensusModels?: string[];
+  complexity?: 'simple' | 'moderate' | 'complex';
 }
 
 export interface MessageItem {
@@ -282,13 +317,35 @@ export type CompanionGalleryCategory =
   | 'favorite_songs'
   | 'recently_played';
 
-export type CompanionVoiceMode = 'text_and_voice' | 'voice_only' | 'text_only';
+export type CompanionVoiceMode = 'text_and_voice' | 'voice_only' | 'text_only' | 'match_user';
+
+export type CompanionVoiceDuration = 'short' | 'standard' | 'extended';
+
+export type CompanionAudioIntent =
+  | 'NORMAL_CHAT'
+  | 'VOICE_MESSAGE'
+  | 'ORIGINAL_SONG'
+  | 'EXISTING_SONG'
+  | 'LIVE_VOICE'
+  | 'AUDIO_TRANSCRIPTION';
 
 export type CompanionVoiceTone =
   | 'cute_sweet'
   | 'warm_romantic'
   | 'playful_smiling'
   | 'soft_gentle';
+
+export type VoicePersonalityPreset =
+  | 'natural'
+  | 'sweet'
+  | 'romantic'
+  | 'caring'
+  | 'playful'
+  | 'calm'
+  | 'professional'
+  | 'friendly';
+
+export type VoiceEngineMode = 'auto' | 'live' | 'fallback';
 
 export interface CompanionVoiceSettings {
   voiceSpeed: number;
@@ -297,6 +354,70 @@ export interface CompanionVoiceSettings {
   voiceMode: CompanionVoiceMode;
   autoVoiceReply: boolean;
   voiceTone: CompanionVoiceTone;
+  voiceGender?: 'female' | 'male' | 'auto';
+  voicePersonality?: VoicePersonalityPreset;
+  voiceVolume?: number;
+  voiceExpressiveness?: number;
+  voiceDuration?: CompanionVoiceDuration;
+  voiceAutoListen?: boolean;
+  voiceInterruptible?: boolean;
+  voiceNoiseReduction?: boolean;
+  voiceEchoCancellation?: boolean;
+  voiceLiveCaptions?: boolean;
+  voiceEngineMode?: VoiceEngineMode;
+}
+
+export interface LocationSearchResult {
+  name: string;
+  city: string;
+  state: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  displayName: string;
+}
+
+export interface WeatherForecastDay {
+  date: string;
+  dayLabel: string;
+  weatherCode: number;
+  condition: string;
+  icon: 'sun' | 'cloud-sun' | 'cloud' | 'fog' | 'rain' | 'storm' | 'snow';
+  tempMax: number;
+  tempMin: number;
+  rainProbability: number | null;
+  sunrise: string | null;
+  sunset: string | null;
+}
+
+export interface CompanionWeatherSnapshot {
+  ok: boolean;
+  city: string;
+  state: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  localDate: string;
+  localTime: string;
+  season: string;
+  temperature: number;
+  feelsLike: number;
+  weatherCode: number;
+  condition: string;
+  icon: 'sun' | 'cloud-sun' | 'cloud' | 'fog' | 'rain' | 'storm' | 'snow';
+  humidity: number;
+  windSpeed: number;
+  precipitation: number;
+  rainProbability: number | null;
+  isDay: boolean;
+  sunrise: string | null;
+  sunset: string | null;
+  forecast: WeatherForecastDay[];
+  retrievedAt: string;
+  cached?: boolean;
+  error?: string;
 }
 
 export interface CompanionPersonalitySettings {
@@ -346,13 +467,37 @@ export interface CompanionProfile {
   gender: string;
   birthday: string;
   hometown: string;
+  currentLocation?: string;
+  locationCity?: string;
+  locationState?: string;
+  locationCountry?: string;
+  locationLat?: number | null;
+  locationLon?: number | null;
+  locationTimezone?: string;
+  locationUpdatedAt?: string | null;
   familyBackground: string;
   fictionalBiography: string;
   hobbies: string;
   favoriteThings: string;
   nicknamePreference: string;
   appearanceDescription: string;
+  characterStyle?: 'realistic' | 'anime' | 'cinematic' | 'traditional' | '3d' | 'fantasy';
+  bodyType?: string;
+  skinTone?: string;
+  eyeColor?: string;
+  hairstyle?: string;
+  defaultOutfit?: string;
   personalityType: CompanionPersonalityId;
+  relationshipStage?:
+    | 'new_match'
+    | 'friend'
+    | 'close_friend'
+    | 'dating'
+    | 'engaged'
+    | 'married'
+    | 'romantic_partner'
+    | 'devoted_partner';
+  relationshipScore?: number;
   avatarUrl: string;
   preferredLanguage: 'auto' | 'en' | 'ta' | 'tanglish';
   voiceId: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
@@ -370,6 +515,102 @@ export interface CompanionProfile {
   ageVerifiedAt: string | null;
   galleryPrivate: boolean;
   isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WorldRelationshipStatus = 'friend' | 'dating' | 'engaged' | 'married';
+
+export interface CompanionWorldChild {
+  id: string;
+  name: string;
+  gender: 'girl' | 'boy' | 'child';
+  birthday: string;
+  age: number;
+  stage:
+    | 'preschool'
+    | 'lkg'
+    | 'ukg'
+    | 'primary'
+    | 'middle'
+    | 'high'
+    | 'higher_secondary'
+    | 'college'
+    | 'career';
+  schoolName: string;
+  classSection: string;
+  subjects: string;
+  teacherNotes: string;
+  goals: string;
+}
+
+export interface CompanionWorldTimelineEvent {
+  id: string;
+  date: string;
+  category:
+    | 'marriage'
+    | 'romance'
+    | 'family'
+    | 'child'
+    | 'education'
+    | 'career'
+    | 'home'
+    | 'travel'
+    | 'celebration'
+    | 'milestone';
+  title: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface CompanionWorld {
+  id: string;
+  name: string;
+  description: string;
+  relationshipStatus: WorldRelationshipStatus;
+  weddingDate: string;
+  anniversary: string;
+  spouseName: string;
+  honeymoonNotes: string;
+  romanceMode:
+    | 'cute'
+    | 'deep'
+    | 'dark'
+    | 'passionate'
+    | 'midnight'
+    | 'bold'
+    | 'poetic'
+    | 'shy'
+    | 'married'
+    | 'honeymoon';
+  childrenPresent: boolean;
+  homeSummary: string;
+  homeSetting: string;
+  location: string;
+  activeOutfit: string;
+  wardrobeItems: string[];
+  vehicle: string;
+  currentScene: string;
+  currentDateScenario: string;
+  storyArcNote: string;
+  education: string;
+  occupation: string;
+  workplace: string;
+  workingHours: string;
+  dailyRoutineNote: string;
+  monthlyBudgetNote: string;
+  savingsGoal: string;
+  romanticMemories: string;
+  travelPlan: string;
+  upcomingCelebration: string;
+  futurePlans: string;
+  wellnessNote: string;
+  socialCircleNote: string;
+  children: CompanionWorldChild[];
+  timeline: CompanionWorldTimelineEvent[];
+  simulationMode: 'realtime' | 'accelerated' | 'manual' | 'paused';
+  autoMediaFrequency: 'off' | 'occasionally' | 'frequently' | 'major_events';
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -408,7 +649,7 @@ export interface CompanionGalleryItem {
   conversationId: number | null;
   messageId: number | null;
   category: CompanionGalleryCategory;
-  mediaType: 'image' | 'audio';
+  mediaType: 'image' | 'audio' | 'video';
   title: string;
   caption: string;
   prompt: string | null;
@@ -436,6 +677,13 @@ export interface CompanionMediaAttachment {
   note?: string;
   fallbackReadAloudText?: string;
   musicUnavailable?: boolean;
+}
+
+export interface CompanionWeatherAttachment {
+  type: 'companion_weather';
+  weather: CompanionWeatherSnapshot;
+  locationChanged?: boolean;
+  previousCity?: string;
 }
 
 export interface MusicProviderStatus {

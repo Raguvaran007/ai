@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   ArrowLeftRight,
   Brain,
+  CheckSquare,
   ChevronUp,
   Code2,
   Compass,
   Download,
   FileText,
   FolderKanban,
+  GitBranch,
   Heart,
   Image as ImageIcon,
   LogOut,
@@ -15,6 +18,7 @@ import {
   Mic,
   PanelLeftClose,
   PanelLeftOpen,
+  Pin,
   Plus,
   Search,
   Settings,
@@ -34,12 +38,17 @@ interface SidebarProps {
   searchQuery: string;
   conversations: ConversationItem[];
   activeConversationId: number | null;
+  showArchived?: boolean;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onNavigate: (view: ViewId) => void;
   onNewChat: (assistantType?: 'assistant' | 'developer' | 'research') => void;
   onSelectConversation: (conv: ConversationItem) => void;
   onDeleteConversation: (id: number) => void;
+  onToggleShowArchived?: () => void;
+  onTogglePinConversation?: (conv: ConversationItem) => void;
+  onToggleArchiveConversation?: (conv: ConversationItem) => void;
+  onBranchConversation?: (conv: ConversationItem) => void;
   onSearchChange: (q: string) => void;
   onSwitchAccount: () => void;
   onSignOut: () => void;
@@ -54,6 +63,7 @@ const NAV_ITEMS: Array<{ id: ViewId; label: string; icon: typeof MessageSquare }
   { id: 'documents', label: 'Documents', icon: FileText },
   { id: 'voice', label: 'Voice Assistant', icon: Mic },
   { id: 'projects', label: 'Projects', icon: FolderKanban },
+  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'memory', label: 'Memory', icon: Brain },
 ];
 
@@ -66,12 +76,17 @@ export function Sidebar({
   searchQuery,
   conversations,
   activeConversationId,
+  showArchived = false,
   onToggleCollapse,
   onCloseMobile,
   onNavigate,
   onNewChat,
   onSelectConversation,
   onDeleteConversation,
+  onToggleShowArchived,
+  onTogglePinConversation,
+  onToggleArchiveConversation,
+  onBranchConversation,
   onSearchChange,
   onSwitchAccount,
   onSignOut,
@@ -114,6 +129,8 @@ export function Sidebar({
           <img
             src="/vektor-icon.png"
             alt={config.appName}
+            width={32}
+            height={32}
             className="h-8 w-8 shrink-0 rounded-lg object-cover"
           />
           {!collapsed && (
@@ -227,12 +244,23 @@ export function Sidebar({
         {/* Recent Chat History */}
         {!collapsed && (
           <div className="mt-5 border-t border-[var(--border-subtle)] pt-3">
-            <div className="px-2.5 pb-1.5 text-xs font-medium text-[var(--text-muted)]">
-              Chat history
+            <div className="flex items-center justify-between px-2.5 pb-1.5">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                {showArchived ? 'Archived' : 'Chat history'}
+              </span>
+              {onToggleShowArchived && (
+                <button
+                  type="button"
+                  onClick={onToggleShowArchived}
+                  className="text-[11px] text-[var(--accent)] hover:underline whitespace-nowrap"
+                >
+                  {showArchived ? 'Active' : 'Archived'}
+                </button>
+              )}
             </div>
             {conversations.length === 0 ? (
               <p className="px-2.5 py-2 text-xs text-[var(--text-muted)]">
-                No conversations yet.
+                {showArchived ? 'No archived conversations.' : 'No conversations yet.'}
               </p>
             ) : (
               <div className="space-y-0.5">
@@ -244,7 +272,7 @@ export function Sidebar({
                   return (
                     <div
                       key={conv.id}
-                      className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs transition-colors ${
+                      className={`group flex items-center gap-0.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${
                         isActive
                           ? 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
@@ -256,23 +284,69 @@ export function Sidebar({
                           onSelectConversation(conv);
                           onCloseMobile();
                         }}
-                        className="flex flex-1 items-center gap-1.5 truncate text-left"
+                        className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-left"
                         title={conv.title}
                       >
+                        {conv.isPinned && (
+                          <Pin className="h-3 w-3 shrink-0 text-[var(--accent)]" />
+                        )}
                         {isCompanion && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-pink-400" />}
                         <span className="truncate">{conv.title}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDeleteConversation(conv.id);
-                        }}
-                        className="rounded p-1 text-[var(--text-muted)] opacity-0 hover:bg-[var(--bg-input)] hover:text-red-500 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                        title="Delete conversation"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        {onTogglePinConversation && !showArchived && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePinConversation(conv);
+                            }}
+                            className={`rounded p-1 hover:bg-[var(--bg-input)] ${
+                              conv.isPinned ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                            }`}
+                            title={conv.isPinned ? 'Unpin conversation' : 'Pin conversation'}
+                          >
+                            <Pin className="h-3 w-3" />
+                          </button>
+                        )}
+                        {onBranchConversation && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onBranchConversation(conv);
+                            }}
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-input)] hover:text-[var(--text-primary)]"
+                            title="Branch conversation"
+                          >
+                            <GitBranch className="h-3 w-3" />
+                          </button>
+                        )}
+                        {onToggleArchiveConversation && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleArchiveConversation(conv);
+                            }}
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-input)] hover:text-[var(--text-primary)]"
+                            title={conv.isArchived ? 'Restore conversation' : 'Archive conversation'}
+                          >
+                            <Archive className="h-3 w-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteConversation(conv.id);
+                          }}
+                          className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-input)] hover:text-red-500"
+                          title="Delete conversation"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}

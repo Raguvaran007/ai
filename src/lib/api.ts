@@ -28,7 +28,7 @@ export function isAiStudioPreviewHost(): boolean {
  * Validates that a candidate backend base URL is safe HTTPS and not a known dead or
  * temporary AI Studio preview host.
  */
-function sanitizeProductionBaseUrl(raw: string): string {
+export function sanitizeProductionBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (!trimmed) return DEFAULT_PRODUCTION_API_URL;
   try {

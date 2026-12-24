@@ -1,11 +1,12 @@
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
+import http from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { createServer as createViteServer } from 'vite';
 import multer from 'multer';
-import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './src/db/index.ts';
 import fs from 'node:fs/promises';
@@ -21,10 +22,37 @@ import {
   usageLogs,
   userMemories,
   userPreferences,
+  userTasks,
   users,
   voiceHistory,
   webSearchHistory,
 } from './src/db/schema.ts';
+import {
+  getExternalProvidersStatus,
+  isPaidLlmProvidersEnabled,
+  probeOllamaStatus,
+} from './src/server/external-providers.ts';
+import {
+  getQualitySignalsSnapshot,
+  getRecentRoutingDecisions,
+  getRouterHealthSnapshot,
+  recordUserFeedbackScore,
+  testAllConfiguredProviders,
+} from './src/server/smart-router.ts';
+import {
+  getVaultAdminSummary,
+  isValidProviderKeyName,
+  loadVaultOnStartup,
+  removeVaultKey,
+  setVaultKey,
+  testSingleProvider,
+  updateVaultDefaults,
+} from './src/server/provider-vault.ts';
+import {
+  detectStudioOutputMode,
+  detectVectorKindLabel,
+  planCreativeImageRequest,
+} from './src/server/creative-image.ts';
 import { type AuthRequest, requireAdmin, requireAuth } from './src/middleware/auth.ts';
 import firebaseConfig from './firebase-applet-config.json';
 import { ai, audioAi, classifyAiError, embedTexts } from './src/server/ai-client.ts';
@@ -33,6 +61,7 @@ import {
   artifactRowToDTO,
   convertExistingArtifact,
   createVectorSvgArtifactFromPrompt,
+  generateZipBuffer,
   getArtifactAbsolutePath,
   getArtifactVersionHistory,
   persistArtifact,
@@ -42,14 +71,18 @@ import {
   companionCharacterMemories,
   companionFamilyProfiles,
   companionGallery,
+  companionProfiles,
 } from './src/db/schema.ts';
 import {
   COMPANION_PERSONALITIES,
   COMPANION_PRESET_AVATARS,
   COMPANION_VOICES,
   NILA_DEFAULT_PROFILE,
+  activateCompanionProfile,
   buildVoiceStylePrompt,
+  createCompanionProfile,
   deleteCompanionAvatar,
+  deleteCompanionProfile,
   deleteFamilyMember,
   generateCompanionAvatar,
   getCompanionAvatarHistory,
@@ -57,13 +90,58 @@ import {
   getCompanionFamilyProfiles,
   getCompanionPreferences,
   getOrCreateCompanionProfile,
+  listUserCompanions,
+  parseDreamWorldState,
   parseVoiceSettings,
   readCompanionAvatarFile,
   saveCompanionAvatarBytes,
+  saveDreamWorldState,
+  updateCompanionLocation,
   updateCompanionProfile,
   upsertCompanionPreferences,
   upsertFamilyMember,
 } from './src/server/companion.ts';
+import {
+  classifyContentRoute,
+  resolveEffectiveMaturePolicy,
+} from './src/server/mature-policy.ts';
+import {
+  DREAM_LIFE_PREF_KEY,
+  DREAM_LIFE_UNDO_PREF_KEY,
+  mergeDreamLifePatch,
+  parseDreamLifeState,
+  syncRelationshipStageWithLifeState,
+} from './src/server/companion-life.ts';
+import {
+  finalizeChunkedZipUpload,
+  getZipImportConfig,
+  importCompanionMediaZip,
+  initChunkedZipUpload,
+  pickContextualLibraryMedia,
+  writeZipUploadChunk,
+} from './src/server/companion-zip.ts';
+import {
+  activateCompanionWorld,
+  createCompanionWorld,
+  deleteCompanionWorld,
+  listCompanionWorlds,
+  syncDreamLifePatchToActiveWorld,
+  syncDreamWorldPatchToActiveWorld,
+  syncRelationshipToActiveWorld,
+  updateCompanionWorld,
+  worldToDreamLifeState,
+} from './src/server/companion-worlds.ts';
+import {
+  getWeatherForLocation,
+  reverseGeocodeLocation,
+  searchLocations,
+} from './src/server/location-weather.ts';
+import {
+  attachVoiceLiveWebSocket,
+  createVoiceSessionRecord,
+  endVoiceSessionRecord,
+  getVoiceProviderStatus,
+} from './src/server/voice-live.ts';
 import {
   COMPANION_GALLERY_CATEGORIES,
   type CompanionGalleryCategory,
@@ -84,10 +162,22 @@ import {
   updateCompanionGalleryItem,
 } from './src/server/companion-media.ts';
 import { ALLOWED_EXTENSIONS, extractDocumentText, getExtension, splitIntoChunks } from './src/server/documents.ts';
-import { editRasterImage, generateRasterImage } from './src/server/image-provider.ts';
 import {
+  USER_SAFE_IMAGE_UNAVAILABLE,
+  editRasterImage,
+  generateRasterImage,
+  getProviderHealthSnapshot,
+  getRecentImageAttempts,
+  inspectImageBuffer,
+  probeImageProviders,
+} from './src/server/image-provider.ts';
+import {
+  getDiscoveredGeminiImageModels,
+  getImageProviderCandidates,
   getImageProviderStatus,
   getMergedModelProfiles,
+  getMissingImageConfiguration,
+  getPublicModelProfiles,
   resolveProfile,
   testModelProfileConnection,
   updateModelOverride,
@@ -163,7 +253,7 @@ app.get('/api/config', async (_req: Request, res: Response) => {
   try {
     const [settings, models] = await Promise.all([
       getOrCreateAppSettings(),
-      getMergedModelProfiles(),
+      getPublicModelProfiles(),
     ]);
     const imgStatus = getImageProviderStatus();
     res.json({
@@ -178,8 +268,6 @@ app.get('/api/config', async (_req: Request, res: Response) => {
       visionEnabled: settings.visionEnabled,
       models,
       imageGenerationAvailable: imgStatus.available,
-      imageGenerationNote: imgStatus.note,
-      imageProvider: imgStatus.provider,
     });
   } catch {
     res.status(500).json({ error: 'Failed to load workspace configuration.' });
@@ -188,8 +276,8 @@ app.get('/api/config', async (_req: Request, res: Response) => {
 
 app.get('/api/models', requireAuth, async (_req: AuthRequest, res: Response) => {
   try {
-    const models = await getMergedModelProfiles();
-    res.json({ models, imageProvider: getImageProviderStatus() });
+    const models = await getPublicModelProfiles();
+    res.json({ models });
   } catch {
     res.status(500).json({ error: 'Failed to load model registry.' });
   }
@@ -209,8 +297,6 @@ app.get('/api/health', async (_req: Request, res: Response) => {
     database: dbStatus,
     aiConfigured: Boolean(process.env.GEMINI_API_KEY),
     firebaseProjectId: firebaseConfig.projectId,
-    imageProvider: getImageProviderStatus().provider,
-    imageAvailable: getImageProviderStatus().available,
     timestamp: new Date().toISOString(),
   });
 });
@@ -524,12 +610,20 @@ const prefsSchema = z.object({
   memoryEnabled: z.boolean().optional(),
   voiceName: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  matureModeEnabled: z.boolean().optional(),
+  matureStylePref: z.enum(['off', 'romantic_tasteful', 'glamour_fashion', 'adult_education']).optional(),
 });
 
 app.put('/api/preferences', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const parsed = prefsSchema.parse(req.body);
-    await getOrCreateUserPreferences(req.dbUser!.id);
+    const existing = await getOrCreateUserPreferences(req.dbUser!.id);
+    if (parsed.matureModeEnabled === true && (!existing.ageVerified || !existing.matureConsentAccepted)) {
+      res.status(403).json({
+        error: 'Adult age verification and consent are required before enabling Mature Mode (18+).',
+      });
+      return;
+    }
     const [updated] = await db
       .update(userPreferences)
       .set({
@@ -540,6 +634,8 @@ app.put('/api/preferences', requireAuth, async (req: AuthRequest, res: Response)
         ...(typeof parsed.memoryEnabled === 'boolean' ? { memoryEnabled: parsed.memoryEnabled } : {}),
         ...(parsed.voiceName ? { voiceName: parsed.voiceName } : {}),
         ...(parsed.accentColor !== undefined ? { accentColor: parsed.accentColor } : {}),
+        ...(typeof parsed.matureModeEnabled === 'boolean' ? { matureModeEnabled: parsed.matureModeEnabled } : {}),
+        ...(parsed.matureStylePref ? { matureStylePref: parsed.matureStylePref } : {}),
         updatedAt: new Date(),
       })
       .where(eq(userPreferences.userId, req.dbUser!.id))
@@ -547,6 +643,141 @@ app.put('/api/preferences', requireAuth, async (req: AuthRequest, res: Response)
     res.json({ preferences: updated });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid preferences payload.' });
+  }
+});
+
+app.post('/api/preferences/verify-age', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        confirmedAdult: z.literal(true),
+        consentAccepted: z.literal(true),
+        enableMatureMode: z.boolean().optional(),
+        matureStylePref: z.enum(['off', 'romantic_tasteful', 'glamour_fashion', 'adult_education']).optional(),
+      })
+      .parse(req.body ?? {});
+    await getOrCreateUserPreferences(req.dbUser!.id);
+    const [updated] = await db
+      .update(userPreferences)
+      .set({
+        ageVerified: true,
+        ageVerifiedAt: new Date(),
+        matureConsentAccepted: true,
+        matureModeEnabled: body.enableMatureMode ?? true,
+        matureStylePref: body.matureStylePref ?? 'romantic_tasteful',
+        updatedAt: new Date(),
+      })
+      .where(eq(userPreferences.userId, req.dbUser!.id))
+      .returning();
+    await logAuditEvent({
+      userId: req.dbUser!.id,
+      userEmail: req.dbUser!.email,
+      action: 'MATURE_MODE_CONSENT',
+      resource: 'user_preferences',
+      details: `Adult verification and consent recorded (style: ${updated.matureStylePref}).`,
+    });
+    res.json({ ok: true, preferences: updated });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Age verification confirmation required.' });
+  }
+});
+
+// Download authenticated user's own data export as JSON (strictly scoped to req.dbUser!.id, no secrets/raw binaries)
+app.get('/api/me/export', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const userId = req.dbUser!.id;
+    const [
+      prefs,
+      userProjects,
+      userConvs,
+      userMessages,
+      memories,
+      tasks,
+      companions,
+      charMemories,
+      familyProfiles,
+      galleryMeta,
+    ] = await Promise.all([
+      getOrCreateUserPreferences(userId),
+      db.select().from(projects).where(eq(projects.userId, userId)).orderBy(desc(projects.updatedAt)),
+      db.select().from(conversations).where(eq(conversations.userId, userId)).orderBy(desc(conversations.updatedAt)),
+      db
+        .select({
+          id: messages.id,
+          conversationId: messages.conversationId,
+          role: messages.role,
+          content: messages.content,
+          model: messages.model,
+          feedback: messages.feedback,
+          createdAt: messages.createdAt,
+        })
+        .from(messages)
+        .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+        .where(eq(conversations.userId, userId))
+        .orderBy(desc(messages.createdAt))
+        .limit(2000),
+      db.select().from(userMemories).where(eq(userMemories.userId, userId)).orderBy(desc(userMemories.updatedAt)),
+      db.select().from(userTasks).where(eq(userTasks.userId, userId)).orderBy(desc(userTasks.updatedAt)),
+      db.select().from(companionProfiles).where(eq(companionProfiles.userId, userId)).orderBy(desc(companionProfiles.updatedAt)),
+      db
+        .select()
+        .from(companionCharacterMemories)
+        .where(eq(companionCharacterMemories.userId, userId))
+        .orderBy(desc(companionCharacterMemories.createdAt)),
+      db
+        .select()
+        .from(companionFamilyProfiles)
+        .where(eq(companionFamilyProfiles.userId, userId)),
+      db
+        .select({
+          id: companionGallery.id,
+          companionId: companionGallery.companionId,
+          category: companionGallery.category,
+          mediaType: companionGallery.mediaType,
+          title: companionGallery.title,
+          caption: companionGallery.caption,
+          source: companionGallery.source,
+          mimeType: companionGallery.mimeType,
+          fileSize: companionGallery.fileSize,
+          isFavorite: companionGallery.isFavorite,
+          createdAt: companionGallery.createdAt,
+        })
+        .from(companionGallery)
+        .where(eq(companionGallery.userId, userId))
+        .orderBy(desc(companionGallery.createdAt))
+        .limit(500),
+    ]);
+
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      app: 'Vektor AI',
+      account: {
+        id: req.dbUser!.id,
+        email: req.dbUser!.email,
+        displayName: req.dbUser!.displayName,
+        role: req.dbUser!.role,
+      },
+      preferences: prefs,
+      projects: userProjects,
+      conversations: userConvs,
+      messages: userMessages,
+      memories,
+      tasks,
+      companions,
+      companionMemories: charMemories,
+      companionFamily: familyProfiles,
+      companionGalleryMetadata: galleryMeta,
+    };
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="vektor-ai-export-${dateStamp}.json"`);
+    res.send(JSON.stringify(payload, null, 2));
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : 'Failed to export account data.',
+    });
   }
 });
 
@@ -657,8 +888,14 @@ app.get('/api/conversations', requireAuth, async (req: AuthRequest, res: Respons
   try {
     const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const projectId = typeof req.query.projectId === 'string' ? Number(req.query.projectId) : null;
+    const archivedFilter = typeof req.query.archived === 'string' ? req.query.archived : 'false';
 
     const conditions = [eq(conversations.userId, req.dbUser!.id)];
+    if (archivedFilter === 'true') {
+      conditions.push(eq(conversations.isArchived, true));
+    } else if (archivedFilter !== 'all') {
+      conditions.push(eq(conversations.isArchived, false));
+    }
     if (search) {
       const pattern = `%${search}%`;
       conditions.push(
@@ -681,7 +918,7 @@ app.get('/api/conversations', requireAuth, async (req: AuthRequest, res: Respons
       .select()
       .from(conversations)
       .where(and(...conditions))
-      .orderBy(desc(conversations.updatedAt))
+      .orderBy(desc(conversations.isPinned), desc(conversations.updatedAt))
       .limit(100);
     res.json({ conversations: rows });
   } catch {
@@ -696,6 +933,8 @@ const createConvSchema = z.object({
   model: z.string().max(80).optional(),
   assistantType: z.enum(['assistant', 'developer', 'research', 'companion']).optional(),
   webSearchDefault: z.boolean().optional(),
+  isPinned: z.boolean().optional(),
+  isArchived: z.boolean().optional(),
 });
 
 app.post('/api/conversations', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -774,6 +1013,8 @@ app.patch('/api/conversations/:id', requireAuth, async (req: AuthRequest, res: R
         ...(data.model ? { model: (await resolveProfile(data.model)).id } : {}),
         ...(data.assistantType ? { assistantType: data.assistantType } : {}),
         ...(data.webSearchDefault !== undefined ? { webSearchDefault: data.webSearchDefault } : {}),
+        ...(data.isPinned !== undefined ? { isPinned: data.isPinned } : {}),
+        ...(data.isArchived !== undefined ? { isArchived: data.isArchived } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(conversations.id, convId), eq(conversations.userId, req.dbUser!.id)))
@@ -785,6 +1026,296 @@ app.patch('/api/conversations/:id', requireAuth, async (req: AuthRequest, res: R
     res.json({ conversation: updated });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid update.' });
+  }
+});
+
+app.post('/api/conversations/:id/branch', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const convId = Number(req.params.id);
+    if (!Number.isInteger(convId) || convId <= 0) {
+      res.status(400).json({ error: 'Invalid conversation ID.' });
+      return;
+    }
+    const { messageId } = z.object({ messageId: z.number().int().positive().optional() }).parse(req.body ?? {});
+    const [source] = await db
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.id, convId), eq(conversations.userId, req.dbUser!.id)))
+      .limit(1);
+    if (!source) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    const sourceMsgs = await db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, convId), eq(messages.userId, req.dbUser!.id)))
+      .orderBy(messages.createdAt);
+
+    let slice = sourceMsgs;
+    if (messageId) {
+      const idx = sourceMsgs.findIndex((m) => m.id === messageId);
+      if (idx >= 0) slice = sourceMsgs.slice(0, idx + 1);
+    }
+
+    const [branched] = await db
+      .insert(conversations)
+      .values({
+        userId: req.dbUser!.id,
+        projectId: source.projectId,
+        title: `${source.title.slice(0, 130)} (Branch)`,
+        mode: source.mode,
+        model: source.model,
+        assistantType: source.assistantType,
+        webSearchDefault: source.webSearchDefault,
+      })
+      .returning();
+
+    if (slice.length > 0) {
+      await db.insert(messages).values(
+        slice.map((m) => ({
+          conversationId: branched.id,
+          userId: req.dbUser!.id,
+          role: m.role,
+          content: m.content,
+          status: m.status,
+          model: m.model,
+          mode: m.mode,
+          language: m.language,
+          intent: m.intent,
+          sourcesJson: m.sourcesJson,
+          chartDataJson: m.chartDataJson,
+          toolCallsJson: m.toolCallsJson,
+          verificationJson: m.verificationJson,
+        }))
+      );
+    }
+
+    res.status(201).json({ conversation: branched, copiedMessages: slice.length });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Failed to branch conversation.' });
+  }
+});
+
+app.get('/api/conversations/:id/export', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const convId = Number(req.params.id);
+    if (!Number.isInteger(convId) || convId <= 0) {
+      res.status(400).json({ error: 'Invalid conversation ID.' });
+      return;
+    }
+    const format = req.query.format === 'json' ? 'json' : 'md';
+    const [conv] = await db
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.id, convId), eq(conversations.userId, req.dbUser!.id)))
+      .limit(1);
+    if (!conv) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, convId), eq(messages.userId, req.dbUser!.id)))
+      .orderBy(messages.createdAt);
+
+    const safeTitle = conv.title.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) || 'conversation';
+    if (format === 'json') {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeTitle}.json"`);
+      res.send(JSON.stringify({ conversation: conv, messages: rows }, null, 2));
+      return;
+    }
+    const md = [
+      `# ${conv.title}`,
+      '',
+      ...rows.map((m) => `### ${m.role === 'user' ? 'User' : 'Vektor'}\n\n${m.content}\n`),
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeTitle}.md"`);
+    res.send(md);
+  } catch {
+    res.status(500).json({ error: 'Failed to export conversation.' });
+  }
+});
+
+app.post('/api/artifacts/zip', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      archiveName: z.string().min(1).max(80).optional(),
+      files: z
+        .array(
+          z.object({
+            filename: z.string().min(1).max(120),
+            content: z.string().max(500_000),
+          })
+        )
+        .min(1)
+        .max(40),
+    });
+    const { archiveName = 'vektor-canvas', files } = schema.parse(req.body ?? {});
+    const safeArchive = archiveName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) || 'vektor-canvas';
+    const seen = new Set<string>();
+    const zipEntries: Array<{ name: string; content: string }> = [];
+    for (const file of files) {
+      const base = path.basename(file.filename).replace(/[^a-zA-Z0-9._-]/g, '_') || 'file.txt';
+      const safeName = seen.has(base) ? `${seen.size}_${base}` : base;
+      seen.add(safeName);
+      zipEntries.push({ name: safeName, content: file.content });
+    }
+    const zipBuffer = await generateZipBuffer(zipEntries);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeArchive}.zip"`);
+    res.setHeader('Content-Length', String(zipBuffer.length));
+    res.send(zipBuffer);
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid ZIP request.' });
+    }
+  }
+});
+
+app.post('/api/artifacts/export-zip', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      archiveName: z.string().min(1).max(80).optional(),
+      artifactIds: z.array(z.number().int().positive()).min(1).max(20),
+    });
+    const { archiveName = 'vektor-studio-images', artifactIds } = schema.parse(req.body ?? {});
+    const safeArchive = archiveName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) || 'vektor-studio-images';
+    const rows = await db
+      .select()
+      .from(generatedArtifacts)
+      .where(and(eq(generatedArtifacts.userId, req.dbUser!.id), inArray(generatedArtifacts.id, artifactIds)));
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'No matching artifacts found.' });
+      return;
+    }
+    const seen = new Set<string>();
+    const zipEntries: Array<{ name: string; content: Buffer }> = [];
+    for (const row of rows) {
+      const absPath = getArtifactAbsolutePath(row.storageKey);
+      const bytes = await fs.readFile(absPath);
+      const base = path.basename(row.filename).replace(/[^a-zA-Z0-9._-]/g, '_') || `artifact_${row.id}`;
+      const safeName = seen.has(base) ? `${row.id}_${base}` : base;
+      seen.add(safeName);
+      zipEntries.push({ name: safeName, content: bytes });
+    }
+    const zipBuffer = await generateZipBuffer(zipEntries);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeArchive}.zip"`);
+    res.setHeader('Content-Length', String(zipBuffer.length));
+    res.send(zipBuffer);
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'ZIP export failed.' });
+    }
+  }
+});
+
+// ---------------- TASKS, REMINDERS & AUTOMATIONS ----------------
+const taskCreateSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  description: z.string().max(1000).optional(),
+  category: z.enum(['reminder', 'task', 'report', 'automation']).optional(),
+  schedule: z.enum(['once', 'daily', 'weekly', 'monthly']).optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+});
+
+const taskPatchSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional(),
+  description: z.string().max(1000).optional(),
+  category: z.enum(['reminder', 'task', 'report', 'automation']).optional(),
+  schedule: z.enum(['once', 'daily', 'weekly', 'monthly']).optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+  status: z.enum(['active', 'paused', 'completed']).optional(),
+});
+
+app.get('/api/tasks', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const rows = await db
+      .select()
+      .from(userTasks)
+      .where(eq(userTasks.userId, req.dbUser!.id))
+      .orderBy(desc(userTasks.updatedAt))
+      .limit(100);
+    res.json({ tasks: rows });
+  } catch {
+    res.status(500).json({ error: 'Failed to load tasks.' });
+  }
+});
+
+app.post('/api/tasks', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = taskCreateSchema.parse(req.body ?? {});
+    const [task] = await db
+      .insert(userTasks)
+      .values({
+        userId: req.dbUser!.id,
+        title: body.title,
+        description: body.description ?? '',
+        category: body.category ?? 'reminder',
+        schedule: body.schedule ?? 'once',
+        dueAt: body.dueAt ? new Date(body.dueAt) : null,
+        status: 'active',
+      })
+      .returning();
+    res.status(201).json({ task });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid task payload.' });
+  }
+});
+
+app.patch('/api/tasks/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid task ID.' });
+      return;
+    }
+    const body = taskPatchSchema.parse(req.body ?? {});
+    const [updated] = await db
+      .update(userTasks)
+      .set({
+        ...(body.title !== undefined ? { title: body.title } : {}),
+        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.category !== undefined ? { category: body.category } : {}),
+        ...(body.schedule !== undefined ? { schedule: body.schedule } : {}),
+        ...(body.dueAt !== undefined ? { dueAt: body.dueAt ? new Date(body.dueAt) : null } : {}),
+        ...(body.status !== undefined ? { status: body.status } : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(userTasks.id, id), eq(userTasks.userId, req.dbUser!.id)))
+      .returning();
+    if (!updated) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    res.json({ task: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid task update.' });
+  }
+});
+
+app.delete('/api/tasks/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid task ID.' });
+      return;
+    }
+    const [deleted] = await db
+      .delete(userTasks)
+      .where(and(eq(userTasks.id, id), eq(userTasks.userId, req.dbUser!.id)))
+      .returning({ id: userTasks.id });
+    if (!deleted) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    res.json({ deleted: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete task.' });
   }
 });
 
@@ -822,6 +1353,9 @@ app.patch('/api/messages/:id/feedback', requireAuth, async (req: AuthRequest, re
     if (!updated) {
       res.status(404).json({ error: 'Message not found.' });
       return;
+    }
+    if ((feedback === 'up' || feedback === 'down') && updated.model) {
+      recordUserFeedbackScore(updated.model, feedback);
     }
     res.json({ message: updated });
   } catch (error) {
@@ -1547,8 +2081,44 @@ app.get('/api/voice/history', requireAuth, async (req: AuthRequest, res: Respons
   }
 });
 
-app.post('/api/voice/transcribe', requireAuth, async (req: AuthRequest, res: Response) => {
+async function transcribeAudioBuffer(params: {
+  audioBase64: string;
+  mimeType: string;
+  language?: string;
+  userId: number;
+}): Promise<{ transcript: string; durationMs: number }> {
   const start = Date.now();
+  const normalizedMime = params.mimeType.split(';')[0].trim() || 'audio/webm';
+  const interaction = await audioAi.interactions.create({
+    model: 'gemini-3.5-transcribe',
+    input: [
+      { type: 'audio', data: params.audioBase64, mime_type: normalizedMime as 'audio/webm' },
+      {
+        type: 'text',
+        text:
+          params.language === 'ta-IN'
+            ? 'Transcribe this speech accurately in Tamil or mixed Tamil-English.'
+            : 'Transcribe this speech accurately in its spoken language (English, Tamil, or mixed Tanglish).',
+      },
+    ],
+    store: false,
+  });
+
+  const transcript = (interaction.output_text ?? '').trim();
+  const durationMs = Date.now() - start;
+
+  await db.insert(voiceHistory).values({
+    userId: params.userId,
+    direction: 'stt',
+    language: params.language ?? 'auto',
+    transcript: transcript || '(No speech detected)',
+    durationMs,
+  });
+
+  return { transcript, durationMs };
+}
+
+app.post('/api/voice/transcribe', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const schema = z.object({
       audioBase64: z.string().min(10).max(12_000_000),
@@ -1556,39 +2126,49 @@ app.post('/api/voice/transcribe', requireAuth, async (req: AuthRequest, res: Res
       language: z.string().max(20).optional(),
     });
     const { audioBase64, mimeType, language } = schema.parse(req.body);
-    const normalizedMime = mimeType.split(';')[0].trim() || 'audio/webm';
-
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.5-transcribe',
-      input: [
-        { type: 'audio', data: audioBase64, mime_type: normalizedMime as 'audio/webm' },
-        {
-          type: 'text',
-          text:
-            language === 'ta-IN'
-              ? 'Transcribe this speech accurately in Tamil or mixed Tamil-English.'
-              : 'Transcribe this speech accurately in its spoken language (English or Tamil).',
-        },
-      ],
-      store: false,
-    });
-
-    const transcript = (interaction.output_text ?? '').trim();
-    const durationMs = Date.now() - start;
-
-    await db.insert(voiceHistory).values({
+    const result = await transcribeAudioBuffer({
+      audioBase64,
+      mimeType,
+      language,
       userId: req.dbUser!.id,
-      direction: 'stt',
-      language: language ?? 'auto',
-      transcript: transcript || '(No speech detected)',
-      durationMs,
     });
-
-    res.json({ transcript, durationMs });
+    res.json({ ok: true, ...result });
   } catch (error) {
     console.error('Transcription error:', error);
     res.status(500).json({ error: error instanceof Error ? error.message : 'Speech recognition failed.' });
   }
+});
+
+app.post('/api/companion/transcribe', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      audioBase64: z.string().min(10).max(12_000_000),
+      mimeType: z.string().max(80).default('audio/webm'),
+      language: z.string().max(20).optional(),
+    });
+    const { audioBase64, mimeType, language } = schema.parse(req.body);
+    const result = await transcribeAudioBuffer({
+      audioBase64,
+      mimeType,
+      language,
+      userId: req.dbUser!.id,
+    });
+    res.json({ ok: true, ...result });
+  } catch (error) {
+    console.error('Companion transcription error:', error);
+    res.status(500).json({ ok: false, error: error instanceof Error ? error.message : 'Speech recognition failed.' });
+  }
+});
+
+app.get('/api/providers/status', requireAuth, async (_req: AuthRequest, res: Response) => {
+  const voiceStatus = getVoiceProviderStatus();
+  res.json({
+    ok: true,
+    tts: { available: getTtsProviderStatus().available },
+    music: { available: getMusicProviderStatus().available },
+    voice: { available: voiceStatus.liveAvailable || voiceStatus.fallbackAvailable },
+    image: { available: getImageProviderStatus().available },
+  });
 });
 
 app.post('/api/voice/speak', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -1602,15 +2182,17 @@ app.post('/api/voice/speak', requireAuth, async (req: AuthRequest, res: Response
       tone: z.enum(['cute_sweet', 'warm_romantic', 'playful_smiling', 'soft_gentle']).optional(),
       speed: z.number().min(0.75).max(1.5).optional(),
       pitch: z.number().min(0.85).max(1.25).optional(),
+      expressiveness: z.number().min(0).max(100).optional(),
     });
-    const { text, voice = 'Kore', language = 'en-US', style, tone, speed, pitch } = schema.parse(req.body);
+    const { text, voice = 'Kore', language = 'en-US', style, tone, speed, pitch, expressiveness } = schema.parse(req.body);
     const computedStyle =
       style?.trim() ||
-      (tone || speed || pitch
+      (tone || speed || pitch || expressiveness !== undefined
         ? buildVoiceStylePrompt({
             tone: tone || 'cute_sweet',
             speed,
             pitch,
+            expressiveness,
             gender: voice === 'Kore' || voice === 'Zephyr' ? 'Female' : 'Male',
           })
         : 'Clear, natural, calm assistant');
@@ -1650,6 +2232,164 @@ app.post('/api/voice/speak', requireAuth, async (req: AuthRequest, res: Response
   }
 });
 
+// Alias route for real-time voice clients
+app.post('/api/voice/synthesize', requireAuth, async (req: AuthRequest, res: Response) => {
+  const start = Date.now();
+  try {
+    const schema = z.object({
+      text: z.string().min(1).max(2500),
+      voice: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
+      language: z.string().max(20).optional(),
+      style: z.string().max(240).optional(),
+      tone: z.enum(['cute_sweet', 'warm_romantic', 'playful_smiling', 'soft_gentle']).optional(),
+      speed: z.number().min(0.75).max(1.5).optional(),
+      pitch: z.number().min(0.85).max(1.25).optional(),
+    });
+    const { text, voice = 'Kore', language = 'en-US', style, tone, speed, pitch } = schema.parse(req.body);
+    const computedStyle =
+      style?.trim() ||
+      (tone || speed || pitch
+        ? buildVoiceStylePrompt({
+            tone: tone || 'cute_sweet',
+            speed,
+            pitch,
+            gender: voice === 'Kore' || voice === 'Zephyr' ? 'Female' : 'Male',
+          })
+        : 'Clear, natural, calm assistant');
+    const synth = await synthesizeSpeech({
+      text,
+      voice,
+      language,
+      style: computedStyle,
+      speed,
+      pitch,
+      maxChars: 2200,
+    });
+    if (!synth.ok || !synth.audioBase64) {
+      res.status(502).json({ error: synth.error || 'No audio returned by speech provider.' });
+      return;
+    }
+    await db.insert(voiceHistory).values({
+      userId: req.dbUser!.id,
+      direction: 'tts',
+      language,
+      transcript: text.slice(0, 500),
+      voiceName: voice,
+      durationMs: Date.now() - start,
+    });
+    res.json({
+      audioBase64: synth.audioBase64,
+      mimeType: synth.mimeType ?? 'audio/wav',
+      provider: synth.provider,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Speech synthesis failed.' });
+  }
+});
+
+app.get('/api/voice/status', requireAuth, async (_req: AuthRequest, res: Response) => {
+  res.json(getVoiceProviderStatus());
+});
+
+app.get('/api/voice/providers', requireAuth, async (_req: AuthRequest, res: Response) => {
+  res.json({
+    ...getVoiceProviderStatus(),
+    voices: COMPANION_VOICES,
+    languages: [
+      { id: 'auto', label: 'Auto-detect (Tamil / Tanglish / English)' },
+      { id: 'ta-IN', label: 'Tamil (தமிழ்)' },
+      { id: 'tanglish', label: 'Tanglish' },
+      { id: 'en-US', label: 'English' },
+    ],
+    personalities: [
+      { id: 'natural', label: 'Natural' },
+      { id: 'sweet', label: 'Sweet' },
+      { id: 'romantic', label: 'Romantic' },
+      { id: 'caring', label: 'Caring' },
+      { id: 'playful', label: 'Playful' },
+      { id: 'calm', label: 'Calm' },
+      { id: 'professional', label: 'Professional' },
+      { id: 'friendly', label: 'Friendly' },
+    ],
+  });
+});
+
+app.post('/api/voice/session', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      mode: z.enum(['assistant', 'companion']).default('assistant'),
+      conversationId: z.number().int().positive().nullable().optional(),
+    });
+    const { mode, conversationId = null } = schema.parse(req.body ?? {});
+    const created = createVoiceSessionRecord({
+      userId: req.dbUser!.id,
+      mode,
+      conversationId,
+    });
+    if (!created.ok) {
+      res.status(429).json({ error: created.error });
+      return;
+    }
+    const status = getVoiceProviderStatus();
+    let activeCharacter: { name: string; voiceId: string; location: string } | null = null;
+    if (mode === 'companion') {
+      const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+      activeCharacter = {
+        name: profile.companionName,
+        voiceId: profile.voiceId,
+        location: profile.locationCity || profile.currentLocation || profile.hometown,
+      };
+    }
+    res.json({
+      sessionId: created.session.id,
+      wsPath: '/api/voice/live',
+      ...status,
+      activeCharacter,
+    });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Could not start voice session.' });
+  }
+});
+
+app.post('/api/voice/end', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : undefined;
+    endVoiceSessionRecord(req.dbUser!.id, sessionId);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Failed to end voice session.' });
+  }
+});
+
+// ---------------- LOCATION & REAL-TIME WEATHER ----------------
+app.get('/api/location/search', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const q = String(req.query.q ?? '').trim();
+    if (q.length < 2) {
+      res.json({ results: [] });
+      return;
+    }
+    const results = await searchLocations(q);
+    res.json({ results });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : 'Location search failed.' });
+  }
+});
+
+app.post('/api/location/reverse', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    });
+    const { latitude, longitude } = schema.parse(req.body ?? {});
+    const location = await reverseGeocodeLocation(latitude, longitude);
+    res.json({ location });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Reverse geocoding failed.' });
+  }
+});
+
 // ---------------- AI COMPANION ----------------
 const companionProfilePatchSchema = z.object({
   companionName: z.string().min(1).max(60).optional(),
@@ -1657,12 +2397,37 @@ const companionProfilePatchSchema = z.object({
   gender: z.string().min(1).max(30).optional(),
   birthday: z.string().min(1).max(60).optional(),
   hometown: z.string().min(1).max(80).optional(),
+  currentLocation: z.string().min(1).max(120).optional(),
+  locationCity: z.string().min(1).max(80).optional(),
+  locationState: z.string().max(80).optional(),
+  locationCountry: z.string().min(1).max(80).optional(),
+  locationLat: z.number().min(-90).max(90).nullable().optional(),
+  locationLon: z.number().min(-180).max(180).nullable().optional(),
+  locationTimezone: z.string().min(1).max(64).optional(),
   familyBackground: z.string().max(1200).optional(),
   fictionalBiography: z.string().max(1200).optional(),
   hobbies: z.string().max(400).optional(),
   favoriteThings: z.string().max(600).optional(),
   nicknamePreference: z.string().max(120).optional(),
   appearanceDescription: z.string().max(1000).optional(),
+  characterStyle: z.enum(['realistic', 'anime', 'cinematic', 'traditional', '3d', 'fantasy']).optional(),
+  bodyType: z.string().max(60).optional(),
+  skinTone: z.string().max(60).optional(),
+  eyeColor: z.string().max(60).optional(),
+  hairstyle: z.string().max(100).optional(),
+  defaultOutfit: z.string().max(120).optional(),
+  relationshipStage: z
+    .enum([
+      'new_match',
+      'friend',
+      'close_friend',
+      'dating',
+      'engaged',
+      'married',
+      'romantic_partner',
+      'devoted_partner',
+    ])
+    .optional(),
   personalityType: z
     .enum(['girlfriend', 'boyfriend', 'best_friend', 'friendly', 'emotional_support', 'romantic_poet', 'custom'])
     .optional(),
@@ -1681,6 +2446,7 @@ const companionProfilePatchSchema = z.object({
   matureModeEnabled: z.boolean().optional(),
   ageVerified: z.boolean().optional(),
   galleryPrivate: z.boolean().optional(),
+  linkHometownLocation: z.boolean().optional(),
 });
 
 const avatarUpload = multer({
@@ -1690,7 +2456,7 @@ const avatarUpload = multer({
 
 const galleryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 6 * 1024 * 1024 },
+  limits: { fileSize: 25 * 1024 * 1024 },
 });
 
 const VALID_GALLERY_CATEGORIES = new Set<string>(COMPANION_GALLERY_CATEGORIES.map((c) => c.id));
@@ -1699,11 +2465,12 @@ app.get('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Res
   try {
     const userId = req.dbUser!.id;
     const profile = await getOrCreateCompanionProfile(userId);
-    const [prefRows, avatarHistory, familyMembers, characterMemories] = await Promise.all([
+    const [prefRows, avatarHistory, familyMembers, characterMemories, worldState] = await Promise.all([
       getCompanionPreferences(profile.id, userId),
       getCompanionAvatarHistory(profile.id, userId),
       getCompanionFamilyProfiles(profile.id, userId),
       getCompanionCharacterMemories(profile.id, userId),
+      listCompanionWorlds(userId, profile.id),
     ]);
     const preferences: Record<string, string> = {};
     for (const r of prefRows) preferences[r.preferenceKey] = r.preferenceValue;
@@ -1713,13 +2480,17 @@ app.get('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Res
       avatarHistory,
       familyMembers,
       characterMemories,
+      worlds: worldState?.worlds || [],
+      activeWorldId: worldState?.activeWorldId || null,
+      activeWorld: worldState?.activeWorld || null,
+      stateVersion: worldState?.stateVersion || 1,
       personalities: COMPANION_PERSONALITIES,
       voices: COMPANION_VOICES,
       presetAvatars: COMPANION_PRESET_AVATARS,
       galleryCategories: COMPANION_GALLERY_CATEGORIES,
-      imageProvider: getImageProviderStatus(),
-      musicProvider: getMusicProviderStatus(),
-      ttsProvider: getTtsProviderStatus(),
+      imageProvider: { available: getImageProviderStatus().available, provider: '', note: '' },
+      musicProvider: { available: getMusicProviderStatus().available, provider: '', model: '', note: '' },
+      ttsProvider: { available: getTtsProviderStatus().available },
     });
   } catch (err) {
     console.error('Companion profile GET error:', err);
@@ -1727,12 +2498,137 @@ app.get('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Res
   }
 });
 
+// Vektor Dream Multi-Companion CRUD
+app.get('/api/companions', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const companions = await listUserCompanions(req.dbUser!.id);
+    res.json({ ok: true, companions });
+  } catch {
+    res.status(500).json({ error: 'Failed to load companions.' });
+  }
+});
+
+app.post('/api/companions', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        companionName: z.string().min(1).max(60),
+        characterAge: z.number().int().min(18).max(80),
+        gender: z.string().min(1).max(30),
+        personalityType: z
+          .enum(['girlfriend', 'boyfriend', 'best_friend', 'friendly', 'emotional_support', 'romantic_poet', 'custom'])
+          .optional(),
+        characterStyle: z.enum(['realistic', 'anime', 'cinematic', 'traditional', '3d', 'fantasy']).optional(),
+        bodyType: z.string().max(60).optional(),
+        skinTone: z.string().max(60).optional(),
+        eyeColor: z.string().max(60).optional(),
+        hairstyle: z.string().max(100).optional(),
+        defaultOutfit: z.string().max(120).optional(),
+        appearanceDescription: z.string().max(1000).optional(),
+        hometown: z.string().max(80).optional(),
+        fictionalBiography: z.string().max(1200).optional(),
+        preferredLanguage: z.enum(['auto', 'en', 'ta', 'tanglish']).optional(),
+        voiceId: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
+        avatarUrl: z.string().max(200).optional(),
+      })
+      .parse(req.body ?? {});
+    const created = await createCompanionProfile(req.dbUser!.id, body);
+    const companions = await listUserCompanions(req.dbUser!.id);
+    res.status(201).json({ ok: true, profile: created, companions });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid companion details.' });
+  }
+});
+
+app.post('/api/companions/:id/activate', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid companion ID.' });
+      return;
+    }
+    const activated = await activateCompanionProfile(req.dbUser!.id, id);
+    if (!activated) {
+      res.status(404).json({ error: 'Companion not found.' });
+      return;
+    }
+    const companions = await listUserCompanions(req.dbUser!.id);
+    res.json({ ok: true, profile: activated, companions });
+  } catch {
+    res.status(500).json({ error: 'Failed to switch companion.' });
+  }
+});
+
+app.delete('/api/companions/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid companion ID.' });
+      return;
+    }
+    const ok = await deleteCompanionProfile(req.dbUser!.id, id);
+    if (!ok) {
+      res.status(400).json({ error: 'Cannot delete your only companion or companion was not found.' });
+      return;
+    }
+    const companions = await listUserCompanions(req.dbUser!.id);
+    res.json({ ok: true, companions });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete companion.' });
+  }
+});
+
 app.put('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
+    const userId = req.dbUser!.id;
     const patch = companionProfilePatchSchema.parse(req.body ?? {});
-    const updated = await updateCompanionProfile(req.dbUser!.id, patch);
-    const avatarHistory = await getCompanionAvatarHistory(updated.id, req.dbUser!.id);
-    res.json({ profile: updated, avatarHistory });
+    const before = await getOrCreateCompanionProfile(userId);
+    const updated = await updateCompanionProfile(userId, patch);
+    const [avatarHistory, prefRows] = await Promise.all([
+      getCompanionAvatarHistory(updated.id, userId),
+      getCompanionPreferences(updated.id, userId),
+    ]);
+    const preferences: Record<string, string> = {};
+    for (const r of prefRows) preferences[r.preferenceKey] = r.preferenceValue;
+
+    let worldState = await listCompanionWorlds(userId, updated.id);
+    if (patch.relationshipStage !== undefined) {
+      worldState = (await syncRelationshipToActiveWorld(userId, updated.id, patch.relationshipStage)) || worldState;
+    }
+
+    const locationChanged =
+      before.locationCity.toLowerCase() !== updated.locationCity.toLowerCase() ||
+      before.currentLocation.toLowerCase() !== updated.currentLocation.toLowerCase() ||
+      before.locationLat !== updated.locationLat ||
+      before.locationLon !== updated.locationLon ||
+      patch.linkHometownLocation === true;
+
+    let weather = null;
+    if (locationChanged || patch.hometown !== undefined) {
+      const city = updated.locationCity || updated.currentLocation || updated.hometown;
+      weather = await getWeatherForLocation({
+        latitude: updated.locationLat,
+        longitude: updated.locationLon,
+        city,
+        state: updated.locationState,
+        country: updated.locationCountry,
+        timezone: updated.locationTimezone || 'Asia/Kolkata',
+        forceRefresh: locationChanged,
+      });
+    }
+
+    const freshProfile = patch.relationshipStage !== undefined ? await getOrCreateCompanionProfile(userId) : updated;
+
+    res.json({
+      profile: freshProfile,
+      avatarHistory,
+      preferences,
+      weather,
+      worlds: worldState?.worlds || [],
+      activeWorldId: worldState?.activeWorldId || null,
+      activeWorld: worldState?.activeWorld || null,
+      stateVersion: worldState?.stateVersion || 1,
+    });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid companion profile update.' });
   }
@@ -1748,6 +2644,592 @@ app.put('/api/companion/preferences', requireAuth, async (req: AuthRequest, res:
     res.json({ preferences });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid preferences payload.' });
+  }
+});
+
+app.get('/api/companion/world', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const state = await listCompanionWorlds(req.dbUser!.id, profile.id);
+    const active = state?.activeWorld;
+    res.json({
+      ok: true,
+      companionId: profile.id,
+      activeWorldId: state?.activeWorldId || null,
+      world: active
+        ? {
+            homeSetting: active.homeSetting || active.homeSummary,
+            activeOutfit: active.activeOutfit,
+            wardrobeItems: active.wardrobeItems,
+            vehicle: active.vehicle,
+            currentScene: active.currentScene,
+            currentDateScenario: active.currentDateScenario,
+            storyArcNote: active.storyArcNote,
+          }
+        : {
+            homeSetting: '',
+            activeOutfit: '',
+            wardrobeItems: [],
+            vehicle: '',
+            currentScene: '',
+            currentDateScenario: '',
+            storyArcNote: '',
+          },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load Dream World state.' });
+  }
+});
+
+app.put('/api/companion/world', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const patch = z
+      .object({
+        homeSetting: z.string().max(240).optional(),
+        activeOutfit: z.string().max(160).optional(),
+        wardrobeItems: z.array(z.string().min(1).max(80)).max(16).optional(),
+        vehicle: z.string().max(120).optional(),
+        currentScene: z.string().max(200).optional(),
+        currentDateScenario: z.string().max(200).optional(),
+        storyArcNote: z.string().max(500).optional(),
+      })
+      .parse(req.body ?? {});
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const synced = await syncDreamWorldPatchToActiveWorld(req.dbUser!.id, profile.id, patch);
+    const active = synced?.activeWorld;
+    res.json({
+      ok: true,
+      companionId: profile.id,
+      activeWorld: active || null,
+      world: active
+        ? {
+            homeSetting: active.homeSetting || active.homeSummary,
+            activeOutfit: active.activeOutfit,
+            wardrobeItems: active.wardrobeItems,
+            vehicle: active.vehicle,
+            currentScene: active.currentScene,
+            currentDateScenario: active.currentDateScenario,
+            storyArcNote: active.storyArcNote,
+          }
+        : await saveDreamWorldState(profile.id, req.dbUser!.id, patch),
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid Dream World payload.' });
+  }
+});
+
+// ---------------- AUTHORITATIVE MULTI-WORLD CRUD ----------------
+
+const companionWorldPayloadSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  description: z.string().max(300).optional(),
+  relationshipStatus: z.enum(['friend', 'dating', 'engaged', 'married']).optional(),
+  weddingDate: z.string().max(40).optional(),
+  anniversary: z.string().max(40).optional(),
+  spouseName: z.string().max(60).optional(),
+  honeymoonNotes: z.string().max(400).optional(),
+  romanceMode: z
+    .enum([
+      'cute',
+      'deep',
+      'dark',
+      'passionate',
+      'midnight',
+      'bold',
+      'poetic',
+      'shy',
+      'married',
+      'honeymoon',
+    ])
+    .optional(),
+  childrenPresent: z.boolean().optional(),
+  homeSummary: z.string().max(300).optional(),
+  homeSetting: z.string().max(240).optional(),
+  location: z.string().max(120).optional(),
+  activeOutfit: z.string().max(160).optional(),
+  wardrobeItems: z.array(z.string().min(1).max(80)).max(16).optional(),
+  vehicle: z.string().max(120).optional(),
+  currentScene: z.string().max(200).optional(),
+  currentDateScenario: z.string().max(200).optional(),
+  storyArcNote: z.string().max(500).optional(),
+  education: z.string().max(200).optional(),
+  occupation: z.string().max(120).optional(),
+  workplace: z.string().max(140).optional(),
+  workingHours: z.string().max(100).optional(),
+  dailyRoutineNote: z.string().max(300).optional(),
+  monthlyBudgetNote: z.string().max(240).optional(),
+  savingsGoal: z.string().max(240).optional(),
+  romanticMemories: z.string().max(600).optional(),
+  travelPlan: z.string().max(300).optional(),
+  upcomingCelebration: z.string().max(240).optional(),
+  futurePlans: z.string().max(400).optional(),
+  wellnessNote: z.string().max(240).optional(),
+  socialCircleNote: z.string().max(240).optional(),
+  simulationMode: z.enum(['realtime', 'accelerated', 'manual', 'paused']).optional(),
+  autoMediaFrequency: z.enum(['off', 'occasionally', 'frequently', 'major_events']).optional(),
+  children: z
+    .array(
+      z.object({
+        id: z.string().max(40).optional(),
+        name: z.string().min(1).max(60),
+        gender: z.enum(['girl', 'boy', 'child']).optional(),
+        birthday: z.string().max(30).optional(),
+        age: z.number().int().min(0).max(35).optional(),
+        stage: z
+          .enum(['preschool', 'lkg', 'ukg', 'primary', 'middle', 'high', 'higher_secondary', 'college', 'career'])
+          .optional(),
+        schoolName: z.string().max(120).optional(),
+        classSection: z.string().max(40).optional(),
+        subjects: z.string().max(200).optional(),
+        teacherNotes: z.string().max(200).optional(),
+        goals: z.string().max(200).optional(),
+      })
+    )
+    .max(8)
+    .optional(),
+  timeline: z
+    .array(
+      z.object({
+        id: z.string().max(40).optional(),
+        date: z.string().max(30).optional(),
+        category: z
+          .enum([
+            'marriage',
+            'romance',
+            'family',
+            'child',
+            'education',
+            'career',
+            'home',
+            'travel',
+            'celebration',
+            'milestone',
+          ])
+          .optional(),
+        title: z.string().min(1).max(100),
+        details: z.string().max(400).optional(),
+        createdAt: z.string().max(40).optional(),
+      })
+    )
+    .max(80)
+    .optional(),
+  setActive: z.boolean().optional(),
+});
+
+app.get('/api/companion/worlds', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const state = await listCompanionWorlds(req.dbUser!.id, profile.id);
+    if (!state) {
+      res.status(404).json({ error: 'Companion not found.' });
+      return;
+    }
+    res.json({ ok: true, companionId: profile.id, ...state });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load saved Worlds.' });
+  }
+});
+
+app.post('/api/companion/worlds', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = companionWorldPayloadSchema.parse(req.body ?? {});
+    const { setActive = true, ...worldInput } = body;
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const result = await createCompanionWorld(
+      req.dbUser!.id,
+      profile.id,
+      worldInput as Partial<import('./src/server/companion-worlds.ts').CompanionWorld>,
+      setActive
+    );
+    if (!result) {
+      res.status(404).json({ error: 'Companion not found.' });
+      return;
+    }
+    const freshProfile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    res.status(201).json({ ok: true, companionId: profile.id, profile: freshProfile, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid World payload.' });
+  }
+});
+
+app.put('/api/companion/worlds/:worldId', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const worldId = String(req.params.worldId || '').trim();
+    if (!worldId) {
+      res.status(400).json({ error: 'World ID is required.' });
+      return;
+    }
+    const body = companionWorldPayloadSchema.parse(req.body ?? {});
+    const { setActive: _ignored, ...worldPatch } = body;
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const result = await updateCompanionWorld(
+      req.dbUser!.id,
+      profile.id,
+      worldId,
+      worldPatch as Partial<import('./src/server/companion-worlds.ts').CompanionWorld>
+    );
+    if (!result) {
+      res.status(404).json({ error: 'Saved World not found.' });
+      return;
+    }
+    const freshProfile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    res.json({ ok: true, companionId: profile.id, profile: freshProfile, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid World update payload.' });
+  }
+});
+
+app.post('/api/companion/worlds/:worldId/activate', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const worldId = String(req.params.worldId || '').trim();
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const result = await activateCompanionWorld(req.dbUser!.id, profile.id, worldId);
+    if (!result) {
+      res.status(404).json({ error: 'Saved World not found.' });
+      return;
+    }
+    const freshProfile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    res.json({ ok: true, companionId: profile.id, profile: freshProfile, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to activate World.' });
+  }
+});
+
+app.delete('/api/companion/worlds/:worldId', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const worldId = String(req.params.worldId || '').trim();
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const result = await deleteCompanionWorld(req.dbUser!.id, profile.id, worldId);
+    if (!result) {
+      res.status(404).json({ error: 'Saved World not found.' });
+      return;
+    }
+    if ('error' in result) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    const freshProfile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    res.json({ ok: true, companionId: profile.id, profile: freshProfile, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to delete World.' });
+  }
+});
+
+// ---------------- PERSISTENT FAMILY & HUMAN LIFE ENGINE ----------------
+
+const lifeChildSchema = z.object({
+  id: z.string().max(40).optional(),
+  name: z.string().min(1).max(60),
+  gender: z.enum(['girl', 'boy', 'child']).optional(),
+  birthday: z.string().max(30).optional(),
+  age: z.number().int().min(0).max(35).optional(),
+  stage: z
+    .enum(['preschool', 'lkg', 'ukg', 'primary', 'middle', 'high', 'higher_secondary', 'college', 'career'])
+    .optional(),
+  schoolName: z.string().max(120).optional(),
+  classSection: z.string().max(40).optional(),
+  subjects: z.string().max(200).optional(),
+  teacherNotes: z.string().max(200).optional(),
+  goals: z.string().max(200).optional(),
+});
+
+const lifeTimelineEventSchema = z.object({
+  id: z.string().max(40).optional(),
+  date: z.string().max(30).optional(),
+  category: z
+    .enum([
+      'marriage',
+      'romance',
+      'family',
+      'child',
+      'education',
+      'career',
+      'home',
+      'travel',
+      'celebration',
+      'milestone',
+    ])
+    .optional(),
+  title: z.string().min(1).max(100),
+  details: z.string().max(400).optional(),
+  createdAt: z.string().max(40).optional(),
+});
+
+app.get('/api/companion/life', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const [rows, worldState] = await Promise.all([
+      getCompanionPreferences(profile.id, req.dbUser!.id),
+      listCompanionWorlds(req.dbUser!.id, profile.id),
+    ]);
+    const prefsMap: Record<string, string> = {};
+    for (const r of rows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    res.json({
+      ok: true,
+      companionId: profile.id,
+      activeWorldId: worldState?.activeWorldId || null,
+      life: worldState?.activeWorld ? worldToDreamLifeState(worldState.activeWorld) : parseDreamLifeState(prefsMap),
+      canUndo: Boolean(prefsMap[DREAM_LIFE_UNDO_PREF_KEY]),
+      paidBudgetInr: 0,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load life state.' });
+  }
+});
+
+app.put('/api/companion/life', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const patch = z
+      .object({
+        relationshipStatus: z.enum(['single', 'dating', 'engaged', 'married']).optional(),
+        weddingDate: z.string().max(40).optional(),
+        anniversary: z.string().max(40).optional(),
+        spouseName: z.string().max(60).optional(),
+        honeymoonNotes: z.string().max(300).optional(),
+        romanceMode: z
+          .enum([
+            'cute',
+            'deep',
+            'dark',
+            'passionate',
+            'midnight',
+            'bold',
+            'poetic',
+            'shy',
+            'married',
+            'honeymoon',
+          ])
+          .optional(),
+        childrenPresent: z.boolean().optional(),
+        occupation: z.string().max(100).optional(),
+        workplace: z.string().max(120).optional(),
+        workingHours: z.string().max(80).optional(),
+        education: z.string().max(160).optional(),
+        homeSummary: z.string().max(240).optional(),
+        dailyRoutineNote: z.string().max(240).optional(),
+        monthlyBudgetNote: z.string().max(200).optional(),
+        savingsGoal: z.string().max(200).optional(),
+        wellnessNote: z.string().max(200).optional(),
+        socialCircleNote: z.string().max(200).optional(),
+        upcomingCelebration: z.string().max(160).optional(),
+        travelPlan: z.string().max(200).optional(),
+        simulationMode: z.enum(['realtime', 'accelerated', 'manual', 'paused']).optional(),
+        autoMediaFrequency: z.enum(['off', 'occasionally', 'frequently', 'major_events']).optional(),
+        children: z.array(lifeChildSchema).max(8).optional(),
+        timeline: z.array(lifeTimelineEventSchema).max(60).optional(),
+      })
+      .parse(req.body ?? {});
+
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const synced = await syncDreamLifePatchToActiveWorld(
+      req.dbUser!.id,
+      profile.id,
+      patch as Partial<ReturnType<typeof parseDreamLifeState>>
+    );
+    if (!synced) {
+      res.status(404).json({ error: 'Active World not found.' });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      companionId: profile.id,
+      activeWorldId: synced.activeWorldId,
+      activeWorld: synced.activeWorld,
+      life: worldToDreamLifeState(synced.activeWorld),
+      canUndo: true,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid life state payload.' });
+  }
+});
+
+app.post('/api/companion/life/undo', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const rows = await getCompanionPreferences(profile.id, req.dbUser!.id);
+    const prefsMap: Record<string, string> = {};
+    for (const r of rows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const prevRaw = prefsMap[DREAM_LIFE_UNDO_PREF_KEY];
+    if (!prevRaw) {
+      res.status(404).json({ error: 'No previous life state available to undo.' });
+      return;
+    }
+    const restored = parseDreamLifeState({ [DREAM_LIFE_PREF_KEY]: prevRaw });
+    const synced = await syncDreamLifePatchToActiveWorld(req.dbUser!.id, profile.id, restored);
+    await upsertCompanionPreferences(profile.id, req.dbUser!.id, {
+      [DREAM_LIFE_UNDO_PREF_KEY]: '',
+    });
+    res.json({
+      ok: true,
+      activeWorld: synced?.activeWorld || null,
+      life: synced?.activeWorld ? worldToDreamLifeState(synced.activeWorld) : restored,
+      canUndo: false,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Undo failed.' });
+  }
+});
+
+app.post('/api/companion/life/timeline', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const event = lifeTimelineEventSchema.parse(req.body ?? {});
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const worldState = await listCompanionWorlds(req.dbUser!.id, profile.id);
+    if (!worldState) {
+      res.status(404).json({ error: 'Active World not found.' });
+      return;
+    }
+    const newEvent = {
+      id: crypto.randomUUID().slice(0, 8),
+      date: event.date || new Date().toISOString().slice(0, 10),
+      category: event.category || 'milestone',
+      title: event.title.trim().slice(0, 100),
+      details: (event.details || '').trim().slice(0, 400),
+      createdAt: new Date().toISOString(),
+    };
+    const nextTimeline = [...worldState.activeWorld.timeline.slice(-79), newEvent];
+    const synced = await updateCompanionWorld(req.dbUser!.id, profile.id, worldState.activeWorldId, {
+      timeline: nextTimeline,
+    });
+    res.status(201).json({
+      ok: true,
+      event: newEvent,
+      activeWorld: synced?.activeWorld || null,
+      life: synced?.activeWorld ? worldToDreamLifeState(synced.activeWorld) : undefined,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid timeline event.' });
+  }
+});
+
+app.delete('/api/companion/life/timeline/:eventId', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const eventId = String(req.params.eventId || '').trim();
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const worldState = await listCompanionWorlds(req.dbUser!.id, profile.id);
+    if (!worldState) {
+      res.status(404).json({ error: 'Active World not found.' });
+      return;
+    }
+    const synced = await updateCompanionWorld(req.dbUser!.id, profile.id, worldState.activeWorldId, {
+      timeline: worldState.activeWorld.timeline.filter((e) => e.id !== eventId),
+    });
+    res.json({
+      ok: true,
+      activeWorld: synced?.activeWorld || null,
+      life: synced?.activeWorld ? worldToDreamLifeState(synced.activeWorld) : undefined,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Could not delete event.' });
+  }
+});
+
+app.get('/api/companion/weather', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const city = profile.locationCity || profile.currentLocation || profile.hometown;
+    const weather = await getWeatherForLocation({
+      latitude: profile.locationLat,
+      longitude: profile.locationLon,
+      city,
+      state: profile.locationState,
+      country: profile.locationCountry,
+      timezone: profile.locationTimezone || 'Asia/Kolkata',
+      forceRefresh,
+    });
+    res.json({
+      weather,
+      location: {
+        hometown: profile.hometown,
+        currentLocation: profile.currentLocation,
+        city: profile.locationCity,
+        state: profile.locationState,
+        country: profile.locationCountry,
+        latitude: profile.locationLat,
+        longitude: profile.locationLon,
+        timezone: profile.locationTimezone,
+      },
+    });
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : 'Weather lookup failed.' });
+  }
+});
+
+app.put('/api/companion/location', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      currentLocation: z.string().min(1).max(120).optional(),
+      city: z.string().min(1).max(80),
+      state: z.string().max(80).optional(),
+      country: z.string().max(80).optional(),
+      latitude: z.number().min(-90).max(90).nullable().optional(),
+      longitude: z.number().min(-180).max(180).nullable().optional(),
+      timezone: z.string().max(64).optional(),
+      linkHometownLocation: z.boolean().optional(),
+    });
+    const body = schema.parse(req.body ?? {});
+
+    let lat = body.latitude ?? null;
+    let lon = body.longitude ?? null;
+    let city = body.city.trim();
+    let state = (body.state ?? '').trim();
+    let country = (body.country ?? '').trim();
+    let timezone = (body.timezone ?? '').trim();
+
+    if (lat === null || lon === null) {
+      const matches = await searchLocations(city);
+      if (matches.length > 0) {
+        lat = matches[0].latitude;
+        lon = matches[0].longitude;
+        city = matches[0].city;
+        state = state || matches[0].state;
+        country = country || matches[0].country;
+        timezone = timezone || matches[0].timezone;
+      }
+    }
+
+    const { previous, updated } = await updateCompanionLocation(req.dbUser!.id, {
+      currentLocation: body.currentLocation?.trim() || city,
+      city,
+      state,
+      country: country || 'India',
+      latitude: lat,
+      longitude: lon,
+      timezone: timezone || 'Asia/Kolkata',
+    });
+
+    if (typeof body.linkHometownLocation === 'boolean') {
+      await upsertCompanionPreferences(updated.id, req.dbUser!.id, {
+        linkHometownLocation: body.linkHometownLocation ? 'true' : 'false',
+      });
+    }
+    const prefRows = await getCompanionPreferences(updated.id, req.dbUser!.id);
+    const preferences: Record<string, string> = {};
+    for (const r of prefRows) preferences[r.preferenceKey] = r.preferenceValue;
+
+    const weather = await getWeatherForLocation({
+      latitude: updated.locationLat,
+      longitude: updated.locationLon,
+      city: updated.locationCity,
+      state: updated.locationState,
+      country: updated.locationCountry,
+      timezone: updated.locationTimezone,
+      forceRefresh: true,
+    });
+
+    res.json({
+      profile: updated,
+      weather,
+      preferences,
+      previousCity: previous.locationCity || previous.currentLocation || previous.hometown,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update companion location.' });
   }
 });
 
@@ -2026,8 +3508,8 @@ app.get('/api/companion/gallery', requireAuth, async (req: AuthRequest, res: Res
     res.json({
       items,
       categories: COMPANION_GALLERY_CATEGORIES,
-      imageProvider: getImageProviderStatus(),
-      musicProvider: getMusicProviderStatus(),
+      imageProvider: { available: getImageProviderStatus().available, provider: '', note: '' },
+      musicProvider: { available: getMusicProviderStatus().available, provider: '', model: '', note: '' },
     });
   } catch {
     res.status(500).json({ error: 'Failed to load private gallery.' });
@@ -2042,11 +3524,13 @@ app.post('/api/companion/gallery/upload', requireAuth, galleryUpload.single('fil
       return;
     }
     const allowedImages = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    const allowedVideos = ['video/mp4', 'video/webm', 'video/quicktime'];
     const allowedAudio = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/webm'];
     const isImage = allowedImages.includes(file.mimetype);
+    const isVideo = allowedVideos.includes(file.mimetype);
     const isAudio = allowedAudio.includes(file.mimetype);
-    if (!isImage && !isAudio) {
-      res.status(400).json({ error: 'Only PNG/JPEG/WebP/GIF images or WAV/MP3/OGG/WebM audio files are permitted.' });
+    if (!isImage && !isAudio && !isVideo) {
+      res.status(400).json({ error: 'Only PNG/JPEG/WebP/GIF images, MP4/WebM/MOV videos, or WAV/MP3/OGG/WebM audio files are permitted.' });
       return;
     }
     const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
@@ -2066,7 +3550,7 @@ app.post('/api/companion/gallery/upload', requireAuth, galleryUpload.single('fil
       userId: req.dbUser!.id,
       companionId: profile.id,
       category,
-      mediaType: isAudio ? 'audio' : 'image',
+      mediaType: isAudio ? 'audio' : isVideo ? 'video' : 'image',
       title,
       caption: String(req.body?.caption || '').slice(0, 300),
       source: isReference ? 'reference' : 'uploaded',
@@ -2091,6 +3575,170 @@ app.post('/api/companion/gallery/upload', requireAuth, galleryUpload.single('fil
   }
 });
 
+// Secure ZIP Media Library import (strict zip-slip, size, extension, and magic-byte validation)
+const zipGalleryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 60 * 1024 * 1024 },
+});
+
+app.post(
+  '/api/companion/gallery/import-zip',
+  requireAuth,
+  zipGalleryUpload.single('file'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        res.status(400).json({ error: 'Please select a ZIP media archive to import.' });
+        return;
+      }
+      const lowerName = (file.originalname || '').toLowerCase();
+      const isZip =
+        lowerName.endsWith('.zip') ||
+        file.mimetype === 'application/zip' ||
+        file.mimetype === 'application/x-zip-compressed' ||
+        file.mimetype === 'application/octet-stream';
+      if (!isZip || file.buffer.length < 4 || file.buffer[0] !== 0x50 || file.buffer[1] !== 0x4b) {
+        res.status(400).json({ error: 'Uploaded file is not a valid ZIP archive.' });
+        return;
+      }
+      const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+      const result = await importCompanionMediaZip({
+        userId: req.dbUser!.id,
+        companionId: profile.id,
+        zipBuffer: file.buffer,
+        archiveName: file.originalname || 'media.zip',
+      });
+      res.status(result.ok ? 201 : 400).json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'ZIP import failed.' });
+    }
+  }
+);
+
+app.get('/api/companion/gallery/import-zip/config', requireAuth, (_req: AuthRequest, res: Response) => {
+  res.json({ ok: true, ...getZipImportConfig() });
+});
+
+app.post('/api/companion/gallery/import-zip/init', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        archiveName: z.string().min(1).max(200),
+        totalBytes: z.number().int().positive(),
+        totalChunks: z.number().int().positive(),
+      })
+      .parse(req.body);
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const session = await initChunkedZipUpload({
+      userId: req.dbUser!.id,
+      companionId: profile.id,
+      archiveName: body.archiveName,
+      totalBytes: body.totalBytes,
+      totalChunks: body.totalChunks,
+    });
+    res.status(201).json({ ok: true, ...session });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Could not start chunked ZIP upload.' });
+  }
+});
+
+const zipChunkUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 12 * 1024 * 1024 },
+});
+
+app.put(
+  '/api/companion/gallery/import-zip/chunk/:uploadId/:chunkIndex',
+  requireAuth,
+  zipChunkUpload.single('chunk'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const uploadId = String(req.params.uploadId);
+      const chunkIndex = Number(req.params.chunkIndex);
+      if (!req.file?.buffer?.length) {
+        res.status(400).json({ ok: false, error: 'Missing chunk payload.' });
+        return;
+      }
+      const progress = await writeZipUploadChunk({
+        uploadId,
+        userId: req.dbUser!.id,
+        chunkIndex,
+        bytes: req.file.buffer,
+      });
+      res.json({ ok: true, ...progress });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Chunk upload failed.';
+      res.status(msg === 'FORBIDDEN' ? 403 : 400).json({ ok: false, error: msg === 'FORBIDDEN' ? 'Access denied.' : msg });
+    }
+  }
+);
+
+app.post(
+  '/api/companion/gallery/import-zip/finalize/:uploadId',
+  requireAuth,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const uploadId = String(req.params.uploadId);
+      const result = await finalizeChunkedZipUpload({
+        uploadId,
+        userId: req.dbUser!.id,
+      });
+      res.status(result.ok ? 201 : 400).json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ZIP finalize failed.';
+      res.status(msg === 'FORBIDDEN' ? 403 : 400).json({ ok: false, error: msg === 'FORBIDDEN' ? 'Access denied.' : msg });
+    }
+  }
+);
+
+app.get('/api/companion/gallery/match', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const query = String(req.query.q || '');
+    const preferredRaw = String(req.query.type || 'any');
+    const preferredMediaType =
+      preferredRaw === 'video' || preferredRaw === 'gif' || preferredRaw === 'image' ? preferredRaw : 'any';
+    const excludeIds = String(req.query.exclude || '')
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const [profile, userPrefsRow] = await Promise.all([
+      getOrCreateCompanionProfile(req.dbUser!.id),
+      getOrCreateUserPreferences(req.dbUser!.id),
+    ]);
+    const rows = await getCompanionPreferences(profile.id, req.dbUser!.id);
+    const prefsMap: Record<string, string> = {};
+    for (const r of rows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const life = parseDreamLifeState(prefsMap);
+    const policy = resolveEffectiveMaturePolicy({ userPrefs: userPrefsRow, companionProfile: profile });
+
+    const match = await pickContextualLibraryMedia({
+      userId: req.dbUser!.id,
+      companionId: profile.id,
+      query,
+      preferredMediaType,
+      allowMature: policy.allowNonExplicitGlamourImages,
+      childrenPresent: life.childrenPresent,
+      excludeIds,
+    });
+    res.json({
+      ok: true,
+      item: match
+        ? {
+            id: match.id,
+            title: match.title,
+            category: match.category,
+            mediaType: match.mediaType,
+            mimeType: match.mimeType,
+            fileUrl: `/api/companion/gallery/${match.id}/file`,
+          }
+        : null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Media lookup failed.' });
+  }
+});
+
 app.post('/api/companion/gallery/generate', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const schema = z.object({
@@ -2112,7 +3760,11 @@ app.post('/api/companion/gallery/generate', requireAuth, async (req: AuthRequest
       aspectRatio: body.aspectRatio,
     });
     if (!result.ok) {
-      res.status(result.reason === 'mature_mode_locked' ? 403 : 503).json(result);
+      res.status(result.reason === 'mature_mode_locked' ? 403 : 503).json({
+        ok: false,
+        reason: result.reason,
+        error: result.reason === 'mature_mode_locked' ? result.error : USER_SAFE_IMAGE_UNAVAILABLE,
+      });
       return;
     }
     res.status(201).json(result);
@@ -2128,7 +3780,17 @@ app.post('/api/companion/gallery/:id/edit', requireAuth, async (req: AuthRequest
       res.status(400).json({ error: 'Invalid gallery item ID.' });
       return;
     }
-    const { prompt } = z.object({ prompt: z.string().min(2).max(800) }).parse(req.body ?? {});
+    const body = z
+      .object({
+        prompt: z.string().min(2).max(800).optional(),
+        instruction: z.string().min(2).max(800).optional(),
+      })
+      .parse(req.body ?? {});
+    const prompt = (body.prompt || body.instruction || '').trim();
+    if (!prompt) {
+      res.status(400).json({ error: 'Please describe the edit you want.' });
+      return;
+    }
     const [existing] = await db
       .select()
       .from(companionGallery)
@@ -2138,14 +3800,24 @@ app.post('/api/companion/gallery/:id/edit', requireAuth, async (req: AuthRequest
       res.status(404).json({ error: 'Source photo not found.' });
       return;
     }
-    const status = getImageProviderStatus();
-    if (!status.available) {
-      res.status(503).json({ ok: false, reason: 'not_configured', error: status.note });
+    const [profile, userPrefsRow] = await Promise.all([
+      getOrCreateCompanionProfile(req.dbUser!.id),
+      getOrCreateUserPreferences(req.dbUser!.id),
+    ]);
+    const maturePolicy = resolveEffectiveMaturePolicy({
+      userPrefs: userPrefsRow,
+      companionProfile: profile,
+    });
+    const imgRoute = classifyContentRoute(prompt, maturePolicy, true);
+    if (!imgRoute.allowed) {
+      res.status(imgRoute.category === 'blocked_safety' ? 400 : 403).json({
+        ok: false,
+        error: imgRoute.reason || 'This photo edit request is not permitted.',
+      });
       return;
     }
     const absPath = resolveSafeGalleryPath(req.dbUser!.id, existing.storageKey);
     const bytes = await fs.readFile(absPath);
-    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
     const fullPrompt = `${profile.companionName} fictional adult character. Appearance: ${profile.appearanceDescription}. Requested edit: ${prompt}. Keep face, eyes, and hairstyle consistent.`;
     const edited = await editRasterImage({
       prompt: fullPrompt,
@@ -2153,7 +3825,8 @@ app.post('/api/companion/gallery/:id/edit', requireAuth, async (req: AuthRequest
       mimeType: existing.mimeType || 'image/png',
     });
     if (!edited.ok || !edited.dataBase64) {
-      res.status(502).json({ ok: false, reason: edited.reason, error: edited.error || 'Image editing failed.' });
+      const code = edited.reason === 'not_configured' || edited.reason === 'requires_paid_key' ? 503 : 502;
+      res.status(code).json({ ok: false, reason: edited.reason, error: USER_SAFE_IMAGE_UNAVAILABLE });
       return;
     }
     const item = await saveCompanionGalleryBytes({
@@ -2198,15 +3871,30 @@ app.post('/api/companion/gallery/nature', requireAuth, async (req: AuthRequest, 
   }
 });
 
-app.post('/api/companion/gallery/voice', requireAuth, async (req: AuthRequest, res: Response) => {
+function mimeToAudioFormat(mimeType: string): string {
+  const m = mimeType.toLowerCase();
+  if (m.includes('mp3') || m.includes('mpeg')) return 'mp3';
+  if (m.includes('ogg')) return 'ogg';
+  if (m.includes('webm')) return 'webm';
+  if (m.includes('aac')) return 'aac';
+  if (m.includes('mp4') || m.includes('m4a')) return 'm4a';
+  if (m.includes('flac')) return 'flac';
+  return 'wav';
+}
+
+async function handleCompanionVoiceCreate(req: AuthRequest, res: Response) {
   try {
-    const { text, language, conversationId } = z
-      .object({
-        text: z.string().min(1).max(1200),
-        language: z.enum(['en-US', 'ta-IN']).optional(),
-        conversationId: z.number().int().optional(),
-      })
-      .parse(req.body ?? {});
+    const schema = z.object({
+      text: z.string().min(1).max(1600),
+      language: z.enum(['en-US', 'ta-IN']).optional(),
+      conversationId: z.number().int().nullable().optional(),
+      voiceId: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
+      tone: z.enum(['cute_sweet', 'warm_romantic', 'playful_smiling', 'soft_gentle']).optional(),
+      speed: z.number().min(0.75).max(1.5).optional(),
+      pitch: z.number().min(0.85).max(1.25).optional(),
+      expressiveness: z.number().min(0).max(100).optional(),
+    });
+    const body = schema.parse(req.body ?? {});
     const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
     const prefRows = await getCompanionPreferences(profile.id, req.dbUser!.id);
     const prefsMap: Record<string, string> = {};
@@ -2214,37 +3902,53 @@ app.post('/api/companion/gallery/voice', requireAuth, async (req: AuthRequest, r
     const voicePrefs = parseVoiceSettings(prefsMap);
 
     const resolvedLang: 'en-US' | 'ta-IN' =
-      language ||
+      body.language ||
       (voicePrefs.voiceLanguage === 'ta-IN'
         ? 'ta-IN'
         : voicePrefs.voiceLanguage === 'en-US'
           ? 'en-US'
-          : profile.preferredLanguage === 'ta' || /[\u0B80-\u0BFF]/.test(text)
+          : profile.preferredLanguage === 'ta' || /[\u0B80-\u0BFF]/.test(body.text)
             ? 'ta-IN'
             : 'en-US');
 
     const result = await generateAndSaveCompanionVoiceMessage({
       userId: req.dbUser!.id,
       companionId: profile.id,
-      conversationId: conversationId ?? null,
-      text,
-      voiceId: (profile.voiceId as 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr') || 'Kore',
+      conversationId: body.conversationId ?? null,
+      text: body.text,
+      voiceId: body.voiceId || (profile.voiceId as 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr') || 'Kore',
       language: resolvedLang,
       companionName: profile.companionName,
       gender: profile.gender,
-      tone: voicePrefs.voiceTone,
-      speed: voicePrefs.voiceSpeed,
-      pitch: voicePrefs.voicePitch,
+      tone: body.tone ?? voicePrefs.voiceTone,
+      speed: body.speed ?? voicePrefs.voiceSpeed,
+      pitch: body.pitch ?? voicePrefs.voicePitch,
+      expressiveness: body.expressiveness ?? voicePrefs.voiceExpressiveness,
     });
-    if (!result.ok) {
+    if (!result.ok || !result.item) {
       res.status(502).json(result);
       return;
     }
-    res.status(201).json(result);
+    const item = result.item;
+    res.status(201).json({
+      ok: true,
+      mediaId: item.id,
+      audioUrl: `/api/companion/media/${item.id}`,
+      legacyUrl: item.fileUrl,
+      durationSec: item.durationSec,
+      format: mimeToAudioFormat(item.mimeType),
+      mimeType: item.mimeType,
+      transcript: item.prompt || item.caption,
+      provider: item.provider,
+      item,
+    });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid voice message request.' });
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid voice message request.' });
   }
-});
+}
+
+app.post('/api/companion/voice', requireAuth, handleCompanionVoiceCreate);
+app.post('/api/companion/gallery/voice', requireAuth, handleCompanionVoiceCreate);
 
 // Authorized Song Search (iTunes India Search API + official YouTube/Spotify links)
 app.get('/api/companion/music/search', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -2318,6 +4022,105 @@ app.post('/api/companion/music/share', requireAuth, async (req: AuthRequest, res
   }
 });
 
+app.post('/api/companion/music', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      mode: z.enum(['original', 'search']).default('original'),
+      title: z.string().max(120).optional(),
+      lyrics: z.string().max(2500).optional(),
+      prompt: z.string().max(500).optional(),
+      query: z.string().max(120).optional(),
+      mood: z.string().max(40).default('romantic'),
+      language: z.enum(['Tamil', 'English', 'Tanglish']).optional(),
+      vocalGender: z.enum(['female', 'male']).optional(),
+      durationSec: z.number().int().min(10).max(180).optional(),
+      conversationId: z.number().int().nullable().optional(),
+    });
+    const body = schema.parse(req.body ?? {});
+    if (body.mode === 'search') {
+      const searchRes = await searchAuthorizedSongs({
+        query: body.query || body.prompt || null,
+        mood: body.mood,
+        limit: 6,
+      });
+      if (!searchRes.ok) {
+        res.status(502).json(searchRes);
+        return;
+      }
+      res.json(searchRes);
+      return;
+    }
+
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const vocalGender =
+      body.vocalGender ||
+      (profile.gender.toLowerCase().includes('male') && !profile.gender.toLowerCase().includes('female')
+        ? 'male'
+        : 'female');
+    const songLang =
+      body.language || (profile.preferredLanguage === 'ta' ? 'Tamil' : profile.preferredLanguage === 'en' ? 'English' : 'Tanglish');
+    let lyrics = (body.lyrics || '').trim();
+    if (!lyrics) {
+      const topic = (body.prompt || `${body.mood} song`).trim();
+      const lyricPrompt =
+        songLang === 'Tamil'
+          ? `"${topic}" என்ற வேண்டுகோளுக்கு ஏற்ப பல்லவி மற்றும் 2 சரணங்களுடன் அசல் தமிழ் பாடல் வரிகள் எழுது.`
+          : songLang === 'Tanglish'
+            ? `Write a sweet original 12-16 line Tamil/Tanglish ${body.mood} song lyric about: "${topic}". Include Pallavi and Charanam.`
+            : `Write a sweet original 12-16 line ${body.mood} English song lyric about: "${topic}". Include Verse and Chorus.`;
+      const gen = await ai.interactions.create({
+        model: 'gemini-3.5-flash',
+        input: lyricPrompt,
+        system_instruction: `You are ${profile.companionName}, a warm musical AI companion. Output only the original song lyrics with a short title.`,
+        generation_config: { thinking_level: 'minimal' },
+        store: false,
+      });
+      lyrics = (gen.output_text || '').trim();
+    }
+
+    const title = (body.title || `${profile.companionName}'s ${body.mood.replace('_', ' ')} song`).trim().slice(0, 100);
+    const result = await generateAndSaveCompanionSong({
+      userId: req.dbUser!.id,
+      companionId: profile.id,
+      conversationId: body.conversationId ?? null,
+      title,
+      lyrics,
+      prompt: body.prompt || `soft ${body.mood} melody, warm sweet ${vocalGender} vocal, ${songLang.toLowerCase()} acoustic ballad`,
+      mood: body.mood,
+      language: songLang,
+      vocalGender,
+      durationSec: body.durationSec ?? 30,
+      companionName: profile.companionName,
+    });
+    if (!result.ok || !result.item) {
+      const fallbackSongs = await searchAuthorizedSongs({ mood: body.mood, limit: 3 });
+      res.status(503).json({
+        ok: false,
+        reason: result.reason || 'provider_not_configured',
+        error: result.error,
+        lyrics,
+        suggestedSongs: fallbackSongs.ok ? fallbackSongs.songs : [],
+      });
+      return;
+    }
+    const item = result.item;
+    res.status(201).json({
+      ok: true,
+      mediaId: item.id,
+      audioUrl: `/api/companion/media/${item.id}`,
+      legacyUrl: item.fileUrl,
+      durationSec: item.durationSec,
+      format: mimeToAudioFormat(item.mimeType),
+      mimeType: item.mimeType,
+      lyrics,
+      provider: item.provider,
+      item,
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid music request.' });
+  }
+});
+
 app.post('/api/companion/music/sing', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const schema = z.object({
@@ -2325,6 +4128,9 @@ app.post('/api/companion/music/sing', requireAuth, async (req: AuthRequest, res:
       lyrics: z.string().min(4).max(2000),
       prompt: z.string().max(400).optional(),
       mood: z.string().max(40).optional(),
+      language: z.string().max(30).optional(),
+      vocalGender: z.enum(['female', 'male']).optional(),
+      durationSec: z.number().int().min(10).max(180).optional(),
       conversationId: z.number().int().nullable().optional(),
     });
     const body = schema.parse(req.body ?? {});
@@ -2337,6 +4143,9 @@ app.post('/api/companion/music/sing', requireAuth, async (req: AuthRequest, res:
       lyrics: body.lyrics,
       prompt: body.prompt || `soft romantic ${body.mood || 'love'} melody, warm sweet female vocal`,
       mood: body.mood || 'romantic',
+      language: body.language,
+      vocalGender: body.vocalGender,
+      durationSec: body.durationSec,
       companionName: profile.companionName,
     });
     if (!result.ok) {
@@ -2367,7 +4176,7 @@ app.post('/api/companion/gallery/:id/played', requireAuth, async (req: AuthReque
   }
 });
 
-app.get('/api/companion/gallery/:id/file', requireAuth, async (req: AuthRequest, res: Response) => {
+async function serveCompanionMediaFile(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
@@ -2405,7 +4214,10 @@ app.get('/api/companion/gallery/:id/file', requireAuth, async (req: AuthRequest,
   } catch {
     res.status(500).json({ error: 'Failed to serve media file.' });
   }
-});
+}
+
+app.get('/api/companion/media/:id', requireAuth, serveCompanionMediaFile);
+app.get('/api/companion/gallery/:id/file', requireAuth, serveCompanionMediaFile);
 
 app.put('/api/companion/gallery/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
@@ -2760,36 +4572,263 @@ app.get('/api/artifacts/:id/preview', requireAuth, async (req: AuthRequest, res:
   }
 });
 
-// ---------------- IMAGES (REAL PROVIDER + VECTOR SVG STUDIO) ----------------
-app.post('/api/images/generate', requireAuth, async (req: AuthRequest, res: Response) => {
+// ---------------- IMAGES (UNIFIED INTELLIGENT STUDIO + VECTOR SVG) ----------------
+app.post('/api/images/studio', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { prompt, aspectRatio } = z
+    const {
+      prompt,
+      mode = 'auto',
+      aspectRatio,
+      count: requestedCount,
+      imageBase64,
+      mimeType,
+      conversationId,
+    } = z
       .object({
         prompt: z.string().min(2).max(2000),
+        mode: z.enum(['auto', 'raster', 'vector']).optional(),
         aspectRatio: z.enum(['1:1', '16:9', '9:16', '4:3', '3:4']).optional(),
+        count: z.number().int().min(1).max(2).optional(),
+        imageBase64: z.string().min(10).max(10_000_000).optional(),
+        mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional(),
+        conversationId: z.number().int().positive().nullable().optional(),
       })
-      .parse(req.body);
-    const result = await generateRasterImage({ prompt, aspectRatio });
-    if (!result.ok || !result.dataBase64) {
-      res.status(result.reason === 'requires_paid_key' ? 501 : 502).json({
-        ok: false,
-        reason: result.reason,
-        provider: result.provider,
-        model: result.model,
-        error: result.error || 'Raster image provider unavailable.',
+      .parse(req.body ?? {});
+
+    const hasRefImage = Boolean(imageBase64 && mimeType);
+    const resolvedMode = hasRefImage ? 'raster' : detectStudioOutputMode(prompt, mode);
+
+    if (resolvedMode === 'vector') {
+      const kindLabel = detectVectorKindLabel(prompt);
+      const { artifact, summary } = await createVectorSvgArtifactFromPrompt({
+        userId: req.dbUser!.id,
+        conversationId: conversationId ?? null,
+        prompt,
+        kindLabel,
+      });
+      res.status(201).json({
+        ok: true,
+        mode: 'vector',
+        kindLabel,
+        artifact,
+        artifacts: [artifact],
+        summary,
       });
       return;
     }
-    const artifact = await persistArtifact({
+
+    const userPrefsRow = await getOrCreateUserPreferences(req.dbUser!.id);
+    const maturePolicy = resolveEffectiveMaturePolicy({ userPrefs: userPrefsRow });
+    const imgRoute = classifyContentRoute(prompt, maturePolicy, true);
+    if (!imgRoute.allowed) {
+      res.status(imgRoute.category === 'blocked_safety' ? 400 : 403).json({
+        ok: false,
+        mode: 'raster',
+        error: imgRoute.reason || 'This image request is not permitted.',
+      });
+      return;
+    }
+
+    const plan = await planCreativeImageRequest({
       userId: req.dbUser!.id,
-      kind: 'image',
-      filename: 'vektor_generated_image',
-      title: prompt.slice(0, 80),
-      mimeType: result.mimeType || 'image/png',
-      bytes: Buffer.from(result.dataBase64, 'base64'),
-      metadata: { provider: result.provider, model: result.model, aspectRatio },
+      conversationId: conversationId ?? null,
+      userPrompt: prompt,
+      hasImageAttachment: hasRefImage,
+      isEditIntent: hasRefImage,
     });
-    res.status(201).json({ ok: true, artifact });
+
+    if (plan.action === 'blocked') {
+      res.status(400).json({
+        ok: false,
+        mode: 'raster',
+        error: plan.blockedMessage || 'Unable to generate this image request.',
+      });
+      return;
+    }
+
+    const effectiveRatio = aspectRatio || plan.aspectRatio;
+    const totalToGenerate = hasRefImage ? 1 : Math.min(2, Math.max(1, requestedCount ?? plan.requestedCount ?? 1));
+    const artifacts = [];
+
+    for (let i = 0; i < totalToGenerate; i += 1) {
+      const variationSuffix =
+        totalToGenerate > 1
+          ? i === 0
+            ? ' Subtle primary composition.'
+            : ' Fresh alternate angle and lighting variation keeping consistent subject.'
+          : '';
+      const result = hasRefImage
+        ? await editRasterImage({
+            prompt: plan.internalPrompt,
+            imageBase64: imageBase64!,
+            mimeType: mimeType!,
+            aspectRatio: effectiveRatio,
+          })
+        : await generateRasterImage({
+            prompt: `${plan.internalPrompt}${variationSuffix}`,
+            aspectRatio: effectiveRatio,
+            transparent: plan.editOperation === 'remove_background',
+            skipCache: totalToGenerate > 1 || plan.action === 'variation',
+          });
+
+      if (!result.ok || !result.dataBase64) {
+        if (artifacts.length === 0) {
+          const statusCode =
+            result.reason === 'quota_exhausted'
+              ? 429
+              : result.reason === 'requires_paid_key' || result.reason === 'not_configured'
+                ? 503
+                : 502;
+          res.status(statusCode).json({
+            ok: false,
+            mode: 'raster',
+            retryAfterSec: result.retryAfterSec ?? null,
+            error: result.userMessage || USER_SAFE_IMAGE_UNAVAILABLE,
+          });
+          return;
+        }
+        break;
+      }
+
+      const artifact = await persistArtifact({
+        userId: req.dbUser!.id,
+        conversationId: conversationId ?? null,
+        kind: 'image',
+        filename: hasRefImage
+          ? 'vektor_edited_image'
+          : totalToGenerate > 1
+            ? `vektor_image_${i + 1}`
+            : 'vektor_generated_image',
+        title: plan.shortTitle,
+        mimeType: result.mimeType || 'image/png',
+        bytes: Buffer.from(result.dataBase64, 'base64'),
+        metadata: {
+          aspectRatio: effectiveRatio,
+          style: plan.style,
+          editOperation: plan.editOperation || 'none',
+          variation: i + 1,
+          width: result.width ?? null,
+          height: result.height ?? null,
+          byteLength: result.byteLength ?? null,
+          qualityScore: result.qualityScore ?? null,
+          provider: result.provider,
+          model: result.model,
+          sourcePrompt: prompt.slice(0, 300),
+          editedFromReference: hasRefImage,
+        },
+      });
+      artifacts.push(artifact);
+    }
+
+    res.status(201).json({
+      ok: true,
+      mode: 'raster',
+      artifact: artifacts[0],
+      artifacts,
+    });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid studio request.' });
+  }
+});
+
+app.post('/api/images/generate', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { prompt, aspectRatio, count: requestedCount, conversationId } = z
+      .object({
+        prompt: z.string().min(2).max(2000),
+        aspectRatio: z.enum(['1:1', '16:9', '9:16', '4:3', '3:4']).optional(),
+        count: z.number().int().min(1).max(2).optional(),
+        conversationId: z.number().int().positive().nullable().optional(),
+      })
+      .parse(req.body);
+
+    const userPrefsRow = await getOrCreateUserPreferences(req.dbUser!.id);
+    const maturePolicy = resolveEffectiveMaturePolicy({ userPrefs: userPrefsRow });
+    const imgRoute = classifyContentRoute(prompt, maturePolicy, true);
+    if (!imgRoute.allowed) {
+      res.status(imgRoute.category === 'blocked_safety' ? 400 : 403).json({
+        ok: false,
+        error: imgRoute.reason || 'This image request is not permitted.',
+      });
+      return;
+    }
+
+    const plan = await planCreativeImageRequest({
+      userId: req.dbUser!.id,
+      conversationId: conversationId ?? null,
+      userPrompt: prompt,
+      hasImageAttachment: false,
+      isEditIntent: false,
+    });
+
+    if (plan.action === 'blocked') {
+      res.status(400).json({
+        ok: false,
+        error: plan.blockedMessage || 'Unable to generate this image request.',
+      });
+      return;
+    }
+
+    const effectiveRatio = aspectRatio || plan.aspectRatio;
+    const totalToGenerate = Math.min(2, Math.max(1, requestedCount ?? plan.requestedCount ?? 1));
+    const artifacts = [];
+
+    for (let i = 0; i < totalToGenerate; i += 1) {
+      const variationSuffix =
+        totalToGenerate > 1
+          ? i === 0
+            ? ' Subtle primary composition.'
+            : ' Fresh alternate angle and lighting variation keeping consistent subject.'
+          : '';
+      const result = await generateRasterImage({
+        prompt: `${plan.internalPrompt}${variationSuffix}`,
+        aspectRatio: effectiveRatio,
+        transparent: plan.editOperation === 'remove_background',
+        skipCache: totalToGenerate > 1 || plan.action === 'variation',
+      });
+      if (!result.ok || !result.dataBase64) {
+        if (artifacts.length === 0) {
+          const statusCode =
+            result.reason === 'quota_exhausted'
+              ? 429
+              : result.reason === 'requires_paid_key' || result.reason === 'not_configured'
+                ? 503
+                : 502;
+          res.status(statusCode).json({
+            ok: false,
+            retryAfterSec: result.retryAfterSec ?? null,
+            error: result.userMessage || USER_SAFE_IMAGE_UNAVAILABLE,
+          });
+          return;
+        }
+        break;
+      }
+      const artifact = await persistArtifact({
+        userId: req.dbUser!.id,
+        conversationId: conversationId ?? null,
+        kind: 'image',
+        filename: totalToGenerate > 1 ? `vektor_image_${i + 1}` : 'vektor_generated_image',
+        title: plan.shortTitle,
+        mimeType: result.mimeType || 'image/png',
+        bytes: Buffer.from(result.dataBase64, 'base64'),
+        metadata: {
+          aspectRatio: effectiveRatio,
+          style: plan.style,
+          editOperation: plan.editOperation || 'none',
+          variation: i + 1,
+          width: result.width ?? null,
+          height: result.height ?? null,
+          byteLength: result.byteLength ?? null,
+          qualityScore: result.qualityScore ?? null,
+          provider: result.provider,
+          model: result.model,
+          sourcePrompt: prompt.slice(0, 300),
+        },
+      });
+      artifacts.push(artifact);
+    }
+
+    res.status(201).json({ ok: true, artifact: artifacts[0], artifacts });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid image request.' });
   }
@@ -2804,14 +4843,23 @@ app.post('/api/images/edit', requireAuth, async (req: AuthRequest, res: Response
         mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
       })
       .parse(req.body);
+    const userPrefsRow = await getOrCreateUserPreferences(req.dbUser!.id);
+    const maturePolicy = resolveEffectiveMaturePolicy({ userPrefs: userPrefsRow });
+    const imgRoute = classifyContentRoute(prompt, maturePolicy, true);
+    if (!imgRoute.allowed) {
+      res.status(imgRoute.category === 'blocked_safety' ? 400 : 403).json({
+        ok: false,
+        error: imgRoute.reason || 'This image edit request is not permitted.',
+      });
+      return;
+    }
     const result = await editRasterImage({ prompt, imageBase64, mimeType });
     if (!result.ok || !result.dataBase64) {
-      res.status(result.reason === 'requires_paid_key' ? 501 : 502).json({
+      const statusCode =
+        result.reason === 'requires_paid_key' || result.reason === 'not_configured' ? 503 : 502;
+      res.status(statusCode).json({
         ok: false,
-        reason: result.reason,
-        provider: result.provider,
-        model: result.model,
-        error: result.error || 'Image edit provider unavailable.',
+        error: USER_SAFE_IMAGE_UNAVAILABLE,
       });
       return;
     }
@@ -2822,11 +4870,33 @@ app.post('/api/images/edit', requireAuth, async (req: AuthRequest, res: Response
       title: prompt.slice(0, 80),
       mimeType: result.mimeType || 'image/png',
       bytes: Buffer.from(result.dataBase64, 'base64'),
-      metadata: { provider: result.provider, model: result.model },
+      metadata: {
+        width: result.width ?? null,
+        height: result.height ?? null,
+        byteLength: result.byteLength ?? null,
+        qualityScore: result.qualityScore ?? null,
+      },
     });
     res.status(201).json({ ok: true, artifact });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid image edit request.' });
+  }
+});
+
+app.post('/api/images/inspect', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { imageBase64, mimeType, expectedAspectRatio } = z
+      .object({
+        imageBase64: z.string().min(10).max(15_000_000),
+        mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional(),
+        expectedAspectRatio: z.enum(['1:1', '16:9', '9:16', '4:3', '3:4']).optional(),
+      })
+      .parse(req.body ?? {});
+    const clean = imageBase64.replace(/^data:image\/[^;]+;base64,/, '');
+    const inspection = inspectImageBuffer(Buffer.from(clean, 'base64'), mimeType || 'image/png', expectedAspectRatio);
+    res.json({ ok: true, inspection });
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error instanceof Error ? error.message : 'Invalid image payload.' });
   }
 });
 
@@ -2857,6 +4927,280 @@ app.get('/api/admin/models', requireAuth, requireAdmin, async (_req: AuthRequest
     res.json({ models, imageProvider: getImageProviderStatus() });
   } catch {
     res.status(500).json({ error: 'Failed to load model profiles.' });
+  }
+});
+
+app.get('/api/admin/providers', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const voiceStatus = getVoiceProviderStatus();
+  res.json({
+    ok: true,
+    image: getImageProviderStatus(),
+    imageCandidates: getImageProviderCandidates(),
+    discoveredGeminiImageModels: getDiscoveredGeminiImageModels(),
+    missingImageConfiguration: getMissingImageConfiguration(),
+    imageProviderHealth: getProviderHealthSnapshot(),
+    recentImageAttempts: getRecentImageAttempts(),
+    tts: getTtsProviderStatus(),
+    music: getMusicProviderStatus(),
+    voice: {
+      available: voiceStatus.liveAvailable || voiceStatus.fallbackAvailable,
+      provider: voiceStatus.liveAvailable ? 'Gemini Live' : voiceStatus.fallbackAvailable ? 'Speech Fallback' : 'None',
+      model: voiceStatus.liveModel,
+      note: `STT: ${voiceStatus.sttProvider} · TTS: ${voiceStatus.ttsProvider} · Live: ${voiceStatus.liveAvailable ? 'ready' : 'unavailable'}`,
+    },
+    externalProviders: getExternalProvidersStatus(),
+    router: {
+      paidLlmEnabled: isPaidLlmProvidersEnabled(),
+      health: getRouterHealthSnapshot(),
+      recentDecisions: getRecentRoutingDecisions(),
+      qualitySignals: getQualitySignalsSnapshot(),
+    },
+    envFlags: {
+      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      hasImageProviderUrl: Boolean(process.env.IMAGE_PROVIDER_URL?.trim()),
+      hasImageProviderApiKey: Boolean(process.env.IMAGE_PROVIDER_API_KEY?.trim()),
+      hasHfToken: Boolean(
+        (
+          process.env.HF_TOKEN ||
+          process.env.HUGGINGFACE_API_KEY ||
+          process.env.HUGGING_FACE_HUB_TOKEN
+        )?.trim()
+      ),
+      hasCloudflareImage: Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim()),
+      hasTogetherKey: Boolean(process.env.TOGETHER_API_KEY?.trim()),
+      hasStabilityKey: Boolean(process.env.STABILITY_API_KEY?.trim()),
+      hasFalKey: Boolean(process.env.FAL_KEY?.trim()),
+      hasReplicateToken: Boolean(process.env.REPLICATE_API_TOKEN?.trim()),
+      imageProviderModel: process.env.IMAGE_PROVIDER_MODEL?.trim() || null,
+      paidImageEnabled: process.env.ENABLE_PAID_IMAGE_MODELS === 'true',
+      paidLlmEnabled: isPaidLlmProvidersEnabled(),
+      hasTtsProviderUrl: Boolean(process.env.TTS_PROVIDER_URL?.trim()),
+      hasMusicProviderUrl: Boolean(process.env.MUSIC_PROVIDER_URL?.trim()),
+      paidMusicEnabled: process.env.ENABLE_PAID_MUSIC_MODELS === 'true',
+      paidVoiceEnabled: process.env.ENABLE_PAID_VOICE_MODELS === 'true',
+      hasOllamaUrl: Boolean(process.env.OLLAMA_BASE_URL?.trim()),
+      hasOpenAiKey: Boolean(process.env.OPENAI_API_KEY?.trim()),
+      hasOpenAiCompat: Boolean(process.env.OPENAI_COMPAT_BASE_URL?.trim() && process.env.OPENAI_COMPAT_API_KEY?.trim()),
+      hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+      hasDeepSeekKey: Boolean(process.env.DEEPSEEK_API_KEY?.trim()),
+      hasQwenKey: Boolean((process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY)?.trim()),
+      hasGroqKey: Boolean(process.env.GROQ_API_KEY?.trim()),
+      hasOpenRouterKey: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
+    },
+    setupGuide: {
+      image: [
+        {
+          name: 'Hugging Face Inference (Free / Open-Source)',
+          envVars: ['HF_TOKEN (or HUGGINGFACE_API_KEY / IMAGE_PROVIDER_API_KEY)', 'IMAGE_PROVIDER_MODEL (optional, defaults to FLUX.1 Schnell)'],
+          notes: 'Prioritized automatically before paid APIs. Supports black-forest-labs/FLUX.1-schnell and SDXL with warm-up retry.',
+        },
+        {
+          name: 'Cloudflare Workers AI (Free-Tier Daily Allowance)',
+          envVars: ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
+          notes: 'Uses @cf/black-forest-labs/flux-1-schnell automatically when both variables are set.',
+        },
+        {
+          name: 'Together AI (FLUX.1 Schnell Free)',
+          envVars: ['TOGETHER_API_KEY'],
+          notes: 'Uses black-forest-labs/FLUX.1-schnell-Free automatically when configured.',
+        },
+        {
+          name: 'Self-Hosted ComfyUI or AUTOMATIC1111 / Forge',
+          envVars: ['IMAGE_PROVIDER_URL'],
+          notes: 'Auto-detected via endpoint URL (ComfyUI /prompt, SDAPI /sdapi/v1/txt2img & /img2img).',
+        },
+        {
+          name: 'OpenAI-Compatible Image API',
+          envVars: ['IMAGE_PROVIDER_URL', 'IMAGE_PROVIDER_API_KEY', 'IMAGE_PROVIDER_MODEL'],
+          notes: 'Supports OpenAI-compatible /v1/images/generations endpoints.',
+        },
+        {
+          name: 'Gemini / OpenAI / Stability / fal.ai / Replicate (Opt-in Paid)',
+          envVars: ['ENABLE_PAID_IMAGE_MODELS=true', 'GEMINI_API_KEY (billing-enabled) or OPENAI_API_KEY / STABILITY_API_KEY / FAL_KEY / REPLICATE_API_TOKEN'],
+          notes: 'Strictly disabled by default so paid APIs are never activated silently. Gemini Free Tier returns HTTP 429 (limit: 0) on image models.',
+        },
+      ],
+    },
+  });
+});
+
+app.post('/api/admin/providers/test-image', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const start = Date.now();
+  try {
+    const result = await generateRasterImage({
+      prompt: 'minimalist cobalt blue geometric cube icon on clean dark background',
+      aspectRatio: '1:1',
+      skipCache: true,
+    });
+    const bytesLength = result.byteLength ?? (result.dataBase64 ? Buffer.from(result.dataBase64, 'base64').length : 0);
+    res.json({
+      ok: result.ok,
+      provider: result.provider,
+      model: result.model,
+      httpCode: result.httpCode ?? null,
+      reason: result.reason || (result.ok ? 'ok' : 'provider_error'),
+      mimeType: result.mimeType || null,
+      width: result.width ?? null,
+      height: result.height ?? null,
+      bytesLength,
+      qualityScore: result.qualityScore ?? null,
+      qualityIssues: result.qualityIssues ?? [],
+      attempts: result.attempts ?? 0,
+      latencyMs: Date.now() - start,
+      missingConfiguration: result.ok ? [] : getMissingImageConfiguration(),
+      message: result.ok
+        ? `Validated ${result.mimeType} (${result.width ?? '?'}x${result.height ?? '?'}, ${bytesLength} bytes, quality ${result.qualityScore ?? '?'}/100)`
+        : result.debugError || result.error || 'Provider unavailable.',
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      latencyMs: Date.now() - start,
+      missingConfiguration: getMissingImageConfiguration(),
+      message: error instanceof Error ? error.message : 'Image provider probe failed.',
+    });
+  }
+});
+
+app.post('/api/admin/providers/diagnose-images', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  try {
+    const diag = await probeImageProviders();
+    res.json({ ok: true, ...diag, recentImageAttempts: getRecentImageAttempts() });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Image diagnostics failed.',
+    });
+  }
+});
+
+app.post('/api/admin/providers/probe-ollama', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const result = await probeOllamaStatus();
+  res.json(result);
+});
+
+app.post('/api/admin/providers/test-all', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  try {
+    const results = await testAllConfiguredProviders();
+    res.json({
+      ok: true,
+      testedAt: new Date().toISOString(),
+      results,
+      health: getRouterHealthSnapshot(),
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Provider diagnostics failed.',
+    });
+  }
+});
+
+// ─── Encrypted AI Provider Vault (Admin Only, Masked Responses) ──────────────
+app.get('/api/admin/providers/keys', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  try {
+    res.json(getVaultAdminSummary());
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to read provider configuration.',
+    });
+  }
+});
+
+app.put('/api/admin/providers/keys', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        key: z.string().min(2).max(80),
+        value: z.string().min(1).max(4096),
+      })
+      .parse(req.body);
+    if (!isValidProviderKeyName(body.key)) {
+      res.status(400).json({ ok: false, error: `Unsupported provider key: ${body.key}` });
+      return;
+    }
+    const saved = await setVaultKey(body.key, body.value);
+    res.json({
+      ...saved,
+      vault: getVaultAdminSummary(),
+    });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not save provider key.',
+    });
+  }
+});
+
+app.delete('/api/admin/providers/keys/:keyName', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const keyName = String(req.params.keyName);
+    if (!isValidProviderKeyName(keyName)) {
+      res.status(400).json({ ok: false, error: `Unsupported provider key: ${keyName}` });
+      return;
+    }
+    const removed = await removeVaultKey(keyName);
+    res.json({
+      ...removed,
+      vault: getVaultAdminSummary(),
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not remove provider key.',
+    });
+  }
+});
+
+app.put('/api/admin/providers/defaults', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        freeOnlyMode: z.boolean().optional(),
+        defaults: z
+          .object({
+            chat: z.string().max(40).optional(),
+            instant: z.string().max(40).optional(),
+            reasoning: z.string().max(40).optional(),
+            coding: z.string().max(40).optional(),
+            image: z.string().max(40).optional(),
+            imageEdit: z.string().max(40).optional(),
+            vision: z.string().max(40).optional(),
+            voice: z.string().max(40).optional(),
+            liveVoice: z.string().max(40).optional(),
+            music: z.string().max(40).optional(),
+            video: z.string().max(40).optional(),
+            local: z.string().max(40).optional(),
+          })
+          .optional(),
+      })
+      .parse(req.body);
+    await updateVaultDefaults(body);
+    res.json(getVaultAdminSummary());
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not update default provider routing.',
+    });
+  }
+});
+
+app.post('/api/admin/providers/test/:providerId', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const providerId = String(req.params.providerId);
+    const result = await testSingleProvider(providerId);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      providerId: String(req.params.providerId),
+      httpCode: null,
+      model: null,
+      latencyMs: 0,
+      quotaStatus: 'error',
+      message: err instanceof Error ? err.message : 'Provider test failed.',
+    });
   }
 });
 
@@ -3005,19 +5349,90 @@ app.all(['/api', '/api/*'], (req: Request, res: Response) => {
   });
 });
 
-// Centralized error handler (always JSON for /api/* errors)
-app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
-  console.error('Unhandled API error:', { path: req.path, message: err.message });
+// Centralized error handler (always JSON for /api/* errors, including Multer/body-limit errors)
+app.use((err: Error & { code?: string; status?: number; statusCode?: number; type?: string }, req: Request, res: Response, _next: NextFunction) => {
+  console.error('Unhandled API error:', { path: req.path, code: err.code, message: err.message });
   if (res.headersSent) return;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.status(500).json({
-    error: 'An unexpected server error occurred.',
-    code: 'server/internal-error',
+
+  if (err.code === 'LIMIT_FILE_SIZE' || err.type === 'entity.too.large') {
+    res.status(413).json({
+      error: 'Uploaded file exceeds the allowed size limit (25 MB per image/video, 60 MB per ZIP archive).',
+      code: 'upload/file-too-large',
+    });
+    return;
+  }
+  if (err instanceof multer.MulterError) {
+    res.status(400).json({
+      error: `Upload error: ${err.message}`,
+      code: `upload/${err.code || 'invalid'}`,
+    });
+    return;
+  }
+  const status = typeof err.status === 'number' ? err.status : typeof err.statusCode === 'number' ? err.statusCode : 500;
+  res.status(status >= 400 && status < 600 ? status : 500).json({
+    error: status < 500 ? err.message || 'Invalid request.' : 'An unexpected server error occurred.',
+    code: status < 500 ? 'request/invalid' : 'server/internal-error',
   });
 });
 
+async function ensureSchemaUpgrades() {
+  try {
+    // Check read-only metadata first so existing columns/tables never trigger unnecessary DDL or permission warnings
+    const colCheck = await db.execute(sql`
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'conversations' AND column_name = 'is_pinned'
+      LIMIT 1;
+    `);
+    const hasIsPinned = Array.isArray((colCheck as { rows?: unknown[] }).rows)
+      ? (colCheck as { rows: unknown[] }).rows.length > 0
+      : Array.isArray(colCheck) && colCheck.length > 0;
+    if (!hasIsPinned) {
+      await db.execute(sql`ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_pinned boolean NOT NULL DEFAULT false;`);
+    }
+
+    const tblCheck = await db.execute(sql`
+      SELECT 1 FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = 'user_tasks'
+      LIMIT 1;
+    `);
+    const hasUserTasks = Array.isArray((tblCheck as { rows?: unknown[] }).rows)
+      ? (tblCheck as { rows: unknown[] }).rows.length > 0
+      : Array.isArray(tblCheck) && tblCheck.length > 0;
+    if (!hasUserTasks) {
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS user_tasks (
+          id serial PRIMARY KEY,
+          user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          title text NOT NULL,
+          description text NOT NULL DEFAULT '',
+          category text NOT NULL DEFAULT 'reminder',
+          schedule text NOT NULL DEFAULT 'once',
+          due_at timestamp,
+          status text NOT NULL DEFAULT 'active',
+          last_run_at timestamp,
+          created_at timestamp NOT NULL DEFAULT now(),
+          updated_at timestamp NOT NULL DEFAULT now()
+        );
+      `);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS user_tasks_user_idx ON user_tasks (user_id, status);`);
+    }
+  } catch (err) {
+    console.warn('Schema upgrade notice:', err instanceof Error ? err.message : err);
+  }
+}
+
 async function startServer() {
+  try {
+    const vaultInfo = await loadVaultOnStartup();
+    console.log(
+      `Provider gateway ready: ${vaultInfo.activeEnvCount} configured key(s) (${vaultInfo.vaultKeysCount} from encrypted vault), Free-Only Mode: ${vaultInfo.freeOnlyMode ? 'ON' : 'OFF'}`
+    );
+  } catch (err) {
+    console.warn('Provider vault startup notice:', err instanceof Error ? err.message : err);
+  }
+  await ensureSchemaUpgrades();
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       plugins: [
@@ -3026,10 +5441,15 @@ async function startServer() {
           enforce: 'post',
           transform(code, id) {
             if (id.split('?', 1)[0].endsWith('/dist/client/client.mjs')) {
-              return code.replace(
-                'transport.connect(createHMRHandler(handleMessage));',
-                '/* HMR WebSocket disabled in Express middleware mode */'
-              );
+              return code
+                .replace(
+                  'transport.connect(createHMRHandler(handleMessage));',
+                  '/* HMR WebSocket disabled in Express middleware mode */'
+                )
+                .replace(
+                  'else throw new SendBeforeConnectError("send was called before connect");',
+                  'else return; /* HMR WebSocket disabled in Express middleware mode */'
+                );
             }
             return null;
           },
@@ -3045,18 +5465,57 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
+    const assetsPath = path.join(distPath, 'assets');
+    const STATIC_EXT_RE = /\.(css|js|mjs|cjs|map|png|jpe?g|gif|svg|ico|webp|avif|woff2?|ttf|otf|eot|json|webmanifest|txt|xml)$/i;
+
+    // 1. Hashed build assets: serve with explicit MIME types and immutable caching; never fall back to index.html.
+    app.use(
+      '/assets',
+      express.static(assetsPath, {
+        index: false,
+        fallthrough: true,
+        maxAge: '1y',
+        immutable: true,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.css')) {
+            res.setHeader('Content-Type', 'text/css; charset=utf-8');
+          } else if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) {
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          }
+        },
+      })
+    );
+    app.all('/assets/*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).type('text/plain').send('Asset not found');
+    });
+
+    // 2. Top-level static files (icons, manifest, service worker, workbox, etc.)
     app.use(
       express.static(distPath, {
+        index: false,
         setHeaders(res, filePath) {
-          if (filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('manifest.webmanifest')) {
-            res.setHeader('Cache-Control', 'no-cache');
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('registerSW.js') ||
+            filePath.endsWith('manifest.webmanifest') ||
+            /workbox-[^/]+\.js$/i.test(filePath)
+          ) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
           }
-          if (filePath.endsWith('manifest.webmanifest')) {
+          if (filePath.endsWith('.css')) {
+            res.setHeader('Content-Type', 'text/css; charset=utf-8');
+          } else if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) {
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          } else if (filePath.endsWith('manifest.webmanifest')) {
             res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
           }
         },
       })
     );
+
+    // 3. SPA fallback for real HTML navigation routes ONLY — never return index.html for API or missing asset files.
     app.get('*', (req, res) => {
       if (req.path === '/api' || req.path.startsWith('/api/')) {
         res.status(404).json({
@@ -3065,11 +5524,20 @@ async function startServer() {
         });
         return;
       }
+      if (STATIC_EXT_RE.test(req.path)) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(404).type('text/plain').send('Asset not found');
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = http.createServer(app);
+  attachVoiceLiveWebSocket(httpServer);
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Vektor server listening on http://0.0.0.0:${PORT}`);
   });
 }
