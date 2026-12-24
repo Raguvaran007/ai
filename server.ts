@@ -321,24 +321,87 @@ async function findLocalApk(): Promise<{ filePath: string; sizeBytes: number } |
   return null;
 }
 
+const GITHUB_RELEASE_REPO = (process.env.GITHUB_RELEASE_REPO || 'Raguvaran007/ai').trim();
+const GITHUB_RELEASE_CACHE_TTL_MS = 5 * 60_000;
+let githubReleaseApkCache: {
+  expiresAt: number;
+  asset: { downloadUrl: string; sizeBytes: number; tagName: string } | null;
+} = { expiresAt: 0, asset: null };
+
+async function findPublishedGithubReleaseApk(): Promise<{
+  downloadUrl: string;
+  sizeBytes: number;
+  tagName: string;
+} | null> {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(GITHUB_RELEASE_REPO)) {
+    return null;
+  }
+  const now = Date.now();
+  if (now < githubReleaseApkCache.expiresAt) {
+    return githubReleaseApkCache.asset;
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5_000);
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_RELEASE_REPO}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Vektor-AI-Server' },
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
+
+    if (!resp.ok) {
+      githubReleaseApkCache = { expiresAt: now + 60_000, asset: null };
+      return null;
+    }
+    const data = (await resp.json()) as {
+      tag_name?: string;
+      assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
+    };
+    const apkAsset = (data.assets || []).find(
+      (a) =>
+        a.name &&
+        /\.apk$/i.test(a.name) &&
+        a.browser_download_url &&
+        /^https:\/\/github\.com\/[^\s]+\.apk$/i.test(a.browser_download_url) &&
+        typeof a.size === 'number' &&
+        a.size > 0
+    );
+    const resolved = apkAsset
+      ? {
+          downloadUrl: apkAsset.browser_download_url!,
+          sizeBytes: apkAsset.size!,
+          tagName: data.tag_name || 'latest',
+        }
+      : null;
+    githubReleaseApkCache = {
+      expiresAt: now + (resolved ? GITHUB_RELEASE_CACHE_TTL_MS : 60_000),
+      asset: resolved,
+    };
+    return resolved;
+  } catch {
+    githubReleaseApkCache = { expiresAt: now + 60_000, asset: null };
+    return null;
+  }
+}
+
 app.get('/api/distribution', async (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   const localApk = await findLocalApk();
   const envApkUrl = (process.env.ANDROID_APK_DOWNLOAD_URL || '').trim();
   const validEnvUrl = /^https:\/\/[^\s]+$/i.test(envApkUrl) ? envApkUrl : null;
-  const apkAvailable = Boolean(localApk || validEnvUrl);
+  const ghApk = !localApk && !validEnvUrl ? await findPublishedGithubReleaseApk() : null;
+  const apkAvailable = Boolean(localApk || validEnvUrl || ghApk);
 
   res.json({
     webAppUrl: 'https://vektor-ai-workspa.ai.studio',
     appName: 'Vektor AI',
     packageId: 'com.vektor.ai',
-    version: '1.0.0',
+    version: ghApk?.tagName && ghApk.tagName !== 'latest' ? ghApk.tagName.replace(/^v/i, '') : '1.0.0',
     firebaseProjectId: firebaseConfig.projectId,
     androidApk: {
       available: apkAvailable,
-      downloadUrl: localApk ? '/api/download/android' : validEnvUrl,
-      source: localApk ? 'hosted-file' : validEnvUrl ? 'external-release' : 'none',
-      fileSizeBytes: localApk?.sizeBytes ?? null,
+      downloadUrl: localApk || ghApk ? '/api/download/android' : validEnvUrl,
+      source: localApk ? 'hosted-file' : validEnvUrl || ghApk ? 'external-release' : 'none',
+      fileSizeBytes: localApk?.sizeBytes ?? ghApk?.sizeBytes ?? null,
       workflowName: 'Build Vektor AI Android APK',
       artifactName: 'Vektor_AI',
     },
@@ -352,6 +415,11 @@ app.get('/api/download/android', async (_req: Request, res: Response) => {
     const envApkUrl = (process.env.ANDROID_APK_DOWNLOAD_URL || '').trim();
     if (/^https:\/\/[^\s]+$/i.test(envApkUrl)) {
       res.redirect(302, envApkUrl);
+      return;
+    }
+    const ghApk = await findPublishedGithubReleaseApk();
+    if (ghApk) {
+      res.redirect(302, ghApk.downloadUrl);
       return;
     }
     res.status(404).json({

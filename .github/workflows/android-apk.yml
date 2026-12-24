@@ -19,6 +19,7 @@ on:
       - 'android/**'
       - 'capacitor.config.json'
       - 'package.json'
+      - 'package-lock.json'
       - 'index.html'
       - 'vite.config.ts'
       - '.github/workflows/android-apk.yml'
@@ -76,12 +77,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: Install project dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --legacy-peer-deps
-          else
-            npm install --legacy-peer-deps
-          fi
+        run: npm ci --legacy-peer-deps
 
       - name: Verify production HTTPS backend URL (no localhost)
         run: |
@@ -205,20 +201,55 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/vektor-release.jks"
 
-      - name: Publish APK to GitHub Release (on tags)
-        if: startsWith(github.ref, 'refs/tags/')
-        continue-on-error: true
+      - name: Stage GitHub Release assets
+        id: release_meta
+        run: |
+          rm -rf dist-release-assets
+          mkdir -p dist-release-assets
+          cp dist-android/Vektor_AI.apk dist-release-assets/Vektor_AI.apk
+          if [ -f dist-android-release/Vektor_AI-release.apk ]; then
+            cp dist-android-release/Vektor_AI-release.apk dist-release-assets/Vektor_AI-release.apk
+          fi
+          if [ -f dist-android-release/Vektor_AI-release.aab ]; then
+            cp dist-android-release/Vektor_AI-release.aab dist-release-assets/Vektor_AI-release.aab
+          fi
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            RELEASE_TAG="${{ github.ref_name }}"
+            RELEASE_NAME="Vektor AI Android ${RELEASE_TAG}"
+          else
+            RELEASE_TAG="latest"
+            RELEASE_NAME="Vektor AI Android (Latest)"
+          fi
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
+          echo "download_url=${{ github.server_url }}/${{ github.repository }}/releases/download/${RELEASE_TAG}/Vektor_AI.apk" >> "$GITHUB_OUTPUT"
+          ls -lh dist-release-assets
+
+      - name: Publish APK to GitHub Release
+        id: publish_release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist-android/Vektor_AI.apk
-            dist-android-release/Vektor_AI-release.apk
-            dist-android-release/Vektor_AI-release.aab
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: ${{ steps.release_meta.outputs.name }}
+          body: |
+            Automated Vektor AI Android APK build.
+
+            - **Package ID:** `${{ env.VEKTOR_APP_ID }}`
+            - **Backend URL:** `${{ env.VITE_API_BASE_URL }}`
+            - **Size:** `${{ steps.stage_apk.outputs.size_human }}` (${{ steps.stage_apk.outputs.size_bytes }} bytes)
+            - **SHA-256:** `${{ steps.stage_apk.outputs.sha256 }}`
+            - **Workflow Run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          draft: false
+          prerelease: false
+          make_latest: 'true'
+          files: dist-release-assets/*
 
       - name: Publish download summary
         run: |
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           ARTIFACT_URL="${{ steps.upload_apk.outputs.artifact-url }}"
+          RELEASE_APK_URL="${{ steps.release_meta.outputs.download_url }}"
           {
             echo "## Vektor AI Android APK Build Succeeded"
             echo ""
@@ -231,5 +262,9 @@ jobs:
             if [ -n "$ARTIFACT_URL" ]; then
               echo "- **Download Artifact:** $ARTIFACT_URL"
             fi
+            if [ -n "$RELEASE_APK_URL" ]; then
+              echo "- **GitHub Release APK:** $RELEASE_APK_URL"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Download Vektor_AI artifact from: ${ARTIFACT_URL:-$RUN_URL}"
+          echo "GitHub Release APK URL: $RELEASE_APK_URL"

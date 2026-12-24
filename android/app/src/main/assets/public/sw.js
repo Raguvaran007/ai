@@ -1,1 +1,197 @@
-if(!self.define){let e,s={};const i=(i,n)=>(i=new URL(i+".js",n).href,s[i]||new Promise(s=>{if("document"in self){const e=document.createElement("script");e.src=i,e.onload=s,document.head.appendChild(e)}else e=i,importScripts(i),s()}).then(()=>{let e=s[i];if(!e)throw new Error(`Module ${i} didn’t register its module`);return e}));self.define=(n,a)=>{const o=e||("document"in self?document.currentScript.src:"")||location.href;if(s[o])return;let r={};const t=e=>i(e,o),l={module:{uri:o},exports:r,require:t};s[o]=Promise.all(n.map(e=>l[e]||t(e))).then(e=>(a(...e),r))}}define(["./workbox-afbeb42e"],function(e){"use strict";e.setCacheNameDetails({prefix:"vektor-ai-v2"}),self.skipWaiting(),e.clientsClaim(),e.precacheAndRoute([{url:"vektor-icon.png",revision:"07b59b64ca04a3dd89f47ecab2a8b084"},{url:"pwa-maskable-512x512.png",revision:"042e609119b80f3eaa0a3c2bbd2aacb6"},{url:"pwa-512x512.png",revision:"3f3406a9431c53228bcec2496aeda043"},{url:"pwa-192x192.png",revision:"bd2dcf879cf952e2da0e1a37cace69e7"},{url:"index.html",revision:"c2db455c495a132267a2efbbb9588814"},{url:"favicon.ico",revision:"1eb0e56801042cecb95162dd12b37c80"},{url:"apple-touch-icon.png",revision:"118245abedb34b753aba88bedab59b3d"},{url:"assets/workbox-window.prod.es5-CzJxx9q2.js",revision:null},{url:"assets/web-DloewBm5.js",revision:null},{url:"assets/web-DdY2O5Pb.js",revision:null},{url:"assets/web-D4TPqqHc.js",revision:null},{url:"assets/web-Cf7y6sSz.js",revision:null},{url:"assets/web-CSB0sQbt.js",revision:null},{url:"assets/web-BmOXNbNX.js",revision:null},{url:"assets/web-BfKbYtKR.js",revision:null},{url:"assets/web-BTlVdaG5.js",revision:null},{url:"assets/web-9fSPcuw1.js",revision:null},{url:"assets/index-BHVlZptO.css",revision:null},{url:"assets/index-B6tXoQIh.js",revision:null},{url:"assets/esm-B6FHipfC.js",revision:null},{url:"apple-touch-icon.png",revision:"118245abedb34b753aba88bedab59b3d"},{url:"favicon.ico",revision:"1eb0e56801042cecb95162dd12b37c80"},{url:"pwa-192x192.png",revision:"bd2dcf879cf952e2da0e1a37cace69e7"},{url:"pwa-512x512.png",revision:"3f3406a9431c53228bcec2496aeda043"},{url:"pwa-maskable-512x512.png",revision:"042e609119b80f3eaa0a3c2bbd2aacb6"},{url:"vektor-icon.png",revision:"07b59b64ca04a3dd89f47ecab2a8b084"},{url:"manifest.webmanifest",revision:"2b82fa709e8ac9d5d2ab60666b65d04f"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(({request:e,url:s})=>"navigate"===e.mode&&!/^\/(api|auth\/mobile|downloads|assets)(\/|$)/.test(s.pathname)&&!/\.(css|js|mjs|map|png|jpe?g|svg|ico|webp|woff2?|json|webmanifest)$/i.test(s.pathname),new e.NetworkFirst({cacheName:"vektor-html-v2",networkTimeoutSeconds:5,plugins:[new e.CacheableResponsePlugin({statuses:[200]}),{handlerDidError:async()=>await caches.match("/index.html",{ignoreSearch:!0})||Response.error()}]}),"GET"),e.registerRoute(/\/api(\/|$)/i,new e.NetworkOnly,"GET"),e.registerRoute(/^https:\/\/(identitytoolkit|securetoken|accounts)\.googleapis\.com\/.*/i,new e.NetworkOnly,"GET"),e.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i,new e.CacheFirst({cacheName:"google-fonts-cache",plugins:[new e.ExpirationPlugin({maxEntries:10,maxAgeSeconds:31536e3}),new e.CacheableResponsePlugin({statuses:[0,200]})]}),"GET"),e.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i,new e.CacheFirst({cacheName:"gstatic-fonts-cache",plugins:[new e.ExpirationPlugin({maxEntries:10,maxAgeSeconds:31536e3}),new e.CacheableResponsePlugin({statuses:[0,200]})]}),"GET")});
+/**
+ * Copyright 2018 Google Inc. All Rights Reserved.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// If the loader is already loaded, just stop.
+if (!self.define) {
+  let registry = {};
+
+  // Used for `eval` and `importScripts` where we can't get script URL by other means.
+  // In both cases, it's safe to use a global var because those functions are synchronous.
+  let nextDefineUri;
+
+  const singleRequire = (uri, parentUri) => {
+    uri = new URL(uri + ".js", parentUri).href;
+    return registry[uri] || (
+      
+        new Promise(resolve => {
+          if ("document" in self) {
+            const script = document.createElement("script");
+            script.src = uri;
+            script.onload = resolve;
+            document.head.appendChild(script);
+          } else {
+            nextDefineUri = uri;
+            importScripts(uri);
+            resolve();
+          }
+        })
+      
+      .then(() => {
+        let promise = registry[uri];
+        if (!promise) {
+          throw new Error(`Module ${uri} didn’t register its module`);
+        }
+        return promise;
+      })
+    );
+  };
+
+  self.define = (depsNames, factory) => {
+    const uri = nextDefineUri || ("document" in self ? document.currentScript.src : "") || location.href;
+    if (registry[uri]) {
+      // Module is already loading or loaded.
+      return;
+    }
+    let exports = {};
+    const require = depUri => singleRequire(depUri, uri);
+    const specialDeps = {
+      module: { uri },
+      exports,
+      require
+    };
+    registry[uri] = Promise.all(depsNames.map(
+      depName => specialDeps[depName] || require(depName)
+    )).then(deps => {
+      factory(...deps);
+      return exports;
+    });
+  };
+}
+define(['./workbox-b6aaf91b'], (function (workbox) { 'use strict';
+
+  workbox.setCacheNameDetails({
+    prefix: "vektor-ai-v2"
+  });
+  self.skipWaiting();
+  workbox.clientsClaim();
+  /**
+   * The precacheAndRoute() method efficiently caches and responds to
+   * requests for URLs in the manifest.
+   * See https://goo.gl/S9QRab
+   */
+  workbox.precacheAndRoute([{
+    "url": "vektor-icon.png",
+    "revision": "07b59b64ca04a3dd89f47ecab2a8b084"
+  }, {
+    "url": "pwa-maskable-512x512.png",
+    "revision": "042e609119b80f3eaa0a3c2bbd2aacb6"
+  }, {
+    "url": "pwa-512x512.png",
+    "revision": "3f3406a9431c53228bcec2496aeda043"
+  }, {
+    "url": "pwa-192x192.png",
+    "revision": "bd2dcf879cf952e2da0e1a37cace69e7"
+  }, {
+    "url": "index.html",
+    "revision": "55606964b1c2a1254c2d7f05d87631a5"
+  }, {
+    "url": "favicon.ico",
+    "revision": "1eb0e56801042cecb95162dd12b37c80"
+  }, {
+    "url": "apple-touch-icon.png",
+    "revision": "118245abedb34b753aba88bedab59b3d"
+  }, {
+    "url": "assets/web-p7cjozPm.js",
+    "revision": null
+  }, {
+    "url": "assets/web-lmMJJSh-.js",
+    "revision": null
+  }, {
+    "url": "assets/web-jlNIR1sT.js",
+    "revision": null
+  }, {
+    "url": "assets/web-DjaYg-Dd.js",
+    "revision": null
+  }, {
+    "url": "assets/web-DiG35rgb.js",
+    "revision": null
+  }, {
+    "url": "assets/web-DhhT0ZRP.js",
+    "revision": null
+  }, {
+    "url": "assets/web-D3saruyJ.js",
+    "revision": null
+  }, {
+    "url": "assets/web-CbDoRlil.js",
+    "revision": null
+  }, {
+    "url": "assets/web-BbdLq0Xj.js",
+    "revision": null
+  }, {
+    "url": "assets/index-Bf9kSkr5.js",
+    "revision": null
+  }, {
+    "url": "assets/index-B0Q5vGX0.css",
+    "revision": null
+  }, {
+    "url": "assets/esm-Ctx_7Ece.js",
+    "revision": null
+  }, {
+    "url": "apple-touch-icon.png",
+    "revision": "118245abedb34b753aba88bedab59b3d"
+  }, {
+    "url": "favicon.ico",
+    "revision": "1eb0e56801042cecb95162dd12b37c80"
+  }, {
+    "url": "pwa-192x192.png",
+    "revision": "bd2dcf879cf952e2da0e1a37cace69e7"
+  }, {
+    "url": "pwa-512x512.png",
+    "revision": "3f3406a9431c53228bcec2496aeda043"
+  }, {
+    "url": "pwa-maskable-512x512.png",
+    "revision": "042e609119b80f3eaa0a3c2bbd2aacb6"
+  }, {
+    "url": "vektor-icon.png",
+    "revision": "07b59b64ca04a3dd89f47ecab2a8b084"
+  }, {
+    "url": "manifest.webmanifest",
+    "revision": "2b82fa709e8ac9d5d2ab60666b65d04f"
+  }], {});
+  workbox.cleanupOutdatedCaches();
+  workbox.registerRoute(({
+    request,
+    url
+  }) => request.mode === "navigate" && !/^\/(api|auth\/mobile|downloads|assets)(\/|$)/.test(url.pathname) && !/\.(css|js|mjs|map|png|jpe?g|svg|ico|webp|woff2?|json|webmanifest)$/i.test(url.pathname), new workbox.NetworkFirst({
+    "cacheName": "vektor-html-v2",
+    "networkTimeoutSeconds": 5,
+    plugins: [new workbox.CacheableResponsePlugin({
+      statuses: [200]
+    }), {
+      handlerDidError: async () => (await caches.match("/index.html", {
+        ignoreSearch: true
+      })) || Response.error()
+    }]
+  }), 'GET');
+  workbox.registerRoute(/\/api(\/|$)/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/(identitytoolkit|securetoken|accounts)\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
+    "cacheName": "google-fonts-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 10,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i, new workbox.CacheFirst({
+    "cacheName": "gstatic-fonts-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 10,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+
+}));
