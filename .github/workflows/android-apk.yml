@@ -18,8 +18,11 @@ on:
       - 'public/**'
       - 'android/**'
       - 'capacitor.config.json'
+      - 'firebase-applet-config.json'
       - 'package.json'
       - 'package-lock.json'
+      - 'scripts/**'
+      - 'tests/**'
       - 'index.html'
       - 'vite.config.ts'
       - '.github/workflows/android-apk.yml'
@@ -40,34 +43,64 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
+          cache: 'npm'
 
       - name: Setup Java 21 (Temurin)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-
-      - name: Accept Android SDK licenses & verify tools
+      - name: Setup Android SDK 35 (sdkmanager)
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK_ROOT" ]; then
+            SDK_ROOT="$HOME/Android/Sdk"
+            mkdir -p "$SDK_ROOT"
+          fi
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$(command -v sdkmanager || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager not found; downloading official commandlinetools..."
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            TMP_ZIP="$RUNNER_TEMP/android-cmdlinetools.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$TMP_ZIP"
+            unzip -q "$TMP_ZIP" -d "$RUNNER_TEMP/cmdlinetools-extract"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv "$RUNNER_TEMP/cmdlinetools-extract/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$TMP_ZIP" "$RUNNER_TEMP/cmdlinetools-extract"
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-${ANDROID_COMPILE_SDK}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}"
           node -v
           npm -v
           java -version
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_ROOT"
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -76,8 +109,14 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
-      - name: Install project dependencies
-        run: npm ci --legacy-peer-deps
+      - name: Install project dependencies (strict lockfile, no peer overrides)
+        run: npm ci
+
+      - name: Validate Android & Firebase config
+        run: npm run validate:android
+
+      - name: Run auth & Android regression tests
+        run: npm run test:auth
 
       - name: Verify production HTTPS backend URL (no localhost)
         run: |
@@ -126,7 +165,9 @@ jobs:
 
       - name: Verify Gradle version
         working-directory: android
-        run: ./gradlew --version --no-daemon
+        run: |
+          grep -q 'gradle-8.11.1-all.zip' gradle/wrapper/gradle-wrapper.properties
+          ./gradlew --version --no-daemon
 
       - name: Compile Android Debug APK
         working-directory: android
@@ -157,7 +198,7 @@ jobs:
 
       - name: Upload Vektor_AI APK artifact
         id: upload_apk
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Vektor_AI
           path: dist-android/Vektor_AI.apk
@@ -205,7 +246,7 @@ jobs:
 
       - name: Upload Signed Release APK
         if: steps.signing.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Vektor_AI_Release_APK
           path: dist-android-release/Vektor_AI-release.apk
@@ -214,7 +255,7 @@ jobs:
 
       - name: Upload Signed Release AAB
         if: steps.signing.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Vektor_AI_Release_AAB
           path: dist-android-release/Vektor_AI-release.aab
@@ -251,8 +292,8 @@ jobs:
 
       - name: Publish APK to GitHub Release
         id: publish_release
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
+        if: success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release_meta.outputs.tag }}
           name: ${{ steps.release_meta.outputs.name }}

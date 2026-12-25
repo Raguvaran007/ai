@@ -1,4 +1,4 @@
-import { Q as WebPlugin, n as NotificationType, t as ImpactStyle } from "./index-DWU_bZWB.js";
+import { Q as WebPlugin, n as NotificationType, t as ImpactStyle } from "./index-DhAiCWxf.js";
 // node_modules/@capacitor/haptics/dist/esm/web.js
 var HapticsWeb = class extends WebPlugin {
 	constructor() {
