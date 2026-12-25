@@ -1288,8 +1288,8 @@ export function CompanionView({
         onToast={onToast}
       />
 
-      {/* Permanent 5-Tab Companion Navigation: Chat | My World | Our Life | Gallery | Settings */}
-      <nav className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[#235475] bg-[#0B192B] px-2 sm:px-4">
+      {/* Desktop 5-Tab Companion Navigation: Chat | My World | Our Life | Gallery | Settings */}
+      <nav className="hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-[#235475] bg-[#0B192B] px-4 md:flex">
         {(
           [
             { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
@@ -1306,7 +1306,7 @@ export function CompanionView({
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`flex shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors sm:px-4 ${
+              className={`flex shrink-0 items-center justify-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 active
                   ? 'border-[#00D9FF] text-[#00D9FF]'
                   : 'border-transparent text-[#94A3B8] hover:text-[#F1F5F9]'
@@ -1610,8 +1610,8 @@ export function CompanionView({
             </div>
           </div>
 
-          {/* Bottom-fixed Composer */}
-          <div className="shrink-0 border-t border-[#235475] bg-[#0B192B] px-3 pt-2.5 pb-safe sm:px-4">
+          {/* Bottom-fixed Composer (clears fixed 5-item mobile bottom nav) */}
+          <div className="shrink-0 border-t border-[#235475] bg-[#0B192B] px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+66px)] sm:px-4 md:pb-safe">
             <div className="mx-auto max-w-3xl">
               {imageAttachment && (
                 <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#29262F] p-2">
@@ -1856,6 +1856,7 @@ export function CompanionView({
           open={voiceCallActive}
           mode="companion"
           characterName={profile.companionName}
+          companionAvatarUrl={profile.avatarUrl}
           conversationId={conversation?.id ?? null}
           voiceSettings={voiceSettings}
           availableVoices={voices}
@@ -1927,6 +1928,42 @@ export function CompanionView({
           onToast={onToast}
         />
       )}
+
+      {/* Fixed 5-item Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Companion navigation"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t border-[#235475] bg-[#07111F]/95 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      >
+        {(
+          [
+            { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
+            { id: 'world', label: 'World', icon: Globe2 },
+            { id: 'life', label: 'Our Life', icon: Heart },
+            { id: 'gallery', label: 'Gallery', icon: Images },
+            { id: 'settings', label: 'Settings', icon: Settings2 },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors ${
+                active ? 'text-[#00D9FF]' : 'text-[#94A3B8] active:text-[#F1F5F9]'
+              }`}
+            >
+              {active && (
+                <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-gradient-to-r from-[#00D9FF] to-[#EC4899]" />
+              )}
+              <Icon className={`h-5 w-5 ${active ? 'text-[#00D9FF]' : ''}`} />
+              <span className="truncate">{t.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

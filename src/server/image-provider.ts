@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import { ai } from './ai-client.ts';
 import {
+  getValidCloudflareImageCreds,
+  getValidHfImageToken,
+  getValidTogetherApiKey,
+} from './credential-check.ts';
+import {
   type ImageInspectionResult,
   type ProviderHealthEntry,
   getProviderCooldownExpiry,
@@ -244,13 +249,7 @@ function aspectToSize(ratio?: string): { width: number; height: number } {
 }
 
 function getHfToken(): string {
-  return (
-    process.env.IMAGE_PROVIDER_API_KEY?.trim() ||
-    process.env.HF_TOKEN?.trim() ||
-    process.env.HUGGINGFACE_API_KEY?.trim() ||
-    process.env.HUGGING_FACE_HUB_TOKEN?.trim() ||
-    ''
-  );
+  return getValidHfImageToken();
 }
 
 function getImageAuthHeaders(): Record<string, string> {
@@ -289,6 +288,15 @@ async function callHuggingFaceInference(params: {
   providerLabel: string;
 }): Promise<ImageGenerationResult> {
   const token = getHfToken();
+  if (!token && !params.endpointOverride) {
+    return failResult(
+      params.providerLabel,
+      params.model,
+      'HF_TOKEN is missing or not a valid Hugging Face token.',
+      null,
+      'not_configured'
+    );
+  }
   const targetUrl =
     params.endpointOverride && /^https?:\/\//i.test(params.endpointOverride)
       ? params.endpointOverride
@@ -397,8 +405,17 @@ async function callCloudflareWorkersAi(params: {
   model: string;
   providerLabel: string;
 }): Promise<ImageGenerationResult> {
-  const token = process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
+  const creds = getValidCloudflareImageCreds();
+  if (!creds) {
+    return failResult(
+      params.providerLabel,
+      params.model,
+      'CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN is missing or invalid.',
+      null,
+      'not_configured'
+    );
+  }
+  const { accountId, apiToken: token } = creds;
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${params.model}`;
   try {
     const res = await fetch(endpoint, {
@@ -461,7 +478,16 @@ async function callTogetherAi(params: {
   model: string;
   providerLabel: string;
 }): Promise<ImageGenerationResult> {
-  const key = process.env.TOGETHER_API_KEY?.trim() || '';
+  const key = getValidTogetherApiKey();
+  if (!key) {
+    return failResult(
+      params.providerLabel,
+      params.model,
+      'TOGETHER_API_KEY is missing or invalid.',
+      null,
+      'not_configured'
+    );
+  }
   const dims = aspectToSize(params.aspectRatio);
   try {
     const res = await fetch('https://api.together.xyz/v1/images/generations', {
@@ -1603,8 +1629,8 @@ export async function probeImageProviders(): Promise<{
 }> {
   const paidEnabled = process.env.ENABLE_PAID_IMAGE_MODELS === 'true';
   const hasHf = Boolean(getHfToken());
-  const hasCf = Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim());
-  const hasTogether = Boolean(process.env.TOGETHER_API_KEY?.trim());
+  const hasCf = Boolean(getValidCloudflareImageCreds());
+  const hasTogether = Boolean(getValidTogetherApiKey());
   const hasCustomUrl = Boolean(process.env.IMAGE_PROVIDER_URL?.trim());
   const hasOpenAi = Boolean(process.env.OPENAI_API_KEY?.trim());
   const hasStability = Boolean(process.env.STABILITY_API_KEY?.trim());

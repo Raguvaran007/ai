@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronRight,
   Edit3,
   FolderOpen,
   Globe2,
   Heart,
   Home,
+  Images,
   MapPin,
   Plus,
   Sparkles,
@@ -13,7 +15,9 @@ import {
   X,
 } from 'lucide-react';
 import { authFetch } from '../lib/firebase.ts';
-import type { CompanionProfile, CompanionWorld, WorldRelationshipStatus } from '../types.ts';
+import type { CompanionGalleryItem, CompanionProfile, CompanionWorld, WorldRelationshipStatus } from '../types.ts';
+import { usePrivateMediaUrl } from './CompanionMediaMessage.tsx';
+import { CompanionOurPhotosPanel } from './CompanionOurPhotosPanel.tsx';
 
 interface CompanionWorldPanelProps {
   companionName: string;
@@ -93,6 +97,22 @@ function worldToForm(w: CompanionWorld): WorldFormState {
   };
 }
 
+function WorldCoverThumb({ fileUrl, title }: { fileUrl: string | null; title: string }) {
+  const { blobUrl } = usePrivateMediaUrl(fileUrl);
+  if (!blobUrl) {
+    return (
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-[#235475] bg-[#142C45] text-[#EC4899] sm:h-20 sm:w-20">
+        <Images className="h-7 w-7" />
+      </div>
+    );
+  }
+  return (
+    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#EC4899]/50 bg-[#030B16] sm:h-20 sm:w-20">
+      <img src={blobUrl} alt={title} className="h-full w-full object-contain" />
+    </div>
+  );
+}
+
 export function CompanionWorldPanel({
   companionName,
   worlds,
@@ -108,8 +128,65 @@ export function CompanionWorldPanel({
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showOurPhotos, setShowOurPhotos] = useState(false);
+  const [galleryItems, setGalleryItems] = useState<CompanionGalleryItem[]>([]);
+  const [coverMediaId, setCoverMediaId] = useState<number | null>(null);
 
   const activeWorld = worlds.find((w) => w.id === activeWorldId) || worlds[0] || null;
+  const coverPrefKey = activeWorld ? `world_cover_media_${activeWorld.id}` : null;
+
+  const loadPhotoSummary = useCallback(async () => {
+    try {
+      const [gRes, pRes] = await Promise.all([
+        authFetch('/api/companion/gallery'),
+        authFetch('/api/companion/preferences'),
+      ]);
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        if (Array.isArray(gData.items)) {
+          setGalleryItems(
+            (gData.items as CompanionGalleryItem[]).filter(
+              (i) => i.mediaType === 'image' || i.mediaType === 'video'
+            )
+          );
+        }
+      }
+      if (pRes.ok && coverPrefKey) {
+        const pData = await pRes.json();
+        const prefs = (pData.preferences || pData || {}) as Record<string, string>;
+        const raw = Number(prefs[coverPrefKey]);
+        setCoverMediaId(Number.isInteger(raw) && raw > 0 ? raw : null);
+      }
+    } catch {
+      // Non-fatal: Our Photos summary stays empty until opened
+    }
+  }, [coverPrefKey]);
+
+  useEffect(() => {
+    void loadPhotoSummary();
+  }, [loadPhotoSummary]);
+
+  const handleSetCoverMediaId = useCallback(
+    async (mediaId: number) => {
+      setCoverMediaId(mediaId);
+      if (!coverPrefKey) return;
+      try {
+        await authFetch('/api/companion/preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [coverPrefKey]: String(mediaId) }),
+        });
+      } catch {
+        onToast('Could not save World cover preference.', 'error');
+      }
+    },
+    [coverPrefKey, onToast]
+  );
+
+  const coverItem =
+    galleryItems.find((i) => i.id === coverMediaId && i.mediaType === 'image') ||
+    galleryItems.find((i) => i.mediaType === 'image') ||
+    null;
 
   const openCreate = () => {
     setForm(emptyForm(`Our Story ${worlds.length + 1}`));
@@ -222,8 +299,25 @@ export function CompanionWorldPanel({
     }
   };
 
+  if (showOurPhotos) {
+    return (
+      <div className="h-full overflow-hidden pb-[calc(env(safe-area-inset-bottom,0px)+58px)] md:pb-0">
+        <CompanionOurPhotosPanel
+          activeWorld={activeWorld}
+          coverMediaId={coverMediaId}
+          onSetCoverMediaId={(id) => void handleSetCoverMediaId(id)}
+          onBack={() => {
+            setShowOurPhotos(false);
+            void loadPhotoSummary();
+          }}
+          onToast={onToast}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="h-full overflow-y-auto bg-[#030B16] px-3 py-4 text-[#F1F5F9] sm:px-6 sm:py-6">
+    <div className="h-full overflow-y-auto bg-[#030B16] px-3 pt-4 pb-24 text-[#F1F5F9] sm:px-6 sm:pt-6 md:pb-6">
       <div className="mx-auto max-w-4xl space-y-5">
         {/* Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#235475] bg-[#0B192B] p-4 sm:p-5">
@@ -319,6 +413,33 @@ export function CompanionWorldPanel({
             </div>
           </div>
         )}
+
+        {/* Clickable Our Photos Card */}
+        <button
+          type="button"
+          onClick={() => setShowOurPhotos(true)}
+          className="group flex w-full items-center gap-3.5 rounded-2xl border border-[#EC4899]/35 bg-gradient-to-r from-[#10243A] via-[#1B1D36] to-[#261B38] p-4 text-left transition-all hover:border-[#EC4899]/75 hover:shadow-[0_0_24px_rgba(236,72,153,0.18)] sm:p-5"
+        >
+          <WorldCoverThumb
+            fileUrl={coverItem?.fileUrl || null}
+            title={coverItem?.title || 'Our Photos'}
+          />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-display text-base font-semibold text-[#F1F5F9]">Our Photos</h3>
+              <span className="rounded-full border border-[#EC4899]/40 bg-[#EC4899]/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#F9A8D4]">
+                {galleryItems.length} {galleryItems.length === 1 ? 'item' : 'items'}
+              </span>
+            </div>
+            <p className="text-xs text-[#94A3B8]">
+              Wedding · Honeymoon · Romance · Family · Daily Life · Travel · Memories
+            </p>
+            <p className="text-[11px] text-[#00D9FF]">
+              Upload photos, videos &amp; ZIP packs · Set World cover photo
+            </p>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#F9A8D4]" />
+        </button>
 
         {/* Saved Worlds List */}
         <section className="space-y-3">

@@ -112,6 +112,11 @@ const NICKNAME_TERMS: Array<{ canonical: string; patterns: RegExp[] }> = [
   { canonical: 'uyire', patterns: [/\buyire\b/i, /உயிரே/] },
   { canonical: 'kanna', patterns: [/\bkanna\b/i, /கண்ணா/] },
   { canonical: 'mama', patterns: [/\bmama\b/i, /மாமா/] },
+  { canonical: 'purusha', patterns: [/\bpurusha\b/i, /புருஷா|புருஷன்/] },
+  { canonical: 'en mayakkame', patterns: [/\ben\s*mayak+ame\b/i, /என்\s*மயக்கமே/] },
+  { canonical: 'en kaadhale', patterns: [/\ben\s*kaa?dhale\b/i, /என்\s*காதலே/] },
+  { canonical: 'en idhayame', patterns: [/\ben\s*idhayame\b/i, /என்\s*இதயமே/] },
+  { canonical: 'en ragasiyame', patterns: [/\ben\s*ragasiyame\b/i, /என்\s*ரகசியமே/] },
 ];
 
 const EMOJI_REGEX = /\p{Extended_Pictographic}/gu;
@@ -357,7 +362,10 @@ export function analyzeConversationRepetition(
  * Formats a concise, actionable anti-repetition directive injected into BOTH
  * text chat (orchestrator) and live voice chat (voice-live).
  */
-export function buildAntiRepetitionPromptBlock(report: RepetitionReport): string {
+export function buildAntiRepetitionPromptBlock(
+  report: RepetitionReport,
+  options?: { romanticActionMode?: boolean }
+): string {
   const avoidFoods = report.recentFoods.filter((t) => !report.userExplicitlyAskedTopic.has(t));
   const avoidDrinks = report.recentDrinks.filter((t) => !report.userExplicitlyAskedTopic.has(t));
   const avoidFamily = report.recentFamily.filter((t) => !report.userExplicitlyAskedTopic.has(t));
@@ -368,7 +376,9 @@ export function buildAntiRepetitionPromptBlock(report: RepetitionReport): string
     '- Write a fresh, context-specific response every single turn based on what the user actually said — never reuse canned templates or repeat previous sentences.',
     '- NEVER default to filter coffee, Amma making coffee, biryani, or any single favorite food.',
     '- Vary nicknames sparingly across turns (da, chellam, kutty, thangam, uyire, kanna) — do NOT put a nickname in every sentence or every reply.',
-    '- Keep emojis minimal and varied (0–1 subtle emoji is often better than repeating the same hearts/coffee cup).',
+    options?.romanticActionMode
+      ? '- Use 1–2 varied, contextual romantic emojis (e.g., 😘 💋 ❤️‍🔥 🫂 🙈 🖤) — do NOT spam identical emojis every turn.'
+      : '- Keep emojis minimal and varied (0–1 subtle emoji is often better than repeating the same hearts/coffee cup).',
   ];
 
   if (avoidDrinks.length > 0) {

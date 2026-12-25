@@ -6,6 +6,14 @@ import { refreshGeminiClients } from './ai-client.ts';
 import { validatePublicUrl } from './security.ts';
 import { getImageProviderCandidates, getImageProviderStatus } from './model-registry.ts';
 import { probeOllamaStatus } from './external-providers.ts';
+import {
+  getCredentialFormatHint,
+  getCredentialKindForKeyName,
+  getValidCloudflareImageCreds,
+  getValidEnvSecret,
+  getValidTogetherApiKey,
+  isPlausibleCredentialValue,
+} from './credential-check.ts';
 
 export const SUPPORTED_PROVIDER_KEYS = [
   'GEMINI_API_KEY',
@@ -470,6 +478,8 @@ export async function setVaultKey(
     if (parsed.hostname.toLowerCase() === 'metadata.google.internal' || parsed.hostname === '169.254.169.254') {
       throw new Error('Metadata host addresses are blocked.');
     }
+  } else if (!isPlausibleCredentialValue(value, getCredentialKindForKeyName(keyName))) {
+    throw new Error(getCredentialFormatHint(keyName));
   }
   cachedVault.keys[keyName] = value;
   cachedVault.updatedAt = new Date().toISOString();
@@ -543,10 +553,10 @@ export interface CapabilityStatus {
 }
 
 export function getAllCapabilitiesStatus(): CapabilityStatus[] {
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const hasHf = Boolean(process.env.HF_TOKEN?.trim());
-  const hasGroq = Boolean(process.env.GROQ_API_KEY?.trim());
-  const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY?.trim());
+  const hasGemini = Boolean(getValidEnvSecret('GEMINI_API_KEY'));
+  const hasHf = Boolean(getValidEnvSecret('HF_TOKEN', 'hf'));
+  const hasGroq = Boolean(getValidEnvSecret('GROQ_API_KEY'));
+  const hasOpenRouter = Boolean(getValidEnvSecret('OPENROUTER_API_KEY'));
   const hasOllama = Boolean(process.env.OLLAMA_BASE_URL?.trim());
   const hasMusicUrl = Boolean(process.env.MUSIC_PROVIDER_URL?.trim());
   const imgStatus = getImageProviderStatus();
@@ -677,12 +687,15 @@ export function getVaultAdminSummary() {
   captureHostEnvSnapshot();
   const keys: MaskedKeyStatus[] = PROVIDER_KEY_CATALOG.map((meta) => {
     const vaultVal = cachedVault.keys[meta.key];
-    const effective = process.env[meta.key]?.trim() || '';
-    const source: MaskedKeyStatus['source'] = vaultVal?.trim()
-      ? 'vault'
-      : effective
-        ? 'env'
-        : 'unset';
+    const rawEffective = process.env[meta.key]?.trim() || '';
+    const isValidEffective = meta.isUrl
+      ? Boolean(rawEffective)
+      : isPlausibleCredentialValue(rawEffective, getCredentialKindForKeyName(meta.key));
+    const source: MaskedKeyStatus['source'] = !isValidEffective
+      ? 'unset'
+      : vaultVal?.trim()
+        ? 'vault'
+        : 'env';
     return {
       key: meta.key,
       label: meta.label,
@@ -693,9 +706,9 @@ export function getVaultAdminSummary() {
       tier: meta.tier,
       defaultModel: meta.defaultModel,
       hint: meta.hint,
-      configured: Boolean(effective),
+      configured: isValidEffective,
       source,
-      masked: effective ? maskValue(effective, meta) : '',
+      masked: isValidEffective ? maskValue(rawEffective, meta) : '',
     };
   });
 
@@ -771,8 +784,10 @@ export async function testSingleProvider(providerId: string): Promise<ProviderTe
       }
 
       case 'huggingface': {
-        const token = process.env.HF_TOKEN?.trim();
-        if (!token) return done(false, null, null, 'not_configured', 'HF_TOKEN is not set.');
+        const token = getValidEnvSecret('HF_TOKEN', 'hf');
+        if (!token) {
+          return done(false, null, null, 'not_configured', getCredentialFormatHint('HF_TOKEN'));
+        }
         const res = await fetchWithTimeout('https://huggingface.co/api/whoami-v2', {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -784,14 +799,18 @@ export async function testSingleProvider(providerId: string): Promise<ProviderTe
       }
 
       case 'cloudflare': {
-        const acc = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-        const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
-        if (!acc || !token) {
-          return done(false, null, null, 'not_configured', 'Both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required.');
+        const creds = getValidCloudflareImageCreds();
+        if (!creds) {
+          const rawAcc = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+          const msg =
+            rawAcc && !isPlausibleCredentialValue(rawAcc, 'cloudflare_account')
+              ? getCredentialFormatHint('CLOUDFLARE_ACCOUNT_ID')
+              : 'Both a valid CLOUDFLARE_ACCOUNT_ID (32 hex chars) and CLOUDFLARE_API_TOKEN are required.';
+          return done(false, null, null, 'not_configured', msg);
         }
-        const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(acc)}/ai/models/search?per_page=1`;
+        const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(creds.accountId)}/ai/models/search?per_page=1`;
         const res = await fetchWithTimeout(url, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${creds.apiToken}` },
         });
         if (!res.ok) {
           return done(false, res.status, '@cf/black-forest-labs/flux-1-schnell', res.status === 401 || res.status === 403 ? 'auth_error' : 'error', `Cloudflare Workers AI returned HTTP ${res.status}.`);
@@ -800,8 +819,10 @@ export async function testSingleProvider(providerId: string): Promise<ProviderTe
       }
 
       case 'together': {
-        const key = process.env.TOGETHER_API_KEY?.trim();
-        if (!key) return done(false, null, null, 'not_configured', 'TOGETHER_API_KEY is not set.');
+        const key = getValidTogetherApiKey();
+        if (!key) {
+          return done(false, null, null, 'not_configured', getCredentialFormatHint('TOGETHER_API_KEY'));
+        }
         const res = await fetchWithTimeout('https://api.together.xyz/v1/models', {
           headers: { Authorization: `Bearer ${key}` },
         });

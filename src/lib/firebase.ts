@@ -890,5 +890,26 @@ export async function authFetch(
     headers.set('Content-Type', 'application/json');
   }
   const url = resolveApiUrl(input);
-  return fetchWithTimeout(url, { ...init, headers }, 20_000);
+  const res = await fetchWithTimeout(url, { ...init, headers }, 20_000);
+  if (res.status === 401 && !options.forceRefresh) {
+    const canRetryBody =
+      !init.body ||
+      typeof init.body === 'string' ||
+      init.body instanceof FormData ||
+      init.body instanceof Blob ||
+      init.body instanceof URLSearchParams;
+    if (canRetryBody) {
+      const freshToken = await user.getIdToken(true);
+      const retryHeaders = new Headers(init.headers);
+      retryHeaders.set('Authorization', `Bearer ${freshToken}`);
+      if (!retryHeaders.has('Accept')) {
+        retryHeaders.set('Accept', 'application/json');
+      }
+      if (typeof init.body === 'string' && !retryHeaders.has('Content-Type')) {
+        retryHeaders.set('Content-Type', 'application/json');
+      }
+      return fetchWithTimeout(url, { ...init, headers: retryHeaders }, 20_000);
+    }
+  }
+  return res;
 }

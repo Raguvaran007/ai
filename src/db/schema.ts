@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -9,6 +10,12 @@ import {
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea';
+  },
+});
 
 export const users = pgTable(
   'users',
@@ -496,6 +503,21 @@ export const companionGallery = pgTable(
   (table) => [
     index('companion_gallery_user_cat_idx').on(table.userId, table.category, table.createdAt),
   ]
+);
+
+export const companionGalleryBlobs = pgTable(
+  'companion_gallery_blobs',
+  {
+    storageKey: text('storage_key').primaryKey(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    mimeType: text('mime_type').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    data: bytea('data').notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('companion_gallery_blobs_user_idx').on(table.userId)]
 );
 
 export const userTasks = pgTable(

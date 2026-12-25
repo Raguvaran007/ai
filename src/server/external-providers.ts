@@ -1,4 +1,5 @@
 import { validatePublicUrl } from './security.ts';
+import { getValidEnvSecret } from './credential-check.ts';
 
 export type ExternalProviderId =
   | 'openai'
@@ -87,7 +88,7 @@ export function getExternalProvidersStatus(): ExternalProviderStatus[] {
   const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
   const hasDeepSeek = Boolean(process.env.DEEPSEEK_API_KEY?.trim());
   const hasQwen = Boolean((process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY)?.trim());
-  const hasHf = Boolean(process.env.HF_TOKEN?.trim());
+  const hasHf = Boolean(getValidEnvSecret('HF_TOKEN', 'hf'));
   const hasGroq = Boolean(process.env.GROQ_API_KEY?.trim());
   const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY?.trim());
   const ollamaUrl = normalizeLocalOrHttpUrl(process.env.OLLAMA_BASE_URL);
@@ -348,7 +349,7 @@ async function resolveExternalEndpoint(
   }
 
   if (provider === 'huggingface') {
-    const apiKey = process.env.HF_TOKEN?.trim() || '';
+    const apiKey = getValidEnvSecret('HF_TOKEN', 'hf');
     if (!apiKey) {
       return { endpoint: '', apiKey: '', model: '', protocol: 'openai_compat', errorCode: 'not_configured', error: 'HF_TOKEN not configured.' };
     }

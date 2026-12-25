@@ -237,7 +237,7 @@ async function buildVoiceSystemContext(params: {
     return {
       systemInstruction: fullSystem,
       voiceName: profile.voiceId || 'Kore',
-      characterName: profile.companionName || 'Nila',
+      characterName: profile.companionName || 'Companion',
     };
   }
 

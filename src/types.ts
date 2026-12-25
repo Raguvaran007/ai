@@ -666,17 +666,19 @@ export interface CompanionGalleryItem {
   isFictional: boolean;
   isReference: boolean;
   referenceRole: string | null;
+  tags?: string[];
   createdAt: string;
 }
 
 export interface CompanionMediaAttachment {
   type: 'companion_media';
-  mediaType: 'image' | 'audio' | 'gallery' | 'song';
+  mediaType: 'image' | 'video' | 'audio' | 'gallery' | 'song';
   items: CompanionGalleryItem[];
   songs?: CompanionSongTrack[];
   note?: string;
   fallbackReadAloudText?: string;
   musicUnavailable?: boolean;
+  actionType?: string;
 }
 
 export interface CompanionWeatherAttachment {

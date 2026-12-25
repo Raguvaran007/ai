@@ -85,13 +85,26 @@ function GalleryCard({
   onDelete: (item: CompanionGalleryItem) => void;
   onToast: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob } = usePrivateMediaUrl(
+  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(
     item.mediaType === 'image' || item.mediaType === 'video' ? item.fileUrl : null
   );
 
   const handleSave = async (share: boolean) => {
     if (!blob) return;
-    const ext = item.mimeType.includes('png') ? 'png' : item.mimeType.includes('webp') ? 'webp' : 'jpg';
+    const m = (item.mimeType || '').toLowerCase();
+    const ext = m.includes('gif')
+      ? 'gif'
+      : m.includes('png')
+        ? 'png'
+        : m.includes('webp')
+          ? 'webp'
+          : m.includes('webm')
+            ? 'webm'
+            : m.includes('quicktime') || m.includes('mov')
+              ? 'mov'
+              : m.includes('mp4') || item.mediaType === 'video'
+                ? 'mp4'
+                : 'jpg';
     try {
       await saveAndShareBlob({
         blob,
@@ -191,7 +204,29 @@ function GalleryCard({
             />
           )
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-[#A1A1AA]">Loading…</div>
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-xs text-[#A1A1AA]">
+            <span>{error ? 'Unavailable' : 'Loading…'}</span>
+            {error && (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  retry();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                    retry();
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-white/20"
+              >
+                <RefreshCw className="h-2.5 w-2.5" />
+                <span>Retry</span>
+              </span>
+            )}
+          </div>
         )}
         {item.isReference && (
           <span className="absolute left-2 top-2 rounded-full bg-[#DB2777]/90 px-2 py-0.5 text-[10px] font-medium text-white">
@@ -947,7 +982,7 @@ export function CompanionGalleryPanel({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 pb-20 sm:gap-3 md:pb-6 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((item) => (
               <GalleryCard
                 key={item.id}

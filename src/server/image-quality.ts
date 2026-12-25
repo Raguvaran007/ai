@@ -279,9 +279,9 @@ export function recordProviderOutcome(params: {
   } else if (code === 429) {
     cooldownMs = Math.min(300_000, 60_000 * failures); // 1m..5m backoff on quota/rate-limit
   } else if (code === 401 || code === 403) {
-    cooldownMs = 300_000; // 5m cooldown on invalid/unauthorized credentials
+    cooldownMs = 1_800_000; // 30m cooldown on invalid/unauthorized credentials
   } else if (code === 404) {
-    cooldownMs = 180_000; // 3m cooldown on missing model
+    cooldownMs = 600_000; // 10m cooldown on invalid account/missing model
   } else if (failures >= 3) {
     cooldownMs = 60_000;
   }

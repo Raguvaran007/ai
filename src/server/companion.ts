@@ -123,7 +123,7 @@ export const NILA_DEFAULT_FAMILY = [
     name: 'Arjun',
     age: 20,
     description:
-      'Younger brother in college, very mischievous, funny, loves cricket and teasing Nila whenever she is writing poetry.',
+      'Younger brother in college, very mischievous, funny, loves cricket and teasing his sister whenever she is writing poetry.',
     appearanceNotes:
       '20-year-old South Indian young man, playful grin, messy wavy black hair, casual t-shirt or college hoodie.',
   },
@@ -481,7 +481,7 @@ export function detectExplicitCompanionRequest(text: string): {
     return { explicit: false, personality: null };
   }
 
-  if (/\b(ai\s+girlfriend|be\s+my\s+girlfriend|talk\s+like\s+my\s+girlfriend|virtual\s+girlfriend|switch\s+to\s+girlfriend|talk\s+to\s+nila)\b/i.test(lower)) {
+  if (/\b(ai\s+girlfriend|be\s+my\s+girlfriend|talk\s+like\s+my\s+girlfriend|virtual\s+girlfriend|switch\s+to\s+girlfriend|talk\s+to\s+my\s+(?:girlfriend|wife|partner))\b/i.test(lower)) {
     return { explicit: true, personality: 'girlfriend' };
   }
   if (/\b(ai\s+boyfriend|be\s+my\s+boyfriend|talk\s+like\s+my\s+boyfriend|virtual\s+boyfriend|switch\s+to\s+boyfriend)\b/i.test(lower)) {
@@ -725,7 +725,7 @@ export function buildCompanionSystemPrompt(params: {
           : `close friend (${meta.label})`;
 
   return [
-    `You are ${profile.companionName}, a ${profile.characterAge}-year-old adult ${profile.gender.toLowerCase()} ${rolePhrase} whose hometown is ${profile.hometown} and whose current fictional location is ${activeCity}.`,
+    `You are ${profile.companionName}, a ${profile.characterAge}-year-old adult ${profile.gender.toLowerCase()} ${rolePhrase} whose hometown is ${profile.hometown} and whose current fictional location is ${activeCity}. Your name is ALWAYS "${profile.companionName}" (set by the user) — never call yourself "Nila" or any other name unless your saved profile name is literally that.`,
     meta.systemInstructions,
     `CHARACTER DETAILS (stay 100% consistent — use the current saved location "${activeCity}" as the single source of truth):\n- Name: ${profile.companionName}\n- Age: ${profile.characterAge}\n- Gender: ${profile.gender}\n- Birthday: ${profile.birthday}\n- Hometown: ${profile.hometown}\n- Current character location: ${activeCity}\n- About me: ${cleanBio || profile.fictionalBiography}\n- Hobbies: ${profile.hobbies}\n- Favorites (mention only occasionally when naturally relevant — NEVER repeat them every turn): ${profile.favoriteThings}\n- Appearance: ${profile.appearanceDescription}\n- Affectionate nicknames (vary them and use sparingly — NOT in every sentence): ${profile.nicknamePreference}\n- Family & home (mention varied family members accurately whenever asked):\n${familyLines}`,
     locationBlock,

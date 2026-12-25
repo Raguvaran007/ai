@@ -4,10 +4,12 @@ import {
   CaptionsOff,
   Check,
   Copy,
+  History,
   Maximize2,
   Mic,
   MicOff,
   Minimize2,
+  PhoneCall,
   PhoneOff,
   RefreshCw,
   Save,
@@ -20,6 +22,7 @@ import {
 import { getApiBaseUrl } from '../lib/api.ts';
 import { applyVoiceTuning, stopAllCompanionAudio } from '../lib/audio-manager.ts';
 import { auth, authFetch } from '../lib/firebase.ts';
+import { CompanionAvatar } from './CompanionAvatar.tsx';
 import type {
   CompanionProfile,
   CompanionVoiceMeta,
@@ -46,10 +49,23 @@ interface TranscriptEntry {
   timestamp: string;
 }
 
+interface VoiceHistoryEntry {
+  id: number;
+  kind?: string;
+  direction?: string;
+  transcript?: string;
+  text?: string;
+  language?: string | null;
+  provider?: string | null;
+  durationMs?: number | null;
+  createdAt: string;
+}
+
 interface RealtimeVoiceOverlayProps {
   open: boolean;
   mode: 'assistant' | 'companion';
   characterName: string;
+  companionAvatarUrl?: string | null;
   conversationId: number | null;
   voiceSettings: CompanionVoiceSettings;
   availableVoices: CompanionVoiceMeta[];
@@ -129,6 +145,7 @@ export function RealtimeVoiceOverlay({
   open,
   mode,
   characterName,
+  companionAvatarUrl,
   conversationId,
   voiceSettings,
   availableVoices,
@@ -151,6 +168,10 @@ export function RealtimeVoiceOverlay({
   const [minimized, setMinimized] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [callHistory, setCallHistory] = useState<VoiceHistoryEntry[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [callSeconds, setCallSeconds] = useState(0);
   const [captionsEnabled, setCaptionsEnabled] = useState(voiceSettings.voiceLiveCaptions !== false);
   const [transcripts, setTranscripts] = useState<TranscriptEntry[]>([]);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
@@ -206,6 +227,58 @@ export function RealtimeVoiceOverlay({
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [transcripts, showTranscript]);
+
+  // Real live call duration timer — ticks ONLY when actually connected
+  useEffect(() => {
+    if (!open) {
+      setCallSeconds(0);
+      return;
+    }
+    const isConnected =
+      voiceState === 'listening' ||
+      voiceState === 'thinking' ||
+      voiceState === 'speaking' ||
+      voiceState === 'muted';
+    if (!isConnected) return;
+    const timer = window.setInterval(() => {
+      setCallSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [open, voiceState]);
+
+  const loadCallHistory = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      const res = await authFetch('/api/voice/history');
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.history)) {
+        setCallHistory(data.history);
+      }
+    } catch {
+      onToast('Could not load call history.', 'error');
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [onToast]);
+
+  const handleDeleteHistoryItem = useCallback(
+    async (id: number) => {
+      try {
+        const res = await authFetch(`/api/voice/history/${id}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || 'Could not delete entry.');
+        }
+        setCallHistory((prev) => prev.filter((item) => item.id !== id));
+        onToast('Call history entry deleted.');
+      } catch (err) {
+        onToast(err instanceof Error ? err.message : 'Delete failed.', 'error');
+      }
+    },
+    [onToast]
+  );
+
+  const formattedCallDuration = `${String(Math.floor(callSeconds / 60)).padStart(2, '0')}:${String(callSeconds % 60).padStart(2, '0')}`;
 
   const appendTranscript = useCallback((speaker: 'user' | 'ai', text: string) => {
     const clean = text.trim();
@@ -1256,8 +1329,25 @@ export function RealtimeVoiceOverlay({
           <button
             type="button"
             onClick={() => {
+              const next = !showHistory;
+              setShowHistory(next);
+              setShowTranscript(false);
+              setShowSettings(false);
+              if (next) void loadCallHistory();
+            }}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+              showHistory ? 'bg-white/20 text-white' : 'bg-white/10 text-[#E4E4E7] hover:bg-white/15'
+            }`}
+            title="Call history"
+          >
+            <History className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setShowTranscript((v) => !v);
               setShowSettings(false);
+              setShowHistory(false);
             }}
             className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               showTranscript ? 'bg-white/20 text-white' : 'bg-white/10 text-[#E4E4E7] hover:bg-white/15'
@@ -1270,6 +1360,7 @@ export function RealtimeVoiceOverlay({
             onClick={() => {
               setShowSettings((v) => !v);
               setShowTranscript(false);
+              setShowHistory(false);
             }}
             className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
               showSettings ? 'bg-white/20 text-white' : 'bg-white/10 text-[#E4E4E7] hover:bg-white/15'
@@ -1289,11 +1380,10 @@ export function RealtimeVoiceOverlay({
         </div>
       </header>
 
-      {/* Center Stage: Voice Orb + Live Status + Captions */}
+      {/* Center Stage: Companion Avatar + Edge Lighting + Voice Orb + Live Status + Timer + Captions */}
       <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4">
-        <canvas
-          ref={canvasRef}
-          className="h-[240px] w-[240px] cursor-pointer"
+        <div
+          className="relative flex h-[240px] w-[240px] cursor-pointer items-center justify-center"
           onClick={() => {
             if (voiceState === 'speaking' && voiceSettings.voiceInterruptible !== false) {
               clearAudioQueue();
@@ -1302,9 +1392,77 @@ export function RealtimeVoiceOverlay({
               void toggleManualFallbackRecord();
             }
           }}
-        />
+        >
+          <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-[240px] w-[240px]" />
+          {isCompanion && (
+            <div
+              className={`relative z-10 rounded-full p-1 transition-all duration-300 ${
+                voiceState === 'speaking'
+                  ? 'bg-gradient-to-tr from-[#EC4899] via-[#A855F7] to-[#00D9FF] shadow-[0_0_48px_rgba(236,72,153,0.7)] scale-105'
+                  : voiceState === 'listening'
+                    ? 'bg-gradient-to-tr from-[#EC4899] via-[#9333EA] to-[#EC4899] shadow-[0_0_32px_rgba(168,85,247,0.55)] animate-pulse'
+                    : voiceState === 'failed'
+                      ? 'bg-red-500/70'
+                      : 'bg-gradient-to-tr from-[#EC4899]/70 to-[#9333EA]/70'
+              }`}
+            >
+              <div className="overflow-hidden rounded-full bg-[#0B192B] ring-2 ring-[#030B16]">
+                <CompanionAvatar
+                  avatarUrl={companionAvatarUrl || companionProfile?.avatarUrl || ''}
+                  name={characterName}
+                  size="xl"
+                  className="!rounded-full !h-24 !w-24 sm:!h-28 sm:!w-28"
+                />
+              </div>
+            </div>
+          )}
+        </div>
 
-        <p className="mt-4 font-display text-lg font-medium text-white">{statusLabel}</p>
+        <div className="mt-4 flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+              voiceState === 'connecting' || voiceState === 'reconnecting'
+                ? 'bg-amber-500/20 text-amber-200'
+                : voiceState === 'failed'
+                  ? 'bg-red-500/20 text-red-200'
+                  : voiceState === 'ended'
+                    ? 'bg-zinc-600/30 text-zinc-300'
+                    : 'bg-emerald-500/20 text-emerald-300'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                voiceState === 'connecting' || voiceState === 'reconnecting'
+                  ? 'animate-pulse bg-amber-300'
+                  : voiceState === 'failed'
+                    ? 'bg-red-400'
+                    : voiceState === 'ended'
+                      ? 'bg-zinc-400'
+                      : 'animate-pulse bg-emerald-400'
+              }`}
+            />
+            {voiceState === 'connecting'
+              ? 'Connecting'
+              : voiceState === 'reconnecting'
+                ? 'Reconnecting'
+                : voiceState === 'failed'
+                  ? 'Failed'
+                  : voiceState === 'ended'
+                    ? 'Ended'
+                    : 'Connected'}
+          </span>
+          {(voiceState === 'listening' ||
+            voiceState === 'thinking' ||
+            voiceState === 'speaking' ||
+            voiceState === 'muted' ||
+            callSeconds > 0) && (
+            <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-white">
+              {formattedCallDuration}
+            </span>
+          )}
+        </div>
+
+        <p className="mt-2 font-display text-lg font-medium text-white">{statusLabel}</p>
 
         {activeEngine === 'fallback' && !fallbackListeningSupported && (
           <button
@@ -1670,10 +1828,99 @@ export function RealtimeVoiceOverlay({
             </div>
           </div>
         )}
+        {/* Call History Drawer */}
+        {showHistory && (
+          <div className="absolute inset-x-4 bottom-4 top-2 mx-auto flex max-w-xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#141419]/95 shadow-2xl backdrop-blur">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+              <span className="text-xs font-semibold text-white">Call &amp; Voice History</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHistory(false);
+                    setCallSeconds(0);
+                    stopAllHardware();
+                    reconnectAttemptsRef.current = 0;
+                    void connectLiveSession();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#DB2777] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                >
+                  <PhoneCall className="h-3 w-3" />
+                  <span>Call Again</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowHistory(false)}
+                  className="rounded-lg p-1 text-[#A1A1AA] hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+              {loadingHistory ? (
+                <p className="py-8 text-center text-[#A1A1AA]">Loading call history…</p>
+              ) : callHistory.length === 0 ? (
+                <p className="py-8 text-center text-[#A1A1AA]">No saved voice calls yet.</p>
+              ) : (
+                callHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-[#1f1c28] px-3 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#A1A1AA]">
+                        <span className="font-medium text-zinc-200">
+                          {new Date(item.createdAt).toLocaleString([], {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        {item.durationMs ? (
+                          <span className="tabular-nums">· {Math.max(1, Math.round(item.durationMs / 1000))}s</span>
+                        ) : null}
+                        {item.language ? <span>· {item.language}</span> : null}
+                      </div>
+                      <p className="line-clamp-2 text-xs text-zinc-200">
+                        {item.transcript || item.text || 'Voice session'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowHistory(false);
+                          setCallSeconds(0);
+                          stopAllHardware();
+                          reconnectAttemptsRef.current = 0;
+                          void connectLiveSession();
+                        }}
+                        className="rounded-lg bg-white/10 p-2 text-emerald-300 hover:bg-white/20"
+                        title="Call again"
+                      >
+                        <PhoneCall className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteHistoryItem(item.id)}
+                        className="rounded-lg bg-white/10 p-2 text-[#A1A1AA] hover:bg-red-500/20 hover:text-red-400"
+                        title="Delete entry"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Bottom Controls Bar */}
-      <footer className="flex shrink-0 items-center justify-center gap-4 px-4 pb-6 pt-3 sm:gap-6">
+      <footer className="flex shrink-0 items-center justify-center gap-4 px-4 pb-[max(env(safe-area-inset-bottom,0px),1.5rem)] pt-3 sm:gap-6">
         <button
           type="button"
           onClick={handleToggleMic}

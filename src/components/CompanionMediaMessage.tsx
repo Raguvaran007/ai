@@ -6,6 +6,7 @@ import {
   FileText,
   Heart,
   Loader2,
+  Maximize2,
   Music2,
   Pause,
   Play,
@@ -38,37 +39,90 @@ export function usePrivateMediaUrl(fileUrl: string | null | undefined) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [attemptKey, setAttemptKey] = useState(0);
+
+  const retry = () => setAttemptKey((k) => k + 1);
 
   useEffect(() => {
     if (!fileUrl) {
       setBlobUrl(null);
       setBlob(null);
+      setError(false);
+      setLoading(false);
       return;
     }
     let active = true;
     let created: string | null = null;
+    let timer: number | null = null;
     setError(false);
+    setLoading(true);
 
-    authFetch(fileUrl)
-      .then(async (res) => {
-        if (!res.ok) throw new Error('Media unavailable');
+    const load = async (attempt: number, forceRefresh: boolean) => {
+      try {
+        const res = await authFetch(
+          fileUrl,
+          { headers: { Accept: '*/*' } },
+          { forceRefresh }
+        );
+        if (!res.ok) {
+          const retryable =
+            res.status === 401 ||
+            res.status === 408 ||
+            res.status === 429 ||
+            res.status === 502 ||
+            res.status === 503 ||
+            res.status === 504;
+          if (retryable && attempt < 2 && active) {
+            const delayMs = attempt === 0 ? 400 : 1000;
+            timer = window.setTimeout(() => {
+              void load(attempt + 1, res.status === 401);
+            }, delayMs);
+            return;
+          }
+          throw new Error(`Media unavailable (${res.status})`);
+        }
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('text/html') || ct.includes('application/json')) {
+          throw new Error('Unexpected non-media response');
+        }
         const b = await res.blob();
+        if (!b || b.size === 0) {
+          throw new Error('Empty media response');
+        }
         if (!active) return;
+        if (created) URL.revokeObjectURL(created);
         created = URL.createObjectURL(b);
         setBlob(b);
         setBlobUrl(created);
-      })
-      .catch(() => {
-        if (active) setError(true);
-      });
+        setError(false);
+        setLoading(false);
+      } catch {
+        if (!active) return;
+        if (attempt < 2) {
+          const delayMs = attempt === 0 ? 450 : 1100;
+          timer = window.setTimeout(() => {
+            void load(attempt + 1, attempt === 1);
+          }, delayMs);
+          return;
+        }
+        setBlobUrl(null);
+        setBlob(null);
+        setError(true);
+        setLoading(false);
+      }
+    };
+
+    void load(0, false);
 
     return () => {
       active = false;
+      if (timer !== null) window.clearTimeout(timer);
       if (created) URL.revokeObjectURL(created);
     };
-  }, [fileUrl]);
+  }, [fileUrl, attemptKey]);
 
-  return { blobUrl, blob, error };
+  return { blobUrl, blob, error, loading, retry };
 }
 
 const WAVE_BARS = [28, 52, 76, 40, 88, 62, 34, 70, 94, 48, 66, 82, 36, 58, 90, 44, 72, 32, 60, 46, 80, 54, 38, 64];
@@ -796,7 +850,7 @@ export function CompanionImageLightbox({
   onItemCreated?: (item: CompanionGalleryItem) => void;
   onToast?: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob } = usePrivateMediaUrl(item.fileUrl);
+  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
   const [scale, setScale] = useState(1);
   const [localFav, setLocalFav] = useState(Boolean(item.isFavorite));
   const [editOpen, setEditOpen] = useState(false);
@@ -894,7 +948,7 @@ export function CompanionImageLightbox({
 
   const handleSave = async (share: boolean) => {
     if (!blob) return;
-    const ext = item.mimeType.includes('png') ? 'png' : item.mimeType.includes('webp') ? 'webp' : 'jpg';
+    const ext = getMediaFileExtension(item.mimeType, item.mediaType);
     try {
       await saveAndShareBlob({
         blob,
@@ -902,11 +956,14 @@ export function CompanionImageLightbox({
         title: item.title,
         share,
       });
-      onToast?.(share ? 'Opened share sheet.' : 'Image saved.');
+      onToast?.(share ? 'Opened share sheet.' : item.mediaType === 'video' ? 'Video saved.' : 'Image saved.');
     } catch {
-      onToast?.('Could not save image.', 'error');
+      onToast?.('Could not save file.', 'error');
     }
   };
+
+  const isVideo = item.mediaType === 'video' || item.mimeType.startsWith('video/');
+  const isGif = item.mimeType === 'image/gif';
 
   return (
     <div
@@ -930,22 +987,26 @@ export function CompanionImageLightbox({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            title="Zoom out"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setScale((s) => Math.min(3.5, Number((s + 0.5).toFixed(1))))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            title="Zoom in"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </button>
+          {!isVideo && (
+            <>
+              <button
+                type="button"
+                onClick={() => setScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))))}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                title="Zoom out"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setScale((s) => Math.min(3.5, Number((s + 0.5).toFixed(1))))}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                title="Zoom in"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={handleToggleFav}
@@ -954,7 +1015,7 @@ export function CompanionImageLightbox({
           >
             <Heart className={`h-4 w-4 ${localFav ? 'fill-[#F472B6] text-[#F472B6]' : ''}`} />
           </button>
-          {item.isFictional && (
+          {item.isFictional && !isVideo && !isGif && (
             <>
               <button
                 type="button"
@@ -1009,12 +1070,35 @@ export function CompanionImageLightbox({
         onClick={(e) => e.stopPropagation()}
       >
         {blobUrl ? (
-          <img
-            src={blobUrl}
-            alt={item.title}
-            style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
-            className="max-h-full max-w-full rounded-xl object-contain transition-transform duration-150"
-          />
+          isVideo ? (
+            <video
+              src={blobUrl}
+              controls
+              playsInline
+              autoPlay
+              loop
+              className="max-h-full max-w-full rounded-xl bg-black object-contain"
+            />
+          ) : (
+            <img
+              src={blobUrl}
+              alt={item.title}
+              style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
+              className="max-h-full max-w-full rounded-xl object-contain transition-transform duration-150"
+            />
+          )
+        ) : error ? (
+          <div className="flex flex-col items-center gap-2 text-xs text-[#A1A1AA]">
+            <p>Media file is currently unavailable.</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/20"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>Retry</span>
+            </button>
+          </div>
         ) : (
           <p className="text-xs text-[#A1A1AA]">Loading full-size preview…</p>
         )}
@@ -1050,6 +1134,18 @@ export function CompanionImageLightbox({
   );
 }
 
+function getMediaFileExtension(mimeType: string, mediaType: CompanionGalleryItem['mediaType']): string {
+  const m = (mimeType || '').toLowerCase();
+  if (m.includes('gif')) return 'gif';
+  if (m.includes('png')) return 'png';
+  if (m.includes('webp')) return 'webp';
+  if (m.includes('webm')) return 'webm';
+  if (m.includes('quicktime') || m.includes('mov')) return 'mov';
+  if (m.includes('mp4')) return 'mp4';
+  if (mediaType === 'video') return 'mp4';
+  return 'jpg';
+}
+
 function ImageTile({
   item,
   onOpen,
@@ -1061,12 +1157,13 @@ function ImageTile({
   onToggleFavorite: (item: CompanionGalleryItem) => void;
   onToast?: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob, error } = usePrivateMediaUrl(item.fileUrl);
+  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
+  const isGif = (item.mimeType || '').toLowerCase() === 'image/gif';
 
   const handleQuickDownload = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!blob) return;
-    const ext = item.mimeType.includes('png') ? 'png' : item.mimeType.includes('webp') ? 'webp' : 'jpg';
+    const ext = getMediaFileExtension(item.mimeType, item.mediaType);
     try {
       await saveAndShareBlob({
         blob,
@@ -1074,7 +1171,7 @@ function ImageTile({
         title: item.title,
         share: false,
       });
-      onToast?.('Image saved.');
+      onToast?.(isGif ? 'GIF saved.' : 'Image saved.');
     } catch {
       onToast?.('Could not save image.', 'error');
     }
@@ -1091,15 +1188,35 @@ function ImageTile({
       className="group relative cursor-pointer overflow-hidden rounded-xl border border-[#F472B6]/15 bg-[#1e1b24] text-left"
     >
       {blobUrl ? (
-        <img
-          src={blobUrl}
-          alt={item.title}
-          className="max-h-72 w-full bg-black/50 object-contain transition-transform duration-200 group-hover:scale-[1.01]"
-        />
-      ) : (
-        <div className="flex h-44 w-full items-center justify-center text-[11px] text-[#A1A1AA]">
-          {error ? 'Unavailable' : 'Loading…'}
+        <div className="flex w-full items-center justify-center bg-black/50">
+          <img
+            src={blobUrl}
+            alt={item.title}
+            className="h-auto max-h-[26rem] w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+          />
         </div>
+      ) : (
+        <div className="flex h-44 w-full flex-col items-center justify-center gap-2 px-3 text-center text-[11px] text-[#A1A1AA]">
+          <span>{error ? 'Unavailable' : 'Loading…'}</span>
+          {error && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                retry();
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/20"
+            >
+              <RefreshCw className="h-2.5 w-2.5" />
+              <span>Retry</span>
+            </button>
+          )}
+        </div>
+      )}
+      {isGif && (
+        <span className="absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[#F472B6] backdrop-blur-sm">
+          GIF
+        </span>
       )}
       <div className="absolute right-2 top-2 flex items-center gap-1 opacity-90 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
         <button
@@ -1118,7 +1235,7 @@ function ImageTile({
             type="button"
             onClick={handleQuickDownload}
             className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm hover:bg-black/85"
-            title="Download photo"
+            title={isGif ? 'Download GIF' : 'Download photo'}
           >
             <Download className="h-3.5 w-3.5" />
           </button>
@@ -1127,8 +1244,111 @@ function ImageTile({
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pb-2 pt-5">
         <p className="truncate text-[11px] font-medium text-white">{item.title}</p>
         <p className="truncate text-[9px] text-white/75">
-          {item.attribution || (item.isFictional ? 'Saved in Private Gallery · Tap for edit & actions' : item.provider)}
+          {item.attribution ||
+            (isGif
+              ? 'Animated GIF · Saved in Private Gallery'
+              : item.isFictional
+                ? 'Saved in Private Gallery · Tap for edit & actions'
+                : item.provider)}
         </p>
+      </div>
+    </div>
+  );
+}
+
+function VideoTile({
+  item,
+  onOpen,
+  onToggleFavorite,
+  onToast,
+}: {
+  item: CompanionGalleryItem;
+  onOpen: (item: CompanionGalleryItem) => void;
+  onToggleFavorite: (item: CompanionGalleryItem) => void;
+  onToast?: (msg: string, kind?: 'info' | 'error') => void;
+}) {
+  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
+
+  const handleQuickDownload = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!blob) return;
+    const ext = getMediaFileExtension(item.mimeType, 'video');
+    try {
+      await saveAndShareBlob({
+        blob,
+        filename: `${item.title.replace(/\s+/g, '_')}.${ext}`,
+        title: item.title,
+        share: false,
+      });
+      onToast?.('Video saved.');
+    } catch {
+      onToast?.('Could not save video.', 'error');
+    }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#F472B6]/20 bg-[#1e1b24]">
+      <div className="relative bg-black">
+        {blobUrl ? (
+          <video
+            src={blobUrl}
+            controls
+            playsInline
+            preload="metadata"
+            className="mx-auto h-auto max-h-[26rem] w-auto max-w-full bg-black object-contain"
+          />
+        ) : (
+          <div className="flex h-44 w-full flex-col items-center justify-center gap-2 px-3 text-center text-[11px] text-[#A1A1AA]">
+            <span>{error ? 'Video unavailable' : 'Loading video…'}</span>
+            {error && (
+              <button
+                type="button"
+                onClick={retry}
+                className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/20"
+              >
+                <RefreshCw className="h-2.5 w-2.5" />
+                <span>Retry</span>
+              </button>
+            )}
+          </div>
+        )}
+        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[#F472B6] backdrop-blur-sm">
+          VIDEO
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium text-white">{item.title}</p>
+          <p className="truncate text-[9px] text-[#A1A1AA]">Saved video · Tap fullscreen to expand</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onToggleFavorite(item)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+            title={item.isFavorite ? 'Remove favorite' : 'Favorite'}
+          >
+            <Heart className={`h-3.5 w-3.5 ${item.isFavorite ? 'fill-[#F472B6] text-[#F472B6]' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpen(item)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+            title="Fullscreen preview"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+          {blob && (
+            <button
+              type="button"
+              onClick={handleQuickDownload}
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+              title="Download video"
+            >
+              <Download className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1190,6 +1410,7 @@ export function CompanionMediaMessage({
   };
 
   const images = localItems.filter((i) => i.mediaType === 'image');
+  const videos = localItems.filter((i) => i.mediaType === 'video');
   const audios = localItems.filter((i) => i.mediaType === 'audio' && i.source !== 'shared_song');
   const sharedSongs: CompanionSongTrack[] =
     songs && songs.length > 0
@@ -1204,6 +1425,20 @@ export function CompanionMediaMessage({
         <div className={`grid gap-2 ${images.length === 1 ? 'grid-cols-1 max-w-sm' : 'grid-cols-2 sm:grid-cols-3'}`}>
           {images.map((item) => (
             <ImageTile
+              key={item.id}
+              item={item}
+              onOpen={setPreviewItem}
+              onToggleFavorite={handleToggleFavorite}
+              onToast={onToast}
+            />
+          ))}
+        </div>
+      )}
+
+      {videos.length > 0 && (
+        <div className="space-y-2 max-w-md">
+          {videos.map((item) => (
+            <VideoTile
               key={item.id}
               item={item}
               onOpen={setPreviewItem}

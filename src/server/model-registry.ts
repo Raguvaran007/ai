@@ -2,6 +2,11 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { modelProfileOverrides } from '../db/schema.ts';
 import { FAST_MODEL_ID, ai } from './ai-client.ts';
+import {
+  getValidCloudflareImageCreds,
+  getValidHfImageToken,
+  getValidTogetherApiKey,
+} from './credential-check.ts';
 
 export type ProfileAvailability =
   | 'available'
@@ -79,16 +84,9 @@ export function getDiscoveredGeminiImageModels(): string[] {
 
 export function getMissingImageConfiguration(): string[] {
   const hasCustomUrl = Boolean(process.env.IMAGE_PROVIDER_URL?.trim());
-  const hasHf = Boolean(
-    (
-      process.env.IMAGE_PROVIDER_API_KEY ||
-      process.env.HF_TOKEN ||
-      process.env.HUGGINGFACE_API_KEY ||
-      process.env.HUGGING_FACE_HUB_TOKEN
-    )?.trim()
-  );
-  const hasCf = Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim());
-  const hasTogether = Boolean(process.env.TOGETHER_API_KEY?.trim());
+  const hasHf = Boolean(getValidHfImageToken());
+  const hasCf = Boolean(getValidCloudflareImageCreds());
+  const hasTogether = Boolean(getValidTogetherApiKey());
   const paidEnabled = process.env.ENABLE_PAID_IMAGE_MODELS === 'true';
 
   const hasPollinationsKey = Boolean(process.env.POLLINATIONS_API_KEY?.trim());
@@ -121,15 +119,11 @@ export function getMissingImageConfiguration(): string[] {
 export function getImageProviderCandidates(): ImageProviderCandidate[] {
   const candidates: ImageProviderCandidate[] = [];
   const customUrl = (process.env.IMAGE_PROVIDER_URL?.trim() || '').replace(/\/+$/, '');
-  const hfToken =
-    process.env.IMAGE_PROVIDER_API_KEY?.trim() ||
-    process.env.HF_TOKEN?.trim() ||
-    process.env.HUGGINGFACE_API_KEY?.trim() ||
-    process.env.HUGGING_FACE_HUB_TOKEN?.trim() ||
-    '';
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim() || '';
-  const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || '';
-  const togetherKey = process.env.TOGETHER_API_KEY?.trim() || '';
+  const hfToken = getValidHfImageToken();
+  const cfCreds = getValidCloudflareImageCreds();
+  const cfToken = cfCreds?.apiToken || '';
+  const cfAccount = cfCreds?.accountId || '';
+  const togetherKey = getValidTogetherApiKey();
   const customModel = process.env.IMAGE_PROVIDER_MODEL?.trim() || '';
   const lowerUrl = customUrl.toLowerCase();
 

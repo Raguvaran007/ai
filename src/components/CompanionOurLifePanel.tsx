@@ -265,7 +265,7 @@ export function CompanionOurLifePanel({
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[#030B16] px-3 py-4 text-[#F1F5F9] sm:px-6 sm:py-6">
+    <div className="h-full overflow-y-auto bg-[#030B16] px-3 pt-4 pb-24 text-[#F1F5F9] sm:px-6 sm:pt-6 md:pb-6">
       <div className="mx-auto max-w-5xl space-y-4">
         {/* Sticky Top Summary */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#235475] bg-[#0B192B] p-4">

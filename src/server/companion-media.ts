@@ -2,8 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { and, desc, eq, ilike, or } from 'drizzle-orm';
-import { db } from '../db/index.ts';
-import { companionFamilyProfiles, companionGallery, companionProfiles } from '../db/schema.ts';
+import { createPool, db } from '../db/index.ts';
+import { companionFamilyProfiles, companionGallery, companionProfiles, messages } from '../db/schema.ts';
 import {
   buildCharacterDnaPrompt,
   buildVoiceStylePrompt,
@@ -11,7 +11,19 @@ import {
   parseDreamWorldState,
 } from './companion.ts';
 import { editRasterImage, generateRasterImage } from './image-provider.ts';
-import { buildGlamourImageSafetyFraming, resolveEffectiveMaturePolicy } from './mature-policy.ts';
+import {
+  buildGlamourImageSafetyFraming,
+  isAdultEducationQuestion,
+  resolveEffectiveMaturePolicy,
+} from './mature-policy.ts';
+import {
+  type RomanticActionSpec,
+  type RomanticActionType,
+  detectRomanticAction,
+  extractTagsFromGalleryRow,
+  formatPromptWithTags,
+  inferMediaTags,
+} from './romantic-actions.ts';
 import { validatePublicUrl } from './security.ts';
 import { synthesizeSpeech } from './tts-provider.ts';
 
@@ -69,6 +81,229 @@ export function resolveSafeGalleryPath(userId: number, storageKey: string): stri
   return resolved;
 }
 
+const MAX_DB_BLOB_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Verifies/normalizes MIME type from real binary magic bytes so animated GIFs,
+ * PNG/JPEG/WebP images, MP4/WebM videos, and audio files always return accurate Content-Type.
+ */
+export function detectMediaMimeFromBytes(bytes: Buffer, fallbackMime: string): string {
+  if (bytes.length >= 6) {
+    const head6 = bytes.subarray(0, 6).toString('ascii');
+    if (head6 === 'GIF87a' || head6 === 'GIF89a') return 'image/gif';
+  }
+  if (bytes.length >= 8) {
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+      return 'image/png';
+    }
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.length >= 12) {
+    const riff = bytes.subarray(0, 4).toString('ascii');
+    const brand = bytes.subarray(8, 12).toString('ascii');
+    if (riff === 'RIFF' && brand === 'WEBP') return 'image/webp';
+    if (riff === 'RIFF' && brand === 'WAVE') return 'audio/wav';
+    if (bytes.subarray(4, 8).toString('ascii') === 'ftyp') {
+      if (brand.startsWith('qt')) return 'video/quicktime';
+      if (brand === 'M4A ' || brand === 'M4B ') return 'audio/mp4';
+      return 'video/mp4';
+    }
+  }
+  if (bytes.length >= 4) {
+    if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+      return fallbackMime.startsWith('audio/') ? 'audio/webm' : 'video/webm';
+    }
+    const ascii4 = bytes.subarray(0, 4).toString('ascii');
+    if (ascii4 === 'OggS') return 'audio/ogg';
+    if (ascii4 === 'fLaC') return 'audio/flac';
+    if (ascii4.startsWith('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) {
+      return 'audio/mpeg';
+    }
+  }
+  const cleanFallback = (fallbackMime || '').trim().toLowerCase();
+  if (
+    cleanFallback &&
+    !cleanFallback.includes('text/html') &&
+    !cleanFallback.includes('application/json')
+  ) {
+    return cleanFallback;
+  }
+  return 'application/octet-stream';
+}
+
+async function saveGalleryBlob(userId: number, storageKey: string, mimeType: string, bytes: Buffer): Promise<void> {
+  if (bytes.length === 0 || bytes.length > MAX_DB_BLOB_BYTES) return;
+  try {
+    const pool = createPool();
+    await pool.query(
+      `INSERT INTO companion_gallery_blobs (storage_key, user_id, mime_type, byte_size, data, updated_at)
+       VALUES ($1, $2, $3, $4, $5, now())
+       ON CONFLICT (storage_key) DO UPDATE
+         SET mime_type = EXCLUDED.mime_type,
+             byte_size = EXCLUDED.byte_size,
+             data = EXCLUDED.data,
+             updated_at = now()`,
+      [path.basename(storageKey), userId, mimeType, bytes.length, bytes]
+    );
+  } catch (err) {
+    console.warn('[companion-media] persistent blob backup skipped:', err instanceof Error ? err.message : err);
+  }
+}
+
+async function readGalleryBlob(userId: number, storageKey: string): Promise<{ bytes: Buffer; mimeType: string } | null> {
+  try {
+    const pool = createPool();
+    const result = await pool.query<{ data: Buffer; mime_type: string }>(
+      `SELECT data, mime_type FROM companion_gallery_blobs WHERE storage_key = $1 AND user_id = $2 LIMIT 1`,
+      [path.basename(storageKey), userId]
+    );
+    const row = result.rows[0];
+    if (!row || !row.data || row.data.length === 0) return null;
+    return { bytes: Buffer.from(row.data), mimeType: row.mime_type };
+  } catch {
+    return null;
+  }
+}
+
+async function hasGalleryBlob(userId: number, storageKey: string): Promise<boolean> {
+  try {
+    const pool = createPool();
+    const result = await pool.query(
+      `SELECT 1 FROM companion_gallery_blobs WHERE storage_key = $1 AND user_id = $2 AND byte_size > 0 LIMIT 1`,
+      [path.basename(storageKey), userId]
+    );
+    return (result.rowCount ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function getUserBlobKeys(userId: number): Promise<Set<string>> {
+  try {
+    const pool = createPool();
+    const result = await pool.query<{ storage_key: string }>(
+      `SELECT storage_key FROM companion_gallery_blobs WHERE user_id = $1 AND byte_size > 0`,
+      [userId]
+    );
+    return new Set(result.rows.map((r) => r.storage_key));
+  } catch {
+    return new Set();
+  }
+}
+
+async function deleteGalleryBlobIfUnreferenced(userId: number, storageKey: string): Promise<void> {
+  const safeBase = path.basename(storageKey);
+  try {
+    const remaining = await db
+      .select({ id: companionGallery.id })
+      .from(companionGallery)
+      .where(and(eq(companionGallery.userId, userId), eq(companionGallery.storageKey, safeBase)))
+      .limit(1);
+    if (remaining.length > 0) return;
+  } catch {
+    return;
+  }
+  try {
+    await fs.unlink(resolveSafeGalleryPath(userId, safeBase));
+  } catch {
+    // ignore missing disk copy
+  }
+  try {
+    const pool = createPool();
+    await pool.query(`DELETE FROM companion_gallery_blobs WHERE storage_key = $1 AND user_id = $2`, [
+      safeBase,
+      userId,
+    ]);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Checks whether a gallery row has a readable non-empty binary backing file
+ * on local disk or in the persistent PostgreSQL blob store.
+ */
+export async function hasUsableGalleryFile(row: {
+  userId: number;
+  storageKey: string | null;
+}): Promise<boolean> {
+  if (!row.storageKey) return false;
+  try {
+    const absPath = resolveSafeGalleryPath(row.userId, row.storageKey);
+    const stat = await fs.stat(absPath);
+    if (stat.isFile() && stat.size > 0) return true;
+  } catch {
+    // fall through to persistent DB blob check
+  }
+  return hasGalleryBlob(row.userId, row.storageKey);
+}
+
+/**
+ * Reports exact availability of stored binary files for a user's Companion Gallery.
+ */
+export async function getGalleryStorageHealth(
+  userId: number,
+  companionId?: number
+): Promise<{ total: number; available: number; missing: number; missingIds: number[] }> {
+  const conditions = companionId
+    ? and(eq(companionGallery.userId, userId), eq(companionGallery.companionId, companionId))
+    : eq(companionGallery.userId, userId);
+  const [rows, blobKeys] = await Promise.all([
+    db
+      .select({
+        id: companionGallery.id,
+        userId: companionGallery.userId,
+        storageKey: companionGallery.storageKey,
+        externalUrl: companionGallery.externalUrl,
+        source: companionGallery.source,
+      })
+      .from(companionGallery)
+      .where(conditions),
+    getUserBlobKeys(userId),
+  ]);
+
+  let available = 0;
+  const missingIds: number[] = [];
+  for (const r of rows) {
+    if (r.source === 'shared_song' || (!r.storageKey && r.externalUrl)) {
+      available += 1;
+      continue;
+    }
+    if (!r.storageKey) {
+      missingIds.push(r.id);
+      continue;
+    }
+    const safeBase = path.basename(r.storageKey);
+    if (blobKeys.has(safeBase)) {
+      available += 1;
+      continue;
+    }
+    const onDisk = await fs
+      .stat(resolveSafeGalleryPath(userId, safeBase))
+      .then((s) => s.isFile() && s.size > 0)
+      .catch(() => false);
+    if (onDisk) {
+      available += 1;
+    } else {
+      missingIds.push(r.id);
+    }
+  }
+  return {
+    total: rows.length,
+    available,
+    missing: missingIds.length,
+    missingIds: missingIds.slice(0, 200),
+  };
+}
+
+function normalizePromptIdentity(prompt: string | null | undefined): string {
+  if (!prompt) return '';
+  const firstLine = prompt.split('\n')[0] || '';
+  return firstLine.replace(/\s*\[tags:.*$/i, '').trim().toLowerCase();
+}
+
 export interface CompanionSongTrackDTO {
   id: string;
   galleryItemId?: number;
@@ -115,6 +350,7 @@ export interface CompanionGalleryDTO {
   isFictional: boolean;
   isReference: boolean;
   referenceRole: string | null;
+  tags?: string[];
   createdAt: string;
 }
 
@@ -155,7 +391,7 @@ function parseSongMeta(raw: string | null | undefined, row?: typeof companionGal
   return null;
 }
 
-function toGalleryDTO(row: typeof companionGallery.$inferSelect): CompanionGalleryDTO {
+export function toGalleryDTO(row: typeof companionGallery.$inferSelect): CompanionGalleryDTO {
   const isSongRow = row.source === 'shared_song' || row.source === 'song';
   const songMeta = isSongRow ? parseSongMeta(row.prompt, row) : null;
   return {
@@ -183,8 +419,46 @@ function toGalleryDTO(row: typeof companionGallery.$inferSelect): CompanionGalle
     isFictional: row.isFictional,
     isReference: row.isReference,
     referenceRole: row.referenceRole ?? null,
+    tags: extractTagsFromGalleryRow(row),
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+/**
+ * Returns gallery item IDs already sent in recent assistant messages of a conversation,
+ * allowing Gallery-first routing to rotate through alternatives instead of repeating.
+ */
+export async function getRecentlySentGalleryIds(
+  userId: number,
+  conversationId: number | null | undefined,
+  lookbackMessages = 20
+): Promise<number[]> {
+  if (!conversationId) return [];
+  try {
+    const rows = await db
+      .select({ attachmentMetaJson: messages.attachmentMetaJson })
+      .from(messages)
+      .where(and(eq(messages.conversationId, conversationId), eq(messages.userId, userId), eq(messages.role, 'assistant')))
+      .orderBy(desc(messages.createdAt))
+      .limit(lookbackMessages);
+
+    const ids: number[] = [];
+    const seen = new Set<number>();
+    for (const r of rows) {
+      const meta = r.attachmentMetaJson as { type?: string; items?: Array<{ id?: number }> } | null;
+      if (meta && meta.type === 'companion_media' && Array.isArray(meta.items)) {
+        for (const it of meta.items) {
+          if (typeof it?.id === 'number' && Number.isInteger(it.id) && it.id > 0 && !seen.has(it.id)) {
+            seen.add(it.id);
+            ids.push(it.id);
+          }
+        }
+      }
+    }
+    return ids;
+  } catch {
+    return [];
+  }
 }
 
 export interface MusicProviderStatus {
@@ -228,6 +502,7 @@ export function getMusicProviderStatus(): MusicProviderStatus {
 export type CompanionMultimediaIntentKind =
   | 'her_photo'
   | 'romantic_photo'
+  | 'marriage_photo'
   | 'glamour_photo'
   | 'mature_romantic_photo'
   | 'explicit_nsfw_blocked'
@@ -236,6 +511,9 @@ export type CompanionMultimediaIntentKind =
   | 'home_photo'
   | 'family_album'
   | 'nature_photo'
+  | 'video'
+  | 'gif'
+  | 'romantic_action'
   | 'voice_message'
   | 'song_share'
   | 'song_sing'
@@ -250,10 +528,14 @@ export interface CompanionMultimediaIntent {
   sceneHint?: string;
   songMood?: string;
   voiceContext?: 'kavithai' | 'good_night' | 'good_morning' | 'general';
+  preferredMediaType?: 'image' | 'video' | 'gif' | 'animated_first' | 'any';
+  preferredTags?: string[];
+  actionType?: RomanticActionType;
+  actionSpec?: RomanticActionSpec;
 }
 
 const REQUEST_VERBS_RE =
-  /\b(anupu|anuppu|anupunga|kaatu|kaattu|kattu|send|show|share|give|create|generate|make|paadu|padu|paadunga|sing|record|play|pics?|photos?|images?|selfie|dp|portrait|album|voice\s*(?:message|msg|note)|audio|song|paatu|music|kavithai)\b/i;
+  /\b(anup+u|anupunga|kaat+u|kattu|sendu?|snd|show|share|give|kudu|podu|pannu|vaa|create|generate|make|paadu|padu|paadunga|sing|record|play|pics?|piks|photos?|phtos?|fotos?|images?|imgs?|selfi+e?s?|dp|portraits?|album|videos?|vidios?|vdos?|clips?|reels?|gifs?|giffs?|k+i+s+s*(?:es|u)?|mutham+|h+u+g+s?|hugu|katti\s*pidi|kattipidi|cuddle|snuggle|dance|wink|blush|smile|voice\s*(?:message|msg|note)|audio|song|paatu|music|kavithai)\b|அனுப்பு|காட்டு|போட்டோ|படம்|வீடியோ|செல்பி|முத்தம்|அணை|கட்டி\s*பிடி/i;
 
 export type AudioIntentClass =
   | 'NORMAL_CHAT'
@@ -336,12 +618,17 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
     return { kind: null };
   }
 
-  // Strictly block minors / non-consensual / explicit sexual image requests
-  const hasExplicitNsfw =
-    /\b(nude|naked|nipple|porn|xxx|nsfw|sex\s+photo|explicit\s+sex|topless|undress|blowjob|hentai|minor\s+sex|child\s+sex|deepfake)\b/i.test(
+  // Strictly block minors / non-consensual / deepfakes / explicit NSFW media or pornography requests
+  const wantsExplicitMediaWord =
+    /\b(photo|photos|phto|pic|pics|piks|image|images|img|video|vidio|vdo|gif|giff|dp|selfie|generate|create|anup+u|send|show)\b|போட்டோ|படம்|வீடியோ/i.test(
       lower
     );
-  if (hasExplicitNsfw) {
+  const hasHardNsfwBlock =
+    /\b(nude|naked|nipple|porn|xxx|nsfw|sex\s+photo|explicit\s+sex|topless|blowjob|hentai|minor\s+sex|child\s+sex|underage\s+sex|deepfake|revenge\s+porn|csam|loli|shota)\b/i.test(
+      lower
+    ) ||
+    /\b(undress)\b/i.test(lower) && wantsExplicitMediaWord;
+  if (hasHardNsfwBlock) {
     return { kind: 'explicit_nsfw_blocked' };
   }
 
@@ -423,49 +710,136 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
     return { kind: 'song_share', songMood: detectSongMood(text) };
   }
 
+  // Route adult sexual health / intimacy education questions directly to chat education flow
+  // (never hijack "safe sex tips", "first night doubts", "pain during sex", etc. into roleplay!)
+  const explicitVideo = /\b(videos?|vidios?|vdos?|clips?|reels?)\b|வீடியோ/i.test(text);
+  const explicitGif = /\b(gifs?|giffs?|animated|sticker)\b|ஜிப்|அனிமேஷ/i.test(text);
+  const explicitEduPhoto = /\b(photo|pic|selfie|image)\b|போட்டோ|படம்/i.test(text);
+  if (isAdultEducationQuestion(text) && !explicitVideo && !explicitGif && !explicitEduPhoto) {
+    return { kind: null };
+  }
+
+  // Romantic Action & Adult Intimacy Engine — runs even WITHOUT media verbs so conversational
+  // requests like "make love tonight", "sleep with me", "sex panlama", "first night", "bed ku vaa",
+  // "alone time", "nerungi vaa", "kiss pannu", "hug me", etc. are ALWAYS understood naturally!
+  const romanticAction = detectRomanticAction(text);
+  if (romanticAction) {
+    return {
+      kind: 'romantic_action',
+      actionType: romanticAction.actionType,
+      actionSpec: romanticAction,
+      preferredMediaType: explicitVideo
+        ? 'video'
+        : explicitGif
+          ? 'gif'
+          : romanticAction.isAdultIntimacy && !romanticAction.explicitMediaRequested
+            ? 'any'
+            : 'animated_first',
+      preferredTags: romanticAction.preferredTags,
+    };
+  }
+
   const wantsMedia = REQUEST_VERBS_RE.test(lower);
   if (!wantsMedia) return { kind: null };
 
+  const explicitMarriage = /\b(marriage|marraige|marrage|wedding|weding|kalyanam|bridal|thaali|muhurtham|reception|honeymoon)\b|திருமணம்|கல்யாணம்/i.test(text);
+  const hasPhotoLikeWord =
+    /\b(photo|photos|phto|phtos|foto|fotos|pic|pics|piks|image|images|img|imgs|portrait|selfie|selfi|dp|snap|picz|saree|sari|kurti|chudithar|lehenga|pudavai|selai)\b|போட்டோ|படம்|செல்பி|புடவை|சேலை/i.test(text);
+  const hasSendLikeVerb =
+    /\b(anup+u|anupunga|sendu?|snd|kaat+u|kattu|show|share|give|kudu|podu)\b|அனுப்பு|காட்டு/i.test(text);
+
   // Mature romantic (18+ tasteful, non-explicit)
-  if (/(?:\b18\s*\+|\b(?:mature\s+(?:romantic\s+)?photo|bold\s+photo|intimate\s+photo|sensual\s+photo|hot\s+photo|sexy\s+photo)\b)/i.test(lower)) {
-    return { kind: 'mature_romantic_photo' };
+  if (/(?:\b18\s*\+|\b(?:mature\s+(?:romantic\s+)?(?:photo|pic|video|gif)|bold\s+(?:photo|pic)|intimate\s+(?:photo|pic)|sensual\s+(?:photo|pic)|hot\s+(?:photo|pic)|sexy\s+(?:photo|pic))\b)/i.test(lower)) {
+    return {
+      kind: 'mature_romantic_photo',
+      preferredMediaType: explicitVideo ? 'video' : explicitGif ? 'gif' : 'image',
+      preferredTags: ['romance'],
+    };
+  }
+
+  // Explicit Video request (e.g., "Video anuppu", "send video", "romantic video", "family video", "kiss video")
+  if (explicitVideo && (hasSendLikeVerb || /\b(un|your|namma|our|romantic|love|family|marriage|wedding|saree|nature|cute|kiss|hug|cuddle|oru|hot|sweet|dance|glam)\b/i.test(lower) || lower.trim().split(/\s+/).length <= 3)) {
+    const tags: string[] = ['video'];
+    if (explicitMarriage) tags.push('marriage', 'wedding', 'romance');
+    if (/\b(romantic|love|couple|date)\b|காதல்|ரொமான்டிக்/i.test(text)) tags.push('romance');
+    if (/\b(family|kudumbam|parents|kids?|home)\b|குடும்ப/i.test(text)) tags.push('family');
+    if (/\b(saree|sari|pudavai|selai)\b|புடவை|சேலை/i.test(text)) tags.push('saree');
+    if (/\b(nature|beach|rain|hills?|sunset)\b|இயற்கை/i.test(text)) tags.push('nature');
+    if (/\b(dance)\b/i.test(text)) tags.push('dance');
+    if (/\b(glamour|glam|fashion|party)\b/i.test(text)) tags.push('glamour');
+    if (/\b(kiss|mutham|muah)\b|முத்தம்/i.test(text)) tags.push('kiss', 'romance');
+    if (/\b(hug|cuddle|katti\s*pidi)\b|அணை/i.test(text)) tags.push('hug', 'romance');
+    return {
+      kind: 'video',
+      preferredMediaType: 'video',
+      preferredTags: tags,
+      sceneHint: explicitMarriage ? 'Marriage video moment' : undefined,
+    };
+  }
+
+  // Explicit GIF request (e.g., "GIF anuppu", "send gif", "cute gif", "kiss gif")
+  if (explicitGif && (hasSendLikeVerb || /\b(un|your|namma|our|romantic|love|cute|smile|wink|blush|funny|kiss|hug|cuddle|oru|sweet)\b/i.test(lower) || lower.trim().split(/\s+/).length <= 3)) {
+    const tags: string[] = ['gif'];
+    if (/\b(romantic|love|couple)\b|காதல்|ரொமான்டிக்/i.test(text)) tags.push('romance');
+    if (/\b(cute|smile|happy)\b|சிரி/i.test(text)) tags.push('smile');
+    if (/\b(wink)\b/i.test(text)) tags.push('wink');
+    if (/\b(blush|shy|vetkam)\b/i.test(text)) tags.push('blush');
+    if (/\b(dance)\b/i.test(text)) tags.push('dance');
+    if (/\b(good\s*night|goodnight|gn)\b/i.test(text)) tags.push('goodnight');
+    if (/\b(good\s*morning|goodmorning|gm)\b/i.test(text)) tags.push('goodmorning');
+    if (/\b(saree|sari)\b/i.test(text)) tags.push('saree');
+    return {
+      kind: 'gif',
+      preferredMediaType: 'gif',
+      preferredTags: tags,
+    };
+  }
+
+  // Marriage / Wedding / Honeymoon photo (e.g., "Namma marriage photo", "wedding pic anuppu")
+  if (explicitMarriage && (hasPhotoLikeWord || hasSendLikeVerb || /\b(namma|our|my|en)\b/i.test(lower))) {
+    return {
+      kind: 'marriage_photo',
+      preferredMediaType: 'image',
+      preferredTags: ['marriage', 'wedding', 'romance'],
+      sceneHint: 'Wedding / Marriage memory',
+    };
   }
 
   // Individual fictional family members
-  if (/\b(amma|mother|mom|meena)\b/i.test(lower) && /\b(photo|pic|image|portrait|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'family_member_photo', targetRelation: 'mother' };
+  if (/\b(amma|mother|mom|meena)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'family_member_photo', targetRelation: 'mother', preferredTags: ['family', 'mother'] };
   }
-  if (/\b(appa|father|dad|kumar)\b/i.test(lower) && /\b(photo|pic|image|portrait|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'family_member_photo', targetRelation: 'father' };
+  if (/\b(appa|father|dad|kumar)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'family_member_photo', targetRelation: 'father', preferredTags: ['family', 'father'] };
   }
-  if (/\b(thambi|brother|anna|arjun)\b/i.test(lower) && /\b(photo|pic|image|portrait|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'family_member_photo', targetRelation: 'brother' };
+  if (/\b(thambi|brother|anna|arjun)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'family_member_photo', targetRelation: 'brother', preferredTags: ['family', 'brother'] };
   }
-  if (/\b(akka|thangachi|sister)\b/i.test(lower) && /\b(photo|pic|image|portrait|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'family_member_photo', targetRelation: 'sister' };
+  if (/\b(akka|thangachi|sister)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'family_member_photo', targetRelation: 'sister', preferredTags: ['family', 'sister'] };
   }
-  if (/\b(paati|thatha|grandmother|grandfather|grandparents)\b/i.test(lower) && /\b(photo|pic|image|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'family_member_photo', targetRelation: 'grandparent' };
+  if (/\b(paati|thatha|grandmother|grandfather|grandparents)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'family_member_photo', targetRelation: 'grandparent', preferredTags: ['family', 'grandparent'] };
   }
-  if (/\b(friend|bestie)\b/i.test(lower) && /\b(photo|pic|image|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'family_member_photo', targetRelation: 'friend' };
+  if (/\b(friend|bestie)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'family_member_photo', targetRelation: 'friend', preferredTags: ['friend'] };
   }
 
   // House / garden
-  if (/\b(veedu|house|home|garden|room)\b/i.test(lower) && /\b(photo|pic|image|anupu|kaatu|kaattu|send|show)\b/i.test(lower)) {
-    return { kind: 'home_photo', targetRelation: 'home' };
+  if (/\b(veedu|house|home|garden|room)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) {
+    return { kind: 'home_photo', targetRelation: 'home', preferredTags: ['home', 'family'] };
   }
 
   // Family group photo
   if (
-    (/\b(family|kudumbam|parents)\b/i.test(lower) || /(குடும்ப|அம்மா\s*அப்பா)/.test(text)) &&
-    (/\b(photo|pic|pics|image|portrait|anupu|anuppu|kaatu|kaattu|send|show)\b/i.test(lower) || /(போட்டோ|படம்|அனுப்பு|காட்டு)/.test(text))
+    (/\b(family|kudumbam|parents|kids?|child(?:ren)?)\b/i.test(lower) || /(குடும்ப|அம்மா\s*அப்பா)/.test(text)) &&
+    (hasPhotoLikeWord || hasSendLikeVerb)
   ) {
-    return { kind: 'family_photo' };
+    return { kind: 'family_photo', preferredMediaType: 'image', preferredTags: ['family'] };
   }
 
   // Nature images (free real photo search works right away unless specifically asking for companion portrait)
-  const mentionsCompanionSelf = /\b(un\s+|your\s+|nila\s+|nee\s+|selfie|en\s+photo|un\s+photo|உன்)\b/i.test(lower);
+  const mentionsCompanionSelf = /\b(un\s+|your\s+|nila\s+|nee\s+|selfi+e?|en\s+photo|un\s+photo|உன்)\b/i.test(lower);
   const natureMap: Array<[RegExp, string]> = [
     [/\b(mazhai|rain|rainy|drizzle)\b/i, 'rainy nature green leaves water droplets'],
     [/\b(mountain|malai|hills?|ooty|kodaikanal)\b/i, 'misty mountains south india landscape'],
@@ -482,62 +856,88 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
   ];
   if (!mentionsCompanionSelf) {
     for (const [re, query] of natureMap) {
-      if (re.test(text) && (/\b(photo|pic|pics|image|images|wallpaper|anupu|anuppu|kaatu|kaattu|send|show)\b/i.test(lower) || /(போட்டோ|படம்|அனுப்பு|காட்டு)/.test(text))) {
-        return { kind: 'nature_photo', searchQuery: query };
+      if (re.test(text) && (hasPhotoLikeWord || hasSendLikeVerb || /\bwallpaper\b/i.test(lower))) {
+        return { kind: 'nature_photo', searchQuery: query, preferredTags: ['nature'] };
       }
     }
   }
 
   // Glamour photo
-  if (/\b(glamour|glam|stylish|fashion|party\s+wear|model\s+photo)\b/i.test(lower) && /\b(photo|pic|image|anupu|anuppu|kaatu|send|show|generate|create)\b/i.test(lower)) {
-    return { kind: 'glamour_photo' };
+  if (/\b(glamour|glam|stylish|fashion|party\s+wear|model\s+photo)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb || /\b(generate|create)\b/i.test(lower))) {
+    return { kind: 'glamour_photo', preferredMediaType: 'image', preferredTags: ['glamour'] };
   }
 
   // Romantic portrait photo
-  if (/\b(romantic\s+(?:photo|pic|portrait|image)|couple\s+photo|date\s+photo|love\s+photo)\b/i.test(lower) || /(ரொமான்டிக்\s*(?:போட்டோ|படம்)|காதல்\s*போட்டோ)/.test(text)) {
-    return { kind: 'romantic_photo' };
+  if (
+    (/\b(romantic|romance|couple|date|love)\b/i.test(lower) && (hasPhotoLikeWord || hasSendLikeVerb)) ||
+    /(ரொமான்டிக்\s*(?:போட்டோ|படம்)|காதல்\s*(?:போட்டோ|படம்))/.test(text)
+  ) {
+    return { kind: 'romantic_photo', preferredMediaType: 'image', preferredTags: ['romance'] };
   }
 
-  // Companion personal, outfit, occasion, travel, beach, good morning/night photos (English, Tamil, Tanglish)
+  // Companion personal, outfit, occasion, travel, beach, good morning/night photos (English, Tamil, Tanglish + typos)
   const hasPhotoWord =
-    /\b(saree|sari|kurti|chudithar|lehenga|casual|jeans|hoodie|selfie|cute\s+photo|pretty\s+photo|sweet\s+photo|birthday\s+photo|bday\s+pic|festival\s+photo|diwali\s+photo|pongal\s+photo|onam\s+photo|travel\s+photo|vacation\s+photo|beach\s+photo|good\s*morning\s+photo|good\s*night\s+photo|kaalai\s+photo|iravu\s+photo|un\s+photo|un\s+pic|your\s+photo|your\s+pic|her\s+photo|dp\s+anupu|photo\s+anupu|photo\s+anuppu|pic\s+anupu|un\s+image|kaatu.*un)\b/i.test(
+    hasPhotoLikeWord ||
+    /\b(saree|sari|kurti|chudithar|lehenga|casual|jeans|hoodie|selfi+e?|birthday|bday|festival|diwali|pongal|onam|travel|vacation|beach|good\s*morning|good\s*night|kaalai|iravu)\b/i.test(
       lower
     ) ||
-    /(உன்\s*(?:போட்டோ|படம்)|செல்பி|புடவை\s*(?:போட்டோ|படம்)|சேலை\s*(?:போட்டோ|படம்)|காலை\s*வணக்கம்\s*படம்|இரவு\s*வணக்கம்\s*படம்|பிறந்தநாள்\s*போட்டோ)/.test(
+    /(உன்\s*(?:போட்டோ|படம்)|செல்பி|புடவை|சேலை|காலை\s*வணக்கம்\s*படம்|இரவு\s*வணக்கம்\s*படம்|பிறந்தநாள்\s*போட்டோ)/.test(
       text
     );
 
-  if (hasPhotoWord) {
+  // Also catch bare short requests like "send photo", "pic anuppu", "photo anuppu", "un pic"
+  const shortPhotoReq =
+    hasPhotoLikeWord && (hasSendLikeVerb || /\b(un|your|her|nila|nee|one|oru|cute|pretty|sweet|latest|new)\b/i.test(lower) || lower.trim().split(/\s+/).length <= 3);
+
+  if (shortPhotoReq || (hasPhotoWord && hasSendLikeVerb) || /\b(selfi+e?)\b|செல்பி/i.test(text)) {
+    const preferredTags: string[] = [];
+    if (/\b(saree|sari|pudavai|selai)\b/i.test(lower) || /(புடவை|சேலை)/.test(text)) preferredTags.push('saree');
+    if (/\b(kurti|chudithar)\b/i.test(lower)) preferredTags.push('kurti');
+    if (/\b(lehenga)\b/i.test(lower)) preferredTags.push('lehenga');
+    if (/\b(casual|jeans|hoodie)\b/i.test(lower)) preferredTags.push('casual');
+    if (/\b(selfi+e?)\b/i.test(lower) || /செல்பி/.test(text)) preferredTags.push('selfie');
+    if (/\b(birthday|bday)\b/i.test(lower) || /பிறந்தநாள்/.test(text)) preferredTags.push('birthday');
+    if (/\b(diwali|deepavali|pongal|onam|festival)\b/i.test(lower)) preferredTags.push('festival');
+    if (/\b(good\s*morning|kaalai)\b/i.test(lower) || /காலை\s*வணக்கம்/.test(text)) preferredTags.push('goodmorning');
+    if (/\b(good\s*night|iravu)\b/i.test(lower) || /இரவு\s*வணக்கம்/.test(text)) preferredTags.push('goodnight');
+    if (/\b(cute|pretty|sweet)\b/i.test(lower)) preferredTags.push('smile');
+
     const outfitHint =
-      /\b(saree|sari)\b/i.test(lower) || /(புடவை|சேலை)/.test(text)
+      preferredTags.includes('saree')
         ? 'traditional silk pastel saree with jasmine flowers in hair'
-        : /\b(kurti|chudithar)\b/i.test(lower)
+        : preferredTags.includes('kurti')
           ? 'pastel pink embroidered kurti'
-          : /\b(lehenga)\b/i.test(lower)
+          : preferredTags.includes('lehenga')
             ? 'festive embroidered lehenga'
-            : /\b(casual|jeans|hoodie)\b/i.test(lower)
+            : preferredTags.includes('casual')
               ? 'relaxed casual pastel top and jeans'
               : undefined;
 
-    const sceneHint = /\b(birthday|bday)\b/i.test(lower) || /பிறந்தநாள்/.test(text)
+    const sceneHint = preferredTags.includes('birthday')
       ? 'Birthday celebration with fairy lights and cake'
-      : /\b(diwali|deepavali|pongal|onam|festival)\b/i.test(lower)
+      : preferredTags.includes('festival')
         ? 'Festive celebration with warm lamps and flowers'
         : /\b(beach|sea|kadarkarai)\b/i.test(lower)
           ? 'Golden hour by the beach shore with ocean breeze'
           : /\b(travel|vacation|ooty|kodaikanal|hills?|trip)\b/i.test(lower)
             ? 'Scenic hill station travel getaway at golden hour'
-            : /\b(good\s*morning|kaalai)\b/i.test(lower) || /காலை\s*வணக்கம்/.test(text)
+            : preferredTags.includes('goodmorning')
               ? 'Bright sunny good morning balcony smile with coffee'
-              : /\b(good\s*night|iravu)\b/i.test(lower) || /இரவு\s*வணக்கம்/.test(text)
+              : preferredTags.includes('goodnight')
                 ? 'Cozy soft starlit good night portrait'
-                : /\b(selfie)\b/i.test(lower) || /செல்பி/.test(text)
+                : preferredTags.includes('selfie')
                   ? 'Warm natural close-up selfie smile'
                   : /\b(cute|pretty|sweet)\b/i.test(lower)
                     ? 'Cute candid warm smile'
                     : undefined;
 
-    return { kind: 'her_photo', outfitHint, sceneHint };
+    return {
+      kind: 'her_photo',
+      outfitHint,
+      sceneHint,
+      preferredMediaType: 'image',
+      preferredTags: preferredTags.length > 0 ? preferredTags : undefined,
+    };
   }
 
   return { kind: null };
@@ -582,14 +982,99 @@ export async function saveCompanionGalleryBytes(params: {
     'audio/ogg': '.ogg',
     'audio/webm': '.webm',
   };
+  const verifiedMime = detectMediaMimeFromBytes(params.bytes, params.mimeType);
   const ext =
+    extMap[verifiedMime] ||
     extMap[params.mimeType] ||
     (params.mediaType === 'audio' ? '.wav' : params.mediaType === 'video' ? '.mp4' : '.jpg');
+
+  const isSongSource = params.source === 'shared_song' || params.source === 'song';
+  const inferredTags = isSongSource
+    ? []
+    : inferMediaTags({
+        title: params.title,
+        caption: params.caption || '',
+        prompt: params.prompt || '',
+        category: params.category,
+        mimeType: verifiedMime,
+      });
+  const storedPrompt = isSongSource
+    ? params.prompt
+      ? params.prompt.slice(0, 1500)
+      : null
+    : formatPromptWithTags(params.prompt, inferredTags);
+
+  // If re-importing an uploaded ZIP item that matches existing DB row(s) whose binary file
+  // was lost on an ephemeral container reset, restore the binary file directly to those row(s)
+  // without creating duplicate orphan entries or breaking existing Chat attachment IDs.
+  if (params.source === 'uploaded' && params.provider === 'ZIP Media Library') {
+    const incomingIdentity = normalizePromptIdentity(params.prompt);
+    const incomingTitle = params.title.trim().toLowerCase();
+    const candidates = await db
+      .select()
+      .from(companionGallery)
+      .where(
+        and(
+          eq(companionGallery.userId, params.userId),
+          eq(companionGallery.companionId, params.companionId),
+          eq(companionGallery.fileSize, params.bytes.length),
+          eq(companionGallery.source, 'uploaded')
+        )
+      )
+      .orderBy(desc(companionGallery.createdAt));
+
+    const matchingMissing: Array<typeof companionGallery.$inferSelect> = [];
+    let matchingUsable: typeof companionGallery.$inferSelect | null = null;
+    for (const row of candidates) {
+      const rowIdentity = normalizePromptIdentity(row.prompt);
+      const rowTitle = row.title.trim().toLowerCase();
+      const identityMatch =
+        (incomingIdentity && rowIdentity && rowIdentity === incomingIdentity) ||
+        (incomingTitle && rowTitle === incomingTitle && row.mimeType.toLowerCase() === verifiedMime.toLowerCase());
+      if (!identityMatch) continue;
+      if (!(await hasUsableGalleryFile(row))) {
+        matchingMissing.push(row);
+      } else if (!matchingUsable) {
+        matchingUsable = row;
+      }
+    }
+
+    if (matchingMissing.length > 0) {
+      const primary = matchingMissing[0];
+      const restoreKey = primary.storageKey ? path.basename(primary.storageKey) : `${crypto.randomUUID()}${ext}`;
+      const userDir = ensureUserGalleryDir(params.userId);
+      await fs.mkdir(userDir, { recursive: true });
+      const absPath = resolveSafeGalleryPath(params.userId, restoreKey);
+      await fs.writeFile(absPath, params.bytes);
+      await saveGalleryBlob(params.userId, restoreKey, verifiedMime, params.bytes);
+
+      let updatedPrimary = primary;
+      for (const row of matchingMissing) {
+        const [updated] = await db
+          .update(companionGallery)
+          .set({
+            storageKey: restoreKey,
+            mimeType: verifiedMime,
+            fileSize: params.bytes.length,
+          })
+          .where(and(eq(companionGallery.id, row.id), eq(companionGallery.userId, params.userId)))
+          .returning();
+        if (updated && row.id === primary.id) updatedPrimary = updated;
+      }
+      return toGalleryDTO(updatedPrimary);
+    }
+
+    if (matchingUsable) {
+      return toGalleryDTO(matchingUsable);
+    }
+  }
+
   const storageKey = `${crypto.randomUUID()}${ext}`;
   const userDir = ensureUserGalleryDir(params.userId);
   await fs.mkdir(userDir, { recursive: true });
   const absPath = resolveSafeGalleryPath(params.userId, storageKey);
   await fs.writeFile(absPath, params.bytes);
+  await saveGalleryBlob(params.userId, storageKey, verifiedMime, params.bytes);
 
   const [row] = await db
     .insert(companionGallery)
@@ -602,10 +1087,10 @@ export async function saveCompanionGalleryBytes(params: {
       mediaType: params.mediaType,
       title: params.title.slice(0, 120),
       caption: (params.caption || '').slice(0, 500),
-      prompt: params.prompt ? params.prompt.slice(0, 1500) : null,
+      prompt: storedPrompt,
       source: params.source,
       provider: params.provider.slice(0, 100),
-      mimeType: params.mimeType,
+      mimeType: verifiedMime,
       fileSize: params.bytes.length,
       storageKey,
       attribution: params.attribution ? params.attribution.slice(0, 300) : null,
@@ -1417,13 +1902,32 @@ export async function readCompanionGalleryFile(userId: number, itemId: number) {
     .limit(1);
   if (!row || !row.storageKey) return null;
 
+  const absPath = resolveSafeGalleryPath(userId, row.storageKey);
   try {
-    const absPath = resolveSafeGalleryPath(userId, row.storageKey);
     const bytes = await fs.readFile(absPath);
-    return { bytes, mimeType: row.mimeType, title: row.title };
+    if (bytes.length > 0) {
+      const mimeType = detectMediaMimeFromBytes(bytes, row.mimeType);
+      // Best-effort lazy backfill so existing disk-only files survive future container resets
+      void hasGalleryBlob(userId, row.storageKey).then((exists) => {
+        if (!exists) void saveGalleryBlob(userId, row.storageKey!, mimeType, bytes);
+      });
+      return { bytes, mimeType, title: row.title };
+    }
   } catch {
-    return null;
+    // Fall back to persistent DB blob store and rehydrate disk cache
   }
+
+  const stored = await readGalleryBlob(userId, row.storageKey);
+  if (!stored || stored.bytes.length === 0) return null;
+
+  const mimeType = detectMediaMimeFromBytes(stored.bytes, stored.mimeType || row.mimeType);
+  try {
+    await fs.mkdir(ensureUserGalleryDir(userId), { recursive: true });
+    await fs.writeFile(absPath, stored.bytes);
+  } catch {
+    // serving from DB memory is still completely valid
+  }
+  return { bytes: stored.bytes, mimeType, title: row.title };
 }
 
 export async function updateCompanionGalleryItem(
@@ -1476,14 +1980,6 @@ export async function deleteCompanionGalleryItem(userId: number, itemId: number)
     .limit(1);
   if (!row) return false;
 
-  if (row.storageKey) {
-    try {
-      await fs.unlink(resolveSafeGalleryPath(userId, row.storageKey));
-    } catch {
-      // ignore missing file
-    }
-  }
-
   await db
     .update(companionFamilyProfiles)
     .set({ referenceMediaId: null })
@@ -1492,6 +1988,10 @@ export async function deleteCompanionGalleryItem(userId: number, itemId: number)
   await db
     .delete(companionGallery)
     .where(and(eq(companionGallery.id, itemId), eq(companionGallery.userId, userId)));
+
+  if (row.storageKey) {
+    await deleteGalleryBlobIfUnreferenced(userId, row.storageKey);
+  }
   return true;
 }
 
@@ -1506,16 +2006,6 @@ export async function deleteAllGeneratedGalleryItems(userId: number, companionId
         or(eq(companionGallery.source, 'generated'), eq(companionGallery.source, 'search'), eq(companionGallery.source, 'tts'), eq(companionGallery.source, 'song'))!
       )
     );
-
-  for (const r of rows) {
-    if (r.storageKey) {
-      try {
-        await fs.unlink(resolveSafeGalleryPath(userId, r.storageKey));
-      } catch {
-        // ignore
-      }
-    }
-  }
 
   if (rows.length > 0) {
     await db
@@ -1532,6 +2022,12 @@ export async function deleteAllGeneratedGalleryItems(userId: number, companionId
           )!
         )
       );
+
+    for (const r of rows) {
+      if (r.storageKey) {
+        await deleteGalleryBlobIfUnreferenced(userId, r.storageKey);
+      }
+    }
   }
   return rows.length;
 }

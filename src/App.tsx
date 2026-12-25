@@ -58,7 +58,7 @@ import { MemoryView } from './components/MemoryView.tsx';
 import { MobileAuthBridge } from './components/MobileAuthBridge.tsx';
 import { ProjectsView } from './components/ProjectsView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
-import { Sidebar } from './components/Sidebar.tsx';
+import { Sidebar, type ChatHistoryAgeFilter, type ChatHistoryTypeFilter } from './components/Sidebar.tsx';
 import { TasksView } from './components/TasksView.tsx';
 import { VoiceView } from './components/VoiceView.tsx';
 
@@ -118,6 +118,8 @@ export default function App() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+  const [chatTypeFilter, setChatTypeFilter] = useState<ChatHistoryTypeFilter>('all');
+  const [chatAgeFilter, setChatAgeFilter] = useState<ChatHistoryAgeFilter>(0);
   const [activeConversation, setActiveConversation] = useState<ConversationItem | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -215,31 +217,41 @@ export default function App() {
     root.style.setProperty('--accent', accent);
   }, [preferences?.theme, preferences?.accentColor, config.defaultTheme, config.accentColor]);
 
-  const loadConversations = useCallback(async (q = '', archived = false) => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    params.set('archived', archived ? 'true' : 'false');
-    const url = `/api/conversations?${params.toString()}`;
-    try {
-      const res = await authFetch(url);
-      const parsed = await readJsonResponse<{ conversations?: ConversationItem[] }>(res, {
-        method: 'GET',
-        path: '/api/conversations',
-      });
-      if (parsed.ok) {
-        const rows: ConversationItem[] = parsed.data.conversations ?? [];
-        setConversations(rows);
-        if (!q.trim() && !archived && userIdRef.current) {
-          cacheConversationsOffline(userIdRef.current, rows);
+  const loadConversations = useCallback(
+    async (
+      q = '',
+      archived = false,
+      typeFilter: ChatHistoryTypeFilter = 'all',
+      ageFilter: ChatHistoryAgeFilter = 0
+    ) => {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      params.set('archived', archived ? 'true' : 'false');
+      if (typeFilter !== 'all') params.set('assistantType', typeFilter);
+      if (ageFilter > 0) params.set('olderThanDays', String(ageFilter));
+      const url = `/api/conversations?${params.toString()}`;
+      try {
+        const res = await authFetch(url);
+        const parsed = await readJsonResponse<{ conversations?: ConversationItem[] }>(res, {
+          method: 'GET',
+          path: '/api/conversations',
+        });
+        if (parsed.ok) {
+          const rows: ConversationItem[] = parsed.data.conversations ?? [];
+          setConversations(rows);
+          if (!q.trim() && !archived && typeFilter === 'all' && ageFilter === 0 && userIdRef.current) {
+            cacheConversationsOffline(userIdRef.current, rows);
+          }
+        }
+      } catch {
+        if (!q.trim() && !archived && typeFilter === 'all' && ageFilter === 0 && userIdRef.current) {
+          const cached = await loadCachedConversations(userIdRef.current);
+          if (cached.length > 0) setConversations(cached);
         }
       }
-    } catch {
-      if (!q.trim() && !archived && userIdRef.current) {
-        const cached = await loadCachedConversations(userIdRef.current);
-        if (cached.length > 0) setConversations(cached);
-      }
-    }
-  }, []);
+    },
+    []
+  );
 
   const loadDocuments = useCallback(async () => {
     try {
@@ -483,9 +495,9 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return;
-    const t = setTimeout(() => loadConversations(searchQuery, showArchived), 220);
+    const t = setTimeout(() => loadConversations(searchQuery, showArchived, chatTypeFilter, chatAgeFilter), 200);
     return () => clearTimeout(t);
-  }, [searchQuery, showArchived, user, loadConversations]);
+  }, [searchQuery, showArchived, chatTypeFilter, chatAgeFilter, user, loadConversations]);
 
   const handleGoogleSignIn = async (options?: { preferRedirect?: boolean }) => {
     setSigningIn(true);
@@ -729,8 +741,39 @@ export default function App() {
         setActiveConversation(null);
         setMessages([]);
       }
+      showToast('Conversation permanently deleted.');
     } catch {
       showToast('Could not delete conversation.', 'error');
+    }
+  };
+
+  const handleBulkDeleteConversations = async (payload: {
+    ids?: number[];
+    deleteAll?: boolean;
+    archived?: 'true' | 'false' | 'all';
+    assistantType?: ChatHistoryTypeFilter;
+    olderThanDays?: number | null;
+  }): Promise<number> => {
+    try {
+      const res = await authFetch('/api/conversations/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Bulk delete failed.');
+      const deletedIds = new Set<number>(Array.isArray(data.deletedIds) ? data.deletedIds : []);
+      setConversations((prev) => prev.filter((c) => !deletedIds.has(c.id)));
+      if (activeConversation && deletedIds.has(activeConversation.id)) {
+        setActiveConversation(null);
+        setMessages([]);
+      }
+      const n = Number(data.deletedCount ?? deletedIds.size);
+      showToast(n > 0 ? `Deleted ${n} conversation${n === 1 ? '' : 's'}.` : 'No matching conversations to delete.');
+      void loadConversations(searchQuery, showArchived, chatTypeFilter, chatAgeFilter);
+      return n;
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not delete conversations.', 'error');
+      return 0;
     }
   };
 
@@ -924,6 +967,10 @@ export default function App() {
         conversations={conversations}
         activeConversationId={activeConversation?.id ?? null}
         showArchived={showArchived}
+        typeFilter={chatTypeFilter}
+        ageFilter={chatAgeFilter}
+        onTypeFilterChange={setChatTypeFilter}
+        onAgeFilterChange={setChatAgeFilter}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNavigate={(next) => {
@@ -939,6 +986,8 @@ export default function App() {
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
         onDeleteConversation={handleDeleteConversation}
+        onBulkDeleteConversations={handleBulkDeleteConversations}
+        onRenameConversation={handleRenameConversation}
         onToggleShowArchived={() => setShowArchived((v) => !v)}
         onTogglePinConversation={handleTogglePinConversation}
         onToggleArchiveConversation={handleToggleArchiveConversation}

@@ -907,7 +907,7 @@ export function CompanionSettingsPanel({
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-5">
+      <div className="flex-1 overflow-y-auto px-4 pt-5 pb-24 md:pb-6">
         <div className="mx-auto max-w-3xl space-y-5">
           {/* CHARACTER & STYLE */}
           {tab === 'profile' && (
@@ -2121,54 +2121,15 @@ export function CompanionSettingsPanel({
           {/* MEMORY & 18+ PRIVACY */}
           {tab === 'memory' && (
             <div className="space-y-5">
-              {/* 18+ Mature Romantic Mode */}
-              <section className="rounded-2xl border border-[#F472B6]/25 bg-[#29262F] p-5 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-                      <Lock className="h-4 w-4 text-[#F472B6]" />
-                      <span>Mature Romantic Mode (18+)</span>
-                    </h3>
-                    <p className="mt-1 text-xs text-[#A1A1AA]">
-                      Disabled by default. Allows mature romantic conversation and tasteful non-explicit glamour imagery within safety boundaries. No ID documents are collected or stored.
-                    </p>
-                  </div>
-                </div>
-                <label className="flex items-center gap-2.5 rounded-xl bg-[#141419] p-3 text-xs text-white cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={draft.ageVerified}
-                    onChange={(e) => {
-                      const verified = e.target.checked;
-                      setDraft((c) => ({
-                        ...c,
-                        ageVerified: verified,
-                        matureModeEnabled: verified ? c.matureModeEnabled : false,
-                      }));
-                      saveProfile({
-                        ageVerified: verified,
-                        matureModeEnabled: verified ? draft.matureModeEnabled : false,
-                      });
-                    }}
-                    className="h-4 w-4 accent-[#DB2777]"
-                  />
-                  <span>I confirm that I am 18 years or older (self-attestation only).</span>
-                </label>
-                <label className={`flex items-center justify-between gap-3 rounded-xl bg-[#141419] p-3 text-xs ${draft.ageVerified ? 'text-white cursor-pointer' : 'text-[#A1A1AA] opacity-60'}`}>
-                  <span>Enable Mature Romantic Mode</span>
-                  <input
-                    type="checkbox"
-                    disabled={!draft.ageVerified}
-                    checked={draft.matureModeEnabled}
-                    onChange={(e) => {
-                      const enabled = e.target.checked;
-                      setDraft((c) => ({ ...c, matureModeEnabled: enabled }));
-                      saveProfile({ matureModeEnabled: enabled, ageVerified: draft.ageVerified });
-                    }}
-                    className="h-4 w-4 accent-[#DB2777]"
-                  />
-                </label>
-              </section>
+              {/* 18+ Adult Conversation & Mature Romantic Mode */}
+              <AdultConversationSettingsCard
+                profile={draft}
+                onSyncProfile={(patch) => {
+                  setDraft((c) => ({ ...c, ...patch }));
+                  onProfileUpdated({ ...draft, ...patch });
+                }}
+                onToast={onToast}
+              />
 
               {/* Fictional Character Memory (Separate) */}
               <section className="rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-3">
@@ -2376,3 +2337,207 @@ export function CompanionSettingsPanel({
     </div>
   );
 }
+
+interface AdultSettingsState {
+  enabled: boolean;
+  ageVerified: boolean;
+  consentAccepted: boolean;
+  conversationStyle: 'balanced' | 'romantic_intimate' | 'education_health' | 'off';
+  directVocabulary: boolean;
+  fadeToBlackStorytelling: boolean;
+  respectfulBoundaries: boolean;
+}
+
+function AdultConversationSettingsCard({
+  profile,
+  onSyncProfile,
+  onToast,
+}: {
+  profile: CompanionProfile;
+  onSyncProfile: (patch: Partial<CompanionProfile>) => void;
+  onToast: (msg: string, kind?: 'info' | 'error') => void;
+}) {
+  const [settings, setSettings] = useState<AdultSettingsState>({
+    enabled: Boolean(profile.matureModeEnabled && profile.ageVerified),
+    ageVerified: Boolean(profile.ageVerified),
+    consentAccepted: Boolean(profile.ageVerified),
+    conversationStyle: profile.matureModeEnabled ? 'balanced' : 'off',
+    directVocabulary: true,
+    fadeToBlackStorytelling: true,
+    respectfulBoundaries: true,
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    authFetch('/api/companion/adult-settings')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { ok?: boolean; settings?: AdultSettingsState };
+        if (active && data.ok && data.settings) {
+          setSettings(data.settings);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile.id]);
+
+  const saveAdultPatch = async (patch: Partial<AdultSettingsState>, toastMsg?: string) => {
+    setSaving(true);
+    try {
+      const res = await authFetch('/api/companion/adult-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = (await res.json()) as { ok?: boolean; settings?: AdultSettingsState; error?: string };
+      if (!res.ok || !data.settings) {
+        onToast(data.error || 'Could not save adult conversation settings.', 'error');
+        return;
+      }
+      setSettings(data.settings);
+      onSyncProfile({
+        ageVerified: data.settings.ageVerified,
+        matureModeEnabled: data.settings.enabled,
+      });
+      if (toastMsg) onToast(toastMsg);
+    } catch {
+      onToast('Could not save adult conversation settings.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-[#F472B6]/25 bg-[#29262F] p-5 space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Lock className="h-4 w-4 text-[#F472B6]" />
+            <span>18+ Adult Conversation &amp; Mature Mode</span>
+          </h3>
+          <p className="mt-1 text-xs text-[#A1A1AA]">
+            Optional and saved privately per account. Supports Tamil, Tanglish, and English adult relationship discussions, sexual health &amp; intimacy education, mutual consent, and tasteful non-graphic fade-to-black storytelling. Strictly separated from children&apos;s and family activities. No ID documents are collected.
+          </p>
+        </div>
+        {saving && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#F472B6]" />}
+      </div>
+
+      <label className="flex items-center gap-2.5 rounded-xl bg-[#141419] p-3 text-xs text-white cursor-pointer">
+        <input
+          type="checkbox"
+          disabled={loading || saving}
+          checked={settings.ageVerified}
+          onChange={(e) => {
+            const verified = e.target.checked;
+            void saveAdultPatch(
+              {
+                ageVerified: verified,
+                consentAccepted: verified,
+                enabled: verified ? settings.enabled : false,
+              },
+              verified ? '18+ age confirmation saved privately.' : '18+ mode disabled.'
+            );
+          }}
+          className="h-4 w-4 accent-[#DB2777]"
+        />
+        <span>I confirm that I am 18 years or older and consent to private adult conversations.</span>
+      </label>
+
+      <label
+        className={`flex items-center justify-between gap-3 rounded-xl bg-[#141419] p-3 text-xs ${
+          settings.ageVerified ? 'text-white cursor-pointer' : 'text-[#A1A1AA] opacity-60'
+        }`}
+      >
+        <span>Enable 18+ Adult Conversation Mode</span>
+        <input
+          type="checkbox"
+          disabled={!settings.ageVerified || loading || saving}
+          checked={settings.enabled}
+          onChange={(e) => {
+            const enabled = e.target.checked;
+            void saveAdultPatch(
+              {
+                enabled,
+                conversationStyle:
+                  enabled && settings.conversationStyle === 'off'
+                    ? 'balanced'
+                    : enabled
+                      ? settings.conversationStyle
+                      : 'off',
+              },
+              enabled ? '18+ Adult Conversation Mode enabled.' : '18+ Adult Conversation Mode turned off.'
+            );
+          }}
+          className="h-4 w-4 accent-[#DB2777]"
+        />
+      </label>
+
+      {settings.ageVerified && settings.enabled && (
+        <div className="space-y-2.5 pt-1">
+          <div className="flex flex-col gap-1.5 rounded-xl bg-[#141419] p-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-white">Conversation Focus</span>
+            <select
+              disabled={saving}
+              value={settings.conversationStyle}
+              onChange={(e) => {
+                const style = e.target.value as AdultSettingsState['conversationStyle'];
+                void saveAdultPatch(
+                  { conversationStyle: style, enabled: style !== 'off' },
+                  'Adult conversation focus saved.'
+                );
+              }}
+              className="rounded-lg bg-[#29262F] px-3 py-1.5 text-xs text-white focus:outline-none"
+            >
+              <option value="balanced">Balanced (Romance + Adult Education)</option>
+              <option value="romantic_intimate">Romantic &amp; Intimate (Fade-to-Black)</option>
+              <option value="education_health">Sexual Health &amp; Intimacy Education</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-[#141419] p-3 text-xs text-white cursor-pointer">
+            <span>Allow clear mature terminology in educational &amp; relationship contexts</span>
+            <input
+              type="checkbox"
+              disabled={saving}
+              checked={settings.directVocabulary}
+              onChange={(e) =>
+                void saveAdultPatch({ directVocabulary: e.target.checked }, 'Vocabulary preference saved.')
+              }
+              className="h-4 w-4 accent-[#DB2777]"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-[#141419] p-3 text-xs text-white cursor-pointer">
+            <span>Non-graphic fade-to-black storytelling for fictional intimacy</span>
+            <input
+              type="checkbox"
+              disabled={saving}
+              checked={settings.fadeToBlackStorytelling}
+              onChange={(e) =>
+                void saveAdultPatch(
+                  { fadeToBlackStorytelling: e.target.checked },
+                  'Storytelling preference saved.'
+                )
+              }
+              className="h-4 w-4 accent-[#DB2777]"
+            />
+          </label>
+
+          <p className="flex items-center gap-1.5 px-1 text-[11px] text-[#A1A1AA]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#F472B6]" />
+            <span>Saved privately in your account · Mutual consent &amp; family separation enforced automatically.</span>
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+

@@ -8,8 +8,15 @@ import { companionGallery } from '../db/schema.ts';
 import {
   type CompanionGalleryCategory,
   type CompanionGalleryDTO,
+  getUserBlobKeys,
+  resolveSafeGalleryPath,
   saveCompanionGalleryBytes,
 } from './companion-media.ts';
+import {
+  extractTagsFromGalleryRow,
+  formatPromptWithTags,
+  inferMediaTags,
+} from './romantic-actions.ts';
 
 function boundedEnvInt(name: string, fallback: number, min: number, max: number): number {
   const parsed = Number(process.env[name]);
@@ -112,7 +119,9 @@ function inferCategoryFromPath(entryName: string, manifestCat?: string): Compani
   }
   if (/\b(mature|dark_romance|midnight|boudoir)\b/.test(lower)) return 'mature_romantic';
   if (/\b(glamour|swimwear|bikini|fashion|saree_shoot|party)\b/.test(lower)) return 'glamour';
-  if (/\b(romantic|kiss|hug|couple|wedding|honeymoon|date|anniversary|love)\b/.test(lower)) return 'romantic';
+  if (/\b(romantic|romance|kiss|flying_kiss|hug|cuddle|hold_hands|couple|wedding|marriage|kalyanam|bridal|honeymoon|date|anniversary|love|dance)\b/.test(lower)) {
+    return 'romantic';
+  }
   if (/\b(nature|travel|beach|mountain|rain|sunset|sky|garden)\b/.test(lower)) return 'nature';
   return 'her_photos';
 }
@@ -233,8 +242,19 @@ export async function importCompanionMediaZip(params: {
     const meta = manifestMap.get(lowerEntry) || manifestMap.get(baseName);
     const category = inferCategoryFromPath(entryName, meta?.category);
     const title = (meta?.title || titleFromFilename(entryName)).slice(0, 120);
-    const tagsStr = Array.isArray(meta?.tags) ? meta.tags.slice(0, 12).join(', ') : '';
-    const caption = (meta?.caption || (tagsStr ? `Tags: ${tagsStr}` : `Imported from ${params.archiveName}`)).slice(0, 500);
+    const mergedTags = inferMediaTags({
+      filename: entryName,
+      title,
+      caption: meta?.caption || '',
+      category,
+      mimeType: spec.mime,
+      manifestTags: Array.isArray(meta?.tags) ? meta.tags : undefined,
+    });
+    const caption = (
+      meta?.caption ||
+      (mergedTags.length > 0 ? `Tags: ${mergedTags.slice(0, 10).join(', ')}` : `Imported from ${params.archiveName}`)
+    ).slice(0, 500);
+    const taggedPrompt = formatPromptWithTags(entryName, mergedTags);
 
     const saved = await saveCompanionGalleryBytes({
       userId: params.userId,
@@ -243,7 +263,7 @@ export async function importCompanionMediaZip(params: {
       mediaType: spec.mediaType,
       title,
       caption,
-      prompt: tagsStr ? `${entryName} ${tagsStr}`.slice(0, 1000) : entryName.slice(0, 1000),
+      prompt: taggedPrompt,
       source: 'uploaded',
       provider: 'ZIP Media Library',
       mimeType: spec.mime,
@@ -274,7 +294,11 @@ export async function pickContextualLibraryMedia(params: {
   userId: number;
   companionId: number;
   query: string;
-  preferredMediaType?: 'image' | 'video' | 'gif' | 'any';
+  preferredMediaType?: 'image' | 'video' | 'gif' | 'animated_first' | 'any';
+  preferredCategory?: CompanionGalleryCategory | CompanionGalleryCategory[];
+  preferredTags?: string[];
+  targetRelation?: string | null;
+  requireRelevance?: boolean;
   allowMature: boolean;
   childrenPresent: boolean;
   excludeIds?: number[];
@@ -284,13 +308,19 @@ export async function pickContextualLibraryMedia(params: {
     .from(companionGallery)
     .where(and(eq(companionGallery.userId, params.userId), eq(companionGallery.companionId, params.companionId)))
     .orderBy(desc(companionGallery.createdAt))
-    .limit(200);
+    .limit(500);
 
   if (rows.length === 0) return null;
 
   const excluded = new Set(params.excludeIds || []);
   const q = params.query.toLowerCase();
   const tokens = q.split(/[^a-z0-9\u0b80-\u0bff]+/).filter((t) => t.length >= 3);
+  const prefTags = (params.preferredTags || []).map((t) => t.toLowerCase().trim()).filter(Boolean);
+  const prefCats = Array.isArray(params.preferredCategory)
+    ? new Set<string>(params.preferredCategory)
+    : params.preferredCategory
+      ? new Set<string>([params.preferredCategory])
+      : null;
 
   const eligible = rows.filter((row) => {
     if (row.source === 'shared_song' || row.source === 'song' || row.mediaType === 'audio') return false;
@@ -305,21 +335,143 @@ export async function pickContextualLibraryMedia(params: {
   if (eligible.length === 0) return null;
 
   const scored = eligible.map((row) => {
-    const haystack = `${row.title} ${row.caption} ${row.category} ${row.prompt || ''}`.toLowerCase();
-    let score = excluded.has(row.id) ? -10 : 0;
-    for (const tok of tokens) {
-      if (haystack.includes(tok)) score += 3;
+    const rowTags = extractTagsFromGalleryRow(row);
+    const rowTagSet = new Set(rowTags);
+    const haystack = `${row.title} ${row.caption} ${row.category} ${row.prompt || ''} ${rowTags.join(' ')}`.toLowerCase();
+    const isAnimated = row.mimeType === 'image/gif' || row.mediaType === 'video' || row.mimeType.startsWith('video/');
+
+    let relevanceScore = 0;
+    let tagHits = 0;
+
+    // 1. Explicit target relation match (family member / home)
+    if (params.targetRelation && row.referenceRole === params.targetRelation) {
+      relevanceScore += 18;
     }
-    if (/\b(kiss|hug|romantic|love|wedding|honeymoon|date|couple)\b/.test(q) && row.category === 'romantic') score += 5;
-    if (/\b(family|home|cook|kitchen|kids?|school|parents)\b/.test(q) && row.category === 'family_photos') score += 5;
-    if (/\b(nature|travel|beach|rain|sunset|hill)\b/.test(q) && row.category === 'nature') score += 5;
-    if (/\b(glamour|saree|fashion|party|dress|outfit)\b/.test(q) && (row.category === 'glamour' || row.category === 'her_photos')) score += 4;
-    if (row.source === 'uploaded' && row.provider === 'ZIP Media Library') score += 1;
-    return { row, score };
+
+    // 2. Canonical tag matching (strongest signal!)
+    if (prefTags.length > 0) {
+      prefTags.forEach((tag, idx) => {
+        if (rowTagSet.has(tag)) {
+          tagHits += 1;
+          // Primary requested tag gets highest weight (e.g., flying_kiss > kiss > romance)
+          relevanceScore += idx === 0 ? 18 : idx === 1 ? 12 : 7;
+        } else if (haystack.includes(tag.replace(/_/g, ' '))) {
+          tagHits += 1;
+          relevanceScore += idx === 0 ? 12 : 6;
+        }
+      });
+    }
+
+    // 3. Free-text query tokens
+    for (const tok of tokens) {
+      if (haystack.includes(tok)) relevanceScore += 3;
+    }
+
+    // 4. Category match bonus
+    if (prefCats && prefCats.has(row.category)) {
+      relevanceScore += 10;
+    } else if (!prefCats) {
+      if (/\b(kiss|hug|cuddle|romantic|love|wedding|marriage|honeymoon|date|couple)\b/.test(q) && row.category === 'romantic') {
+        relevanceScore += 6;
+      }
+      if (/\b(family|home|cook|kitchen|kids?|school|parents|amma|appa)\b/.test(q) && row.category === 'family_photos') {
+        relevanceScore += 8;
+      }
+      if (/\b(nature|travel|beach|rain|sunset|hill)\b/.test(q) && row.category === 'nature') {
+        relevanceScore += 8;
+      }
+      if (/\b(glamour|fashion|party)\b/.test(q) && row.category === 'glamour') {
+        relevanceScore += 6;
+      }
+      if (/\b(saree|sari|dress|outfit|selfie)\b/.test(q) && (row.category === 'her_photos' || row.category === 'glamour')) {
+        relevanceScore += 4;
+      }
+    }
+
+    // 5. Prioritize animated GIFs & videos for romantic action requests;
+    //    prefer crisp static photos (JPG/PNG/WebP) when user explicitly asks for a photo/pic
+    let mediaBonus = 0;
+    if (params.preferredMediaType === 'animated_first' && isAnimated) {
+      mediaBonus += row.mimeType === 'image/gif' ? 14 : 11;
+    } else if (params.preferredMediaType === 'image') {
+      mediaBonus += row.mimeType === 'image/gif' ? -4 : 6;
+    }
+
+    // Fine-grained folder/context preference for real multi-folder libraries
+    const isWeddingNight = /\bwedding\s*night\b/.test(haystack);
+    if (prefTags.includes('marriage') && !/\bnight\b/.test(q)) {
+      if (isWeddingNight) relevanceScore -= 6;
+      else if (/\bwedding\b|\bmarriage\b/.test(haystack)) relevanceScore += 6;
+    }
+    if (
+      params.preferredMediaType === 'image' &&
+      !prefTags.includes('romance') &&
+      !prefTags.includes('marriage') &&
+      !prefTags.includes('family') &&
+      row.category === 'her_photos' &&
+      /\bportraits?\b|\bdaily\s*life\b|\bselfie\b/.test(haystack)
+    ) {
+      relevanceScore += 6;
+    }
+    if (
+      params.preferredMediaType === 'image' &&
+      !prefTags.includes('romance') &&
+      !prefTags.includes('marriage') &&
+      isWeddingNight
+    ) {
+      relevanceScore -= 10;
+    }
+
+    // Keep children's/family media out of purely romantic requests
+    if (
+      prefCats &&
+      (prefCats.has('romantic') || prefCats.has('mature_romantic')) &&
+      row.category === 'family_photos' &&
+      !rowTagSet.has('marriage') &&
+      !rowTagSet.has('wedding')
+    ) {
+      relevanceScore -= 15;
+    }
+
+    // Anti-repeat rotation: strongly prefer unseen media when alternatives exist
+    const repeatPenalty = excluded.has(row.id) ? -25 : 0;
+    const sourceBonus = row.source === 'uploaded' && row.provider === 'ZIP Media Library' ? 1 : 0;
+    const total = relevanceScore + mediaBonus + repeatPenalty + sourceBonus;
+
+    return { row, relevanceScore, tagHits, isAnimated, total };
   });
 
-  scored.sort((a, b) => b.score - a.score);
-  return scored[0]?.row || null;
+  const candidates = params.requireRelevance
+    ? scored.filter((s) => s.relevanceScore > 0 || s.tagHits > 0)
+    : scored;
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    if (b.total !== a.total) return b.total - a.total;
+    if (params.preferredMediaType === 'animated_first' && a.isAnimated !== b.isAnimated) {
+      return b.isAnimated ? 1 : -1;
+    }
+    return b.row.createdAt.getTime() - a.row.createdAt.getTime();
+  });
+
+  const blobKeys = await getUserBlobKeys(params.userId);
+  for (const candidate of candidates) {
+    const key = candidate.row.storageKey;
+    if (!key) continue;
+    const safeBase = path.posix.basename(key.replace(/\\/g, '/'));
+    if (blobKeys.has(safeBase)) {
+      return candidate.row;
+    }
+    const onDisk = await fs
+      .stat(resolveSafeGalleryPath(params.userId, safeBase))
+      .then((s) => s.isFile() && s.size > 0)
+      .catch(() => false);
+    if (onDisk) {
+      return candidate.row;
+    }
+  }
+  return null;
 }
 
 // ─── Secure Chunked Large ZIP Upload Manager ──────────────────────────────────

@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createServer as createViteServer } from 'vite';
 import multer from 'multer';
-import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './src/db/index.ts';
 import fs from 'node:fs/promises';
@@ -48,6 +48,12 @@ import {
   testSingleProvider,
   updateVaultDefaults,
 } from './src/server/provider-vault.ts';
+import {
+  getValidCloudflareImageCreds,
+  getValidEnvSecret,
+  getValidHfImageToken,
+  getValidTogetherApiKey,
+} from './src/server/credential-check.ts';
 import {
   detectStudioOutputMode,
   detectVectorKindLabel,
@@ -103,6 +109,7 @@ import {
 } from './src/server/companion.ts';
 import {
   classifyContentRoute,
+  parseAdultConversationSettings,
   resolveEffectiveMaturePolicy,
 } from './src/server/mature-policy.ts';
 import {
@@ -150,6 +157,7 @@ import {
   generateAndSaveCompanionImage,
   generateAndSaveCompanionSong,
   generateAndSaveCompanionVoiceMessage,
+  getGalleryStorageHealth,
   getMusicProviderStatus,
   listCompanionGallery,
   markGalleryItemPlayed,
@@ -750,6 +758,154 @@ app.post('/api/preferences/verify-age', requireAuth, async (req: AuthRequest, re
   }
 });
 
+// Private 18+ Adult Conversation Mode settings for AI Companion (owner-scoped, age-confirmed, zero schema migration)
+app.get('/api/companion/adult-settings', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const userId = req.dbUser!.id;
+    const [profile, uPrefs] = await Promise.all([
+      getOrCreateCompanionProfile(userId),
+      getOrCreateUserPreferences(userId),
+    ]);
+    const prefRows = await getCompanionPreferences(profile.id, userId);
+    const prefsMap: Record<string, string> = {};
+    for (const r of prefRows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const settings = parseAdultConversationSettings({
+      companionPrefsMap: prefsMap,
+      userPrefs: uPrefs,
+      companionProfile: profile,
+    });
+    res.json({ ok: true, settings });
+  } catch (err) {
+    console.error('Adult settings GET error:', err);
+    res.status(500).json({ error: 'Failed to load adult conversation settings.' });
+  }
+});
+
+const adultSettingsPutSchema = z.object({
+  ageVerified: z.boolean().optional(),
+  consentAccepted: z.boolean().optional(),
+  enabled: z.boolean().optional(),
+  conversationStyle: z.enum(['balanced', 'romantic_intimate', 'education_health', 'off']).optional(),
+  directVocabulary: z.boolean().optional(),
+  fadeToBlackStorytelling: z.boolean().optional(),
+  respectfulBoundaries: z.boolean().optional(),
+});
+
+app.put('/api/companion/adult-settings', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const userId = req.dbUser!.id;
+    const parsed = adultSettingsPutSchema.parse(req.body ?? {});
+    const [profile, uPrefs] = await Promise.all([
+      getOrCreateCompanionProfile(userId),
+      getOrCreateUserPreferences(userId),
+    ]);
+    const prefRows = await getCompanionPreferences(profile.id, userId);
+    const prefsMap: Record<string, string> = {};
+    for (const r of prefRows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const current = parseAdultConversationSettings({
+      companionPrefsMap: prefsMap,
+      userPrefs: uPrefs,
+      companionProfile: profile,
+    });
+
+    const nextAgeVerified =
+      typeof parsed.ageVerified === 'boolean' ? parsed.ageVerified : current.ageVerified;
+    const nextConsent =
+      typeof parsed.consentAccepted === 'boolean'
+        ? parsed.consentAccepted
+        : current.consentAccepted || nextAgeVerified;
+    const wantsEnable =
+      typeof parsed.enabled === 'boolean' ? parsed.enabled : current.enabled;
+
+    if (wantsEnable && (!nextAgeVerified || !nextConsent)) {
+      res.status(403).json({
+        error: '18+ age confirmation and consent are required before enabling Adult Conversation Mode.',
+      });
+      return;
+    }
+
+    const nextStyle =
+      parsed.conversationStyle ??
+      (wantsEnable
+        ? current.conversationStyle === 'off'
+          ? 'balanced'
+          : current.conversationStyle
+        : 'off');
+    const nextEnabled = wantsEnable && nextAgeVerified && nextConsent && nextStyle !== 'off';
+    const nextDirectVocab =
+      typeof parsed.directVocabulary === 'boolean' ? parsed.directVocabulary : current.directVocabulary;
+    const nextFadeToBlack =
+      typeof parsed.fadeToBlackStorytelling === 'boolean'
+        ? parsed.fadeToBlackStorytelling
+        : current.fadeToBlackStorytelling;
+    const nextRespectful =
+      typeof parsed.respectfulBoundaries === 'boolean'
+        ? parsed.respectfulBoundaries
+        : current.respectfulBoundaries;
+
+    await upsertCompanionPreferences(profile.id, userId, {
+      adultConversationStyle: nextStyle,
+      adultDirectVocabulary: String(nextDirectVocab),
+      adultFadeToBlack: String(nextFadeToBlack),
+      adultRespectfulBoundaries: String(nextRespectful),
+      adultConsentConfirmed: String(nextConsent),
+    });
+
+    const syncedMatureStylePref = !nextEnabled
+      ? 'off'
+      : nextStyle === 'education_health'
+        ? 'adult_education'
+        : 'romantic_tasteful';
+
+    await Promise.all([
+      updateCompanionProfile(userId, {
+        ageVerified: nextAgeVerified,
+        matureModeEnabled: nextEnabled,
+      }),
+      db
+        .update(userPreferences)
+        .set({
+          ageVerified: nextAgeVerified,
+          ...(nextAgeVerified && !uPrefs.ageVerifiedAt ? { ageVerifiedAt: new Date() } : {}),
+          matureConsentAccepted: nextConsent,
+          matureModeEnabled: nextEnabled,
+          matureStylePref: syncedMatureStylePref,
+          updatedAt: new Date(),
+        })
+        .where(eq(userPreferences.userId, userId)),
+    ]);
+
+    if (nextAgeVerified && !current.ageVerified) {
+      await logAuditEvent({
+        userId,
+        userEmail: req.dbUser!.email,
+        action: 'MATURE_MODE_CONSENT',
+        resource: 'companion_adult_settings',
+        details: `Companion 18+ Adult Conversation Mode verified (style: ${nextStyle}).`,
+      });
+    }
+
+    res.json({
+      ok: true,
+      settings: {
+        enabled: nextEnabled,
+        ageVerified: nextAgeVerified,
+        consentAccepted: nextConsent,
+        conversationStyle: nextStyle,
+        directVocabulary: nextDirectVocab,
+        fadeToBlackStorytelling: nextFadeToBlack,
+        respectfulBoundaries: nextRespectful,
+      },
+    });
+  } catch (error) {
+    res.status(400).json({
+      error: error instanceof Error ? error.message : 'Invalid adult conversation settings.',
+    });
+  }
+});
+
 // Download authenticated user's own data export as JSON (strictly scoped to req.dbUser!.id, no secrets/raw binaries)
 app.get('/api/me/export', requireAuth, async (req: AuthRequest, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -957,12 +1113,23 @@ app.get('/api/conversations', requireAuth, async (req: AuthRequest, res: Respons
     const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const projectId = typeof req.query.projectId === 'string' ? Number(req.query.projectId) : null;
     const archivedFilter = typeof req.query.archived === 'string' ? req.query.archived : 'false';
+    const typeFilter = typeof req.query.assistantType === 'string' ? req.query.assistantType : 'all';
+    const olderRaw = typeof req.query.olderThanDays === 'string' ? Number(req.query.olderThanDays) : 0;
 
     const conditions = [eq(conversations.userId, req.dbUser!.id)];
     if (archivedFilter === 'true') {
       conditions.push(eq(conversations.isArchived, true));
     } else if (archivedFilter !== 'all') {
       conditions.push(eq(conversations.isArchived, false));
+    }
+    if (typeFilter === 'companion') {
+      conditions.push(eq(conversations.assistantType, 'companion'));
+    } else if (typeFilter === 'ai') {
+      conditions.push(ne(conversations.assistantType, 'companion'));
+    }
+    if (Number.isInteger(olderRaw) && olderRaw > 0 && olderRaw <= 3650) {
+      const cutoff = new Date(Date.now() - olderRaw * 24 * 60 * 60 * 1000);
+      conditions.push(lt(conversations.updatedAt, cutoff));
     }
     if (search) {
       const pattern = `%${search}%`;
@@ -987,7 +1154,7 @@ app.get('/api/conversations', requireAuth, async (req: AuthRequest, res: Respons
       .from(conversations)
       .where(and(...conditions))
       .orderBy(desc(conversations.isPinned), desc(conversations.updatedAt))
-      .limit(100);
+      .limit(200);
     res.json({ conversations: rows });
   } catch {
     res.status(500).json({ error: 'Failed to load conversations.' });
@@ -1387,6 +1554,57 @@ app.delete('/api/tasks/:id', requireAuth, async (req: AuthRequest, res: Response
   }
 });
 
+app.post('/api/conversations/bulk-delete', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        ids: z.array(z.number().int().positive()).max(500).optional(),
+        deleteAll: z.boolean().optional(),
+        archived: z.enum(['true', 'false', 'all']).optional(),
+        assistantType: z.enum(['all', 'ai', 'companion']).optional(),
+        olderThanDays: z.number().int().min(1).max(3650).nullable().optional(),
+      })
+      .parse(req.body ?? {});
+
+    const conditions = [eq(conversations.userId, req.dbUser!.id)];
+
+    if (body.deleteAll) {
+      if (body.archived === 'true') {
+        conditions.push(eq(conversations.isArchived, true));
+      } else if (body.archived === 'false') {
+        conditions.push(eq(conversations.isArchived, false));
+      }
+      if (body.assistantType === 'companion') {
+        conditions.push(eq(conversations.assistantType, 'companion'));
+      } else if (body.assistantType === 'ai') {
+        conditions.push(ne(conversations.assistantType, 'companion'));
+      }
+      if (body.olderThanDays && body.olderThanDays > 0) {
+        const cutoff = new Date(Date.now() - body.olderThanDays * 24 * 60 * 60 * 1000);
+        conditions.push(lt(conversations.updatedAt, cutoff));
+      }
+    } else if (body.ids && body.ids.length > 0) {
+      conditions.push(inArray(conversations.id, body.ids));
+    } else {
+      res.status(400).json({ error: 'Provide conversation IDs or enable deleteAll.' });
+      return;
+    }
+
+    const deletedRows = await db
+      .delete(conversations)
+      .where(and(...conditions))
+      .returning({ id: conversations.id });
+
+    // Messages cascade-delete automatically via FK; Gallery, Worlds, Our Life, and independent memories are preserved.
+    res.json({
+      deletedCount: deletedRows.length,
+      deletedIds: deletedRows.map((r) => r.id),
+    });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Bulk delete failed.' });
+  }
+});
+
 app.delete('/api/conversations/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const convId = Number(req.params.id);
@@ -1402,7 +1620,7 @@ app.delete('/api/conversations/:id', requireAuth, async (req: AuthRequest, res: 
       res.status(404).json({ error: 'Conversation not found.' });
       return;
     }
-    res.json({ deleted: true });
+    res.json({ deleted: true, id: deleted.id });
   } catch {
     res.status(500).json({ error: 'Failed to delete conversation.' });
   }
@@ -2146,6 +2364,27 @@ app.get('/api/voice/history', requireAuth, async (req: AuthRequest, res: Respons
     res.json({ history: rows });
   } catch {
     res.status(500).json({ error: 'Failed to load voice history.' });
+  }
+});
+
+app.delete('/api/voice/history/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid voice history ID.' });
+      return;
+    }
+    const [deleted] = await db
+      .delete(voiceHistory)
+      .where(and(eq(voiceHistory.id, id), eq(voiceHistory.userId, req.dbUser!.id)))
+      .returning({ id: voiceHistory.id });
+    if (!deleted) {
+      res.status(404).json({ error: 'Voice history entry not found.' });
+      return;
+    }
+    res.json({ deleted: true, id: deleted.id });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete voice history entry.' });
   }
 });
 
@@ -3614,6 +3853,19 @@ app.post('/api/companion/gallery/upload', requireAuth, galleryUpload.single('fil
       return;
     }
 
+    const rawTags = req.body?.tags;
+    const tagList = Array.isArray(rawTags)
+      ? rawTags.map(String)
+      : typeof rawTags === 'string'
+        ? rawTags.split(',').map((t) => t.trim()).filter(Boolean)
+        : [];
+    const promptHint = [
+      file.originalname || '',
+      tagList.length > 0 ? `[tags: ${tagList.slice(0, 18).join(', ')}]` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
     const item = await saveCompanionGalleryBytes({
       userId: req.dbUser!.id,
       companionId: profile.id,
@@ -3621,6 +3873,7 @@ app.post('/api/companion/gallery/upload', requireAuth, galleryUpload.single('fil
       mediaType: isAudio ? 'audio' : isVideo ? 'video' : 'image',
       title,
       caption: String(req.body?.caption || '').slice(0, 300),
+      prompt: promptHint || null,
       source: isReference ? 'reference' : 'uploaded',
       provider: 'user_upload',
       mimeType: file.mimetype,
@@ -3765,7 +4018,13 @@ app.get('/api/companion/gallery/match', requireAuth, async (req: AuthRequest, re
     const query = String(req.query.q || '');
     const preferredRaw = String(req.query.type || 'any');
     const preferredMediaType =
-      preferredRaw === 'video' || preferredRaw === 'gif' || preferredRaw === 'image' ? preferredRaw : 'any';
+      preferredRaw === 'video' || preferredRaw === 'gif' || preferredRaw === 'image' || preferredRaw === 'animated_first'
+        ? preferredRaw
+        : 'any';
+    const preferredTags = String(req.query.tags || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
     const excludeIds = String(req.query.exclude || '')
       .split(',')
       .map((s) => Number(s.trim()))
@@ -3785,6 +4044,7 @@ app.get('/api/companion/gallery/match', requireAuth, async (req: AuthRequest, re
       companionId: profile.id,
       query,
       preferredMediaType,
+      preferredTags: preferredTags.length > 0 ? preferredTags : undefined,
       allowMature: policy.allowNonExplicitGlamourImages,
       childrenPresent: life.childrenPresent,
       excludeIds,
@@ -4244,16 +4504,26 @@ app.post('/api/companion/gallery/:id/played', requireAuth, async (req: AuthReque
   }
 });
 
+app.get('/api/companion/gallery/health', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const health = await getGalleryStorageHealth(req.dbUser!.id, profile.id);
+    res.json({ ok: true, ...health });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Failed to check gallery storage health.' });
+  }
+});
+
 async function serveCompanionMediaFile(req: AuthRequest, res: Response) {
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
+    if (!Number.isInteger(id) || id <= 0) {
       res.status(400).json({ error: 'Invalid media ID.' });
       return;
     }
     const file = await readCompanionGalleryFile(req.dbUser!.id, id);
-    if (!file) {
-      res.status(404).json({ error: 'Media item not found.' });
+    if (!file || !file.bytes || file.bytes.length === 0) {
+      res.status(404).json({ error: 'Media file not found in persistent storage.' });
       return;
     }
     res.setHeader('Content-Type', file.mimeType);
@@ -4262,8 +4532,14 @@ async function serveCompanionMediaFile(req: AuthRequest, res: Response) {
     res.setHeader('Accept-Ranges', 'bytes');
 
     const total = file.bytes.length;
+    if (req.method === 'HEAD') {
+      res.setHeader('Content-Length', String(total));
+      res.status(200).end();
+      return;
+    }
+
     const range = req.headers.range;
-    if (range && file.mimeType.startsWith('audio/')) {
+    if (range && (file.mimeType.startsWith('audio/') || file.mimeType.startsWith('video/'))) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(range);
       if (m) {
         const startByte = m[1] ? Number(m[1]) : 0;
@@ -4275,6 +4551,10 @@ async function serveCompanionMediaFile(req: AuthRequest, res: Response) {
           res.send(file.bytes.subarray(startByte, endByte + 1));
           return;
         }
+        res.status(416);
+        res.setHeader('Content-Range', `bytes */${total}`);
+        res.end();
+        return;
       }
     }
     res.setHeader('Content-Length', String(total));
@@ -4285,7 +4565,9 @@ async function serveCompanionMediaFile(req: AuthRequest, res: Response) {
 }
 
 app.get('/api/companion/media/:id', requireAuth, serveCompanionMediaFile);
+app.head('/api/companion/media/:id', requireAuth, serveCompanionMediaFile);
 app.get('/api/companion/gallery/:id/file', requireAuth, serveCompanionMediaFile);
+app.head('/api/companion/gallery/:id/file', requireAuth, serveCompanionMediaFile);
 
 app.put('/api/companion/gallery/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
@@ -5026,16 +5308,10 @@ app.get('/api/admin/providers', requireAuth, requireAdmin, async (_req: AuthRequ
     envFlags: {
       hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
       hasImageProviderUrl: Boolean(process.env.IMAGE_PROVIDER_URL?.trim()),
-      hasImageProviderApiKey: Boolean(process.env.IMAGE_PROVIDER_API_KEY?.trim()),
-      hasHfToken: Boolean(
-        (
-          process.env.HF_TOKEN ||
-          process.env.HUGGINGFACE_API_KEY ||
-          process.env.HUGGING_FACE_HUB_TOKEN
-        )?.trim()
-      ),
-      hasCloudflareImage: Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim()),
-      hasTogetherKey: Boolean(process.env.TOGETHER_API_KEY?.trim()),
+      hasImageProviderApiKey: Boolean(getValidEnvSecret('IMAGE_PROVIDER_API_KEY', 'api_key')),
+      hasHfToken: Boolean(getValidHfImageToken()),
+      hasCloudflareImage: Boolean(getValidCloudflareImageCreds()),
+      hasTogetherKey: Boolean(getValidTogetherApiKey()),
       hasStabilityKey: Boolean(process.env.STABILITY_API_KEY?.trim()),
       hasFalKey: Boolean(process.env.FAL_KEY?.trim()),
       hasReplicateToken: Boolean(process.env.REPLICATE_API_TOKEN?.trim()),
