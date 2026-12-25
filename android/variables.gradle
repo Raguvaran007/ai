@@ -14,4 +14,8 @@ ext {
     androidxEspressoCoreVersion = '3.6.1'
     cordovaAndroidVersion = '10.1.1'
     kotlin_version = '1.9.25'
+    rgcfaIncludeGoogle = true
+    androidxCredentialsVersion = '1.3.0'
+    androidxCredentialsPlayServicesAuthVersion = '1.3.0'
+    librariesIdentityGoogleidVersion = '1.1.1'
 }

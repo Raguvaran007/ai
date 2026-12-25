@@ -67,11 +67,40 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
+def servicesJSON = file('google-services.json')
+if (servicesJSON.exists() && servicesJSON.text?.trim()) {
+    def parsedServices = new groovy.json.JsonSlurper().parse(servicesJSON)
+    def hasMatchingPackage = parsedServices?.client?.any { c ->
+        c?.client_info?.android_client_info?.package_name == vektorAppId
     }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied.")
+    if (!hasMatchingPackage) {
+        logger.warn("google-services.json does not contain Android package '${vektorAppId}'. Google Sign-In may fail with DEVELOPER_ERROR (10).")
+    }
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.warn("google-services.json not found in android/app/. Applying fallback string resources from firebase-applet-config.json so the APK starts without crashing. Add real google-services.json + SHA-1/SHA-256 in Firebase Console for production native Google Sign-In.")
+    def appletConfigFile = file('../../firebase-applet-config.json')
+    if (appletConfigFile.exists()) {
+        def fbCfg = new groovy.json.JsonSlurper().parse(appletConfigFile)
+        android.defaultConfig {
+            if (fbCfg.oAuthClientId) {
+                resValue "string", "default_web_client_id", fbCfg.oAuthClientId.toString()
+            }
+            if (fbCfg.apiKey) {
+                resValue "string", "google_api_key", fbCfg.apiKey.toString()
+            }
+            if (fbCfg.appId) {
+                resValue "string", "google_app_id", fbCfg.appId.toString()
+            }
+            if (fbCfg.messagingSenderId) {
+                resValue "string", "gcm_defaultSenderId", fbCfg.messagingSenderId.toString()
+            }
+            if (fbCfg.storageBucket) {
+                resValue "string", "google_storage_bucket", fbCfg.storageBucket.toString()
+            }
+            if (fbCfg.projectId) {
+                resValue "string", "project_id", fbCfg.projectId.toString()
+            }
+        }
+    }
 }

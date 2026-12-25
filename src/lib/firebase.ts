@@ -26,11 +26,10 @@ import {
 } from 'firebase/auth';
 import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
-  checkBackendHealth,
   fetchWithTimeout,
-  getApiBaseUrl,
   isNativePlatform,
   resolveApiUrl,
 } from './api.ts';
@@ -358,6 +357,40 @@ export function mapAuthError(err: unknown, context?: 'phone' | 'email' | 'google
         message = 'An account already exists with this email. Try signing in.';
       } else if (rawMessage.includes('WEAK_PASSWORD')) {
         message = 'Password must be at least 6 characters.';
+      } else if (
+        env.isNative &&
+        /cancell?ed|12501|GetCredentialCancellationException|SignInCanceled|SIGN_IN_CANCELLED/i.test(
+          `${code} ${rawMessage}`
+        )
+      ) {
+        code = 'auth/native-cancelled';
+        isPopupClosed = true;
+        message = 'Google sign-in was cancelled. Tap Retry to select an account.';
+      } else if (
+        env.isNative &&
+        /DEVELOPER_ERROR|\b10:\s|statusCode=10|ApiException:\s*10|12500|SHA-?1|mismatch|reauth/i.test(
+          `${code} ${rawMessage}`
+        )
+      ) {
+        code = 'auth/android-config-error';
+        message =
+          'Android Google Sign-In is not configured for this build signature. Add package com.vektor.ai with this APK SHA-1/SHA-256 fingerprint in Firebase Console and include google-services.json, then rebuild.';
+      } else if (
+        env.isNative &&
+        /NoCredentialException|CREDENTIAL_NOT_AVAILABLE|no google account|no credentials available/i.test(
+          `${code} ${rawMessage}`
+        )
+      ) {
+        code = 'auth/no-native-credential';
+        message =
+          'No Google account was available on this device. Add a Google account in Android Settings and tap Retry.';
+      } else if (
+        env.isNative &&
+        /Default FirebaseApp is not initialized|default_web_client_id/i.test(`${code} ${rawMessage}`)
+      ) {
+        code = 'auth/missing-google-services';
+        message =
+          'Firebase Android configuration (google-services.json) is missing from this APK. Add it in Firebase Console and rebuild.';
       }
       break;
   }
@@ -627,6 +660,28 @@ export type GoogleSignInOutcome =
   | { status: 'redirecting' }
   | { status: 'native_browser_opened' };
 
+function isNativeSignInCancelled(err: unknown): boolean {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /cancell?ed|12501|GetCredentialCancellationException|SIGN_IN_CANCELLED|\b16:\s/i.test(
+    `${code} ${msg}`
+  );
+}
+
+function shouldFallbackFromCredentialManager(err: unknown): boolean {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /NoCredentialException|CREDENTIAL_NOT_AVAILABLE|GetCredentialException|no provider|unsupported|not implemented|not available/i.test(
+    `${code} ${msg}`
+  );
+}
+
 export async function signInWithGoogle(options: { preferRedirect?: boolean } = {}): Promise<GoogleSignInOutcome> {
   if (googleSignInInFlight) {
     return googleSignInInFlight;
@@ -634,26 +689,40 @@ export async function signInWithGoogle(options: { preferRedirect?: boolean } = {
 
   const run = async (): Promise<GoogleSignInOutcome> => {
     if (isNativePlatform()) {
-      const health = await checkBackendHealth(8_000);
-      if (!health.ok) {
+      let nativeResult;
+      try {
+        nativeResult = await FirebaseAuthentication.signInWithGoogle({
+          useCredentialManager: true,
+        });
+      } catch (cmErr) {
+        if (isNativeSignInCancelled(cmErr)) {
+          throw cmErr;
+        }
+        if (shouldFallbackFromCredentialManager(cmErr)) {
+          // Fallback to classic Google Play Services GoogleSignInClient on older devices/emulators
+          nativeResult = await FirebaseAuthentication.signInWithGoogle({
+            useCredentialManager: false,
+          });
+        } else {
+          throw cmErr;
+        }
+      }
+
+      const idToken = nativeResult?.credential?.idToken ?? null;
+      const accessToken = nativeResult?.credential?.accessToken ?? null;
+      if (!idToken && !accessToken) {
         throw Object.assign(
           new Error(
-            health.error ||
-              'Unable to connect to the Vektor AI server. Please check your connection and tap Retry.'
+            'Google did not return a sign-in token. Confirm google-services.json and your Android SHA-1 fingerprint are configured in Firebase Console, then retry.'
           ),
-          { code: 'api/network-error' }
+          { code: 'auth/missing-credential' }
         );
       }
-      const nonce = generateCryptoNonce();
-      pendingMobileNonce = nonce;
-      try {
-        sessionStorage.setItem(MOBILE_NONCE_KEY, nonce);
-      } catch {
-        // keep in memory
-      }
-      const bridgeUrl = `${getApiBaseUrl()}/auth/mobile?nonce=${encodeURIComponent(nonce)}`;
-      await Browser.open({ url: bridgeUrl, presentationStyle: 'popover' });
-      return { status: 'native_browser_opened' };
+
+      const firebaseCred = GoogleAuthProvider.credential(idToken, accessToken);
+      const userCredential = await signInWithCredential(auth, firebaseCred);
+      setRedirectPending(false);
+      return { status: 'signed_in', credential: userCredential };
     }
 
     if (options.preferRedirect) {
@@ -850,6 +919,13 @@ export const logOut = async () => {
   setRedirectPending(false);
   clearPendingMobileNonce();
   resetPhoneRecaptcha();
+  if (isNativePlatform()) {
+    try {
+      await FirebaseAuthentication.signOut();
+    } catch {
+      // ignore native sign-out errors so JS signOut always completes
+    }
+  }
   await signOut(auth);
 };
 

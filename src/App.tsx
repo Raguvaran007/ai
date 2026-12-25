@@ -501,7 +501,11 @@ export default function App() {
 
   const handleGoogleSignIn = async (options?: { preferRedirect?: boolean }) => {
     setSigningIn(true);
-    setSigningInLabel(options?.preferRedirect ? 'Redirecting to Google…' : 'Opening Google sign-in…');
+    setSigningInLabel(
+      options?.preferRedirect
+        ? 'Redirecting to Google…'
+        : 'Opening Google sign-in…'
+    );
     setAuthError(null);
     freshSignInRef.current = true;
     try {
@@ -520,7 +524,7 @@ export default function App() {
       }
     } catch (err) {
       freshSignInRef.current = false;
-      setAuthError(mapAuthError(err));
+      setAuthError(mapAuthError(err, 'google'));
       setSigningIn(false);
       setSigningInLabel(null);
     }

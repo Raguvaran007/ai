@@ -640,6 +640,7 @@ export function AuthView({
                   <p className="flex-1 leading-relaxed">{displayError}</p>
                 </div>
                 {(hasPendingFirebaseSession ||
+                  (env.isNative && Boolean(authError)) ||
                   authError?.isTransientNetwork ||
                   authError?.code === 'api/not-found' ||
                   authError?.code === 'api/html-response' ||
@@ -668,6 +669,17 @@ export function AuthView({
                           Sign out
                         </button>
                       </>
+                    )}
+                    {!hasPendingFirebaseSession && env.isNative && authError && (
+                      <button
+                        type="button"
+                        disabled={signingIn}
+                        onClick={() => onGoogleSignIn()}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#00D9FF] px-3 py-1 text-[11px] font-semibold text-[#030B16] hover:opacity-90 disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        Retry Google Sign-In
+                      </button>
                     )}
                     {!hasPendingFirebaseSession &&
                       (authError?.isTransientNetwork ||
