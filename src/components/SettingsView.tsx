@@ -71,15 +71,16 @@ export function SettingsView({
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-main)]">
-      <header className="flex h-14 shrink-0 items-center border-b border-[var(--border-subtle)] px-4">
+      <header className="flex h-[56px] min-h-[56px] shrink-0 items-center gap-2.5 border-b border-[var(--border-subtle)] px-3 sm:px-4">
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          className="mr-3 flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
+          aria-label="Open menu"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <h1 className="font-display text-sm font-semibold text-[var(--text-primary)]">Settings</h1>
+        <h1 className="truncate font-display text-sm font-semibold text-[var(--text-primary)]">Settings</h1>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-6">
@@ -88,12 +89,12 @@ export function SettingsView({
           <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
             <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">Appearance</h2>
             <div className="mt-4 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm text-[var(--text-primary)]">Theme</p>
                   <p className="text-xs text-[var(--text-muted)]">Switch between dark and light workspace surfaces</p>
                 </div>
-                <div className="flex items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1">
+                <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1">
                   <button
                     type="button"
                     onClick={() => onUpdatePreference({ theme: 'dark' })}
@@ -121,12 +122,12 @@ export function SettingsView({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm text-[var(--text-primary)]">Accent color</p>
                   <p className="text-xs text-[var(--text-muted)]">Customize your personal highlight color</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {ACCENT_PRESETS.map((hex) => {
                     const active = (preferences.accentColor ?? config.accentColor).toLowerCase() === hex.toLowerCase();
                     return (
@@ -151,7 +152,7 @@ export function SettingsView({
           <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
             <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">Assistant defaults</h2>
             <div className="mt-4 space-y-4">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div>
                   <p className="text-sm text-[var(--text-primary)]">Default model</p>
                   <p className="text-xs text-[var(--text-muted)]">Used when opening new conversations</p>
@@ -159,7 +160,7 @@ export function SettingsView({
                 <select
                   value={preferences.defaultModel}
                   onChange={(e) => onUpdatePreference({ defaultModel: e.target.value })}
-                  className="rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
+                  className="w-full rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:w-auto"
                 >
                   {config.models.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -169,7 +170,7 @@ export function SettingsView({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div>
                   <p className="text-sm text-[var(--text-primary)]">Reasoning mode</p>
                   <p className="text-xs text-[var(--text-muted)]">Balance speed vs depth of research and tools</p>
@@ -177,7 +178,7 @@ export function SettingsView({
                 <select
                   value={preferences.defaultMode}
                   onChange={(e) => onUpdatePreference({ defaultMode: e.target.value as ReasoningMode })}
-                  className="rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
+                  className="w-full rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:w-auto"
                 >
                   <option value="instant">Instant</option>
                   <option value="standard">Standard</option>

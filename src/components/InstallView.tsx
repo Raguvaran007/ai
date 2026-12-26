@@ -125,13 +125,13 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
 
   return (
     <div className="flex h-full w-full flex-col bg-[#131416] text-white">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 pt-safe">
-        <div className="flex items-center gap-2">
+      <header className="flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 pt-safe sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           {onOpenMobileMenu && (
             <button
               type="button"
               onClick={onOpenMobileMenu}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/5 hover:text-white md:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/5 hover:text-white lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -141,13 +141,14 @@ export function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu 
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-zinc-400 hover:bg-white/5 hover:text-white transition-colors"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-zinc-400 hover:bg-white/5 hover:text-white transition-colors"
+              aria-label={isAuthenticated ? 'Back to Workspace' : 'Back to Sign In'}
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{isAuthenticated ? 'Back to Workspace' : 'Back to Sign In'}</span>
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">{isAuthenticated ? 'Back to Workspace' : 'Back to Sign In'}</span>
             </button>
           )}
-          <h1 className="font-display text-sm font-semibold text-white">Install Vektor AI</h1>
+          <h1 className="min-w-0 truncate font-display text-sm font-semibold text-white">Install Vektor AI</h1>
         </div>
         <button
           type="button"

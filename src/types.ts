@@ -670,6 +670,23 @@ export interface CompanionGalleryItem {
   createdAt: string;
 }
 
+export interface ReplySnippet {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatWallpaperSettings {
+  enabled: boolean;
+  hasImage: boolean;
+  scale: number;
+  posX: number;
+  posY: number;
+  blur: number;
+  dim: number;
+  updatedAt?: string;
+}
+
 export interface CompanionMediaAttachment {
   type: 'companion_media';
   mediaType: 'image' | 'video' | 'audio' | 'gallery' | 'song';
@@ -679,6 +696,8 @@ export interface CompanionMediaAttachment {
   fallbackReadAloudText?: string;
   musicUnavailable?: boolean;
   actionType?: string;
+  reaction?: string | null;
+  replyTo?: ReplySnippet | null;
 }
 
 export interface CompanionWeatherAttachment {

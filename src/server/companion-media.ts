@@ -3,12 +3,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { createPool, db } from '../db/index.ts';
-import { companionFamilyProfiles, companionGallery, companionProfiles, messages } from '../db/schema.ts';
+import {
+  companionAvatarHistory,
+  companionFamilyProfiles,
+  companionGallery,
+  companionProfiles,
+  messages,
+} from '../db/schema.ts';
 import {
   buildCharacterDnaPrompt,
   buildVoiceStylePrompt,
   getCompanionPreferences,
   parseDreamWorldState,
+  readCompanionAvatarFile,
 } from './companion.ts';
 import { editRasterImage, generateRasterImage } from './image-provider.ts';
 import {
@@ -149,6 +156,59 @@ async function saveGalleryBlob(userId: number, storageKey: string, mimeType: str
     );
   } catch (err) {
     console.warn('[companion-media] persistent blob backup skipped:', err instanceof Error ? err.message : err);
+  }
+}
+
+export async function saveRawCompanionBlob(
+  userId: number,
+  storageKey: string,
+  mimeType: string,
+  bytes: Buffer
+): Promise<boolean> {
+  if (bytes.length === 0 || bytes.length > MAX_DB_BLOB_BYTES) return false;
+  const safeBase = path.basename(storageKey);
+  try {
+    await ensureUserGalleryDir(userId);
+    await fs.writeFile(resolveSafeGalleryPath(userId, safeBase), bytes);
+  } catch {
+    // DB blob storage remains the durable source of truth on ephemeral filesystems.
+  }
+  await saveGalleryBlob(userId, safeBase, mimeType, bytes);
+  return true;
+}
+
+export async function readRawCompanionBlob(
+  userId: number,
+  storageKey: string
+): Promise<{ bytes: Buffer; mimeType: string } | null> {
+  const safeBase = path.basename(storageKey);
+  try {
+    const filePath = resolveSafeGalleryPath(userId, safeBase);
+    const bytes = await fs.readFile(filePath);
+    if (bytes.length > 0) {
+      return { bytes, mimeType: detectMediaMimeFromBytes(bytes, 'image/jpeg') };
+    }
+  } catch {
+    // fall through to PostgreSQL blob store
+  }
+  return readGalleryBlob(userId, safeBase);
+}
+
+export async function deleteRawCompanionBlob(userId: number, storageKey: string): Promise<void> {
+  const safeBase = path.basename(storageKey);
+  try {
+    await fs.unlink(resolveSafeGalleryPath(userId, safeBase));
+  } catch {
+    // ignore missing disk copy
+  }
+  try {
+    const pool = createPool();
+    await pool.query(`DELETE FROM companion_gallery_blobs WHERE storage_key = $1 AND user_id = $2`, [
+      safeBase,
+      userId,
+    ]);
+  } catch {
+    // ignore
   }
 }
 
@@ -1751,6 +1811,45 @@ export async function generateAndSaveCompanionImage(params: {
     refRow = found;
   }
 
+  const isCompanionSubject = !params.targetRelation || params.targetRelation === 'companion';
+  let refInput: { bytes: Buffer; mimeType: string } | null = null;
+
+  if (refRow?.id) {
+    const galleryFile = await readCompanionGalleryFile(params.userId, refRow.id);
+    if (galleryFile?.bytes && galleryFile.bytes.length > 0) {
+      refInput = {
+        bytes: galleryFile.bytes,
+        mimeType: galleryFile.mimeType || refRow.mimeType || 'image/png',
+      };
+    }
+  }
+
+  // Fallback for companion: use the latest uploaded avatar photo from avatar history (with permission)
+  if (!refInput && isCompanionSubject) {
+    const [uploadedAvatar] = await db
+      .select({ id: companionAvatarHistory.id, mimeType: companionAvatarHistory.mimeType })
+      .from(companionAvatarHistory)
+      .where(
+        and(
+          eq(companionAvatarHistory.companionId, params.profile.id),
+          eq(companionAvatarHistory.userId, params.userId),
+          eq(companionAvatarHistory.source, 'upload')
+        )
+      )
+      .orderBy(desc(companionAvatarHistory.createdAt))
+      .limit(1);
+    if (uploadedAvatar) {
+      const avatarFile = await readCompanionAvatarFile(params.userId, uploadedAvatar.id);
+      if (avatarFile?.bytes && avatarFile.bytes.length > 0) {
+        refInput = {
+          bytes: avatarFile.bytes,
+          mimeType: avatarFile.mimeType || uploadedAvatar.mimeType || 'image/png',
+        };
+      }
+    }
+  }
+
+  const hasCompanionRef = Boolean(refInput && isCompanionSubject);
   const prefRows = await getCompanionPreferences(params.profile.id, params.userId);
   const prefsMap: Record<string, string> = {};
   for (const r of prefRows) prefsMap[r.preferenceKey] = r.preferenceValue;
@@ -1766,18 +1865,19 @@ export async function generateAndSaveCompanionImage(params: {
 
   const policy = resolveEffectiveMaturePolicy({ companionProfile: params.profile });
   const safetyClause = buildGlamourImageSafetyFraming(policy);
-  const dnaPrompt = buildCharacterDnaPrompt(params.profile);
-  const fullPrompt = `${dnaPrompt}${worldHints ? ` World context: ${worldHints}.` : ''} Scene: ${params.scenePrompt}. Style: ${safetyClause}. Keep face, eyes, hairstyle, and age consistent.`;
+  const dnaPrompt = buildCharacterDnaPrompt(params.profile, { hasReferencePhoto: hasCompanionRef });
+  const referenceClause = refInput
+    ? ' Use the attached uploaded reference photo (provided with the pictured person\'s permission) as the exact appearance reference: preserve her original facial features, face shape, eyes, nose, lips, natural skin tone, skin texture, and hair accurately. Do NOT use cartoon, anime, CGI, or illustration styling, and do NOT apply unnecessary face beautification, airbrushing, skin lightening, or heavy filters.'
+    : ' Render as a natural, authentic, unretouched photograph with real skin texture and consistent facial features. Do NOT use cartoon, anime, or illustration styling, and do NOT apply unnecessary face beautification, airbrushing, or skin lightening.';
+  const fullPrompt = `${dnaPrompt}${referenceClause}${worldHints ? ` World context: ${worldHints}.` : ''} Scene: ${params.scenePrompt}. Style: ${safetyClause}. Keep face, eyes, natural skin tone, hairstyle, and age consistent.`;
 
   let result;
-  if (refRow?.storageKey) {
+  if (refInput) {
     try {
-      const refPath = resolveSafeGalleryPath(params.userId, refRow.storageKey);
-      const refBytes = await fs.readFile(refPath);
       result = await editRasterImage({
         prompt: fullPrompt,
-        imageBase64: refBytes.toString('base64'),
-        mimeType: refRow.mimeType || 'image/png',
+        imageBase64: refInput.bytes.toString('base64'),
+        mimeType: refInput.mimeType,
       });
     } catch {
       result = await generateRasterImage({ prompt: fullPrompt, aspectRatio: params.aspectRatio || '3:4' });

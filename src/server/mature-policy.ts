@@ -302,7 +302,7 @@ export function buildMatureSystemPromptDirective(
 
 export function buildGlamourImageSafetyFraming(policy: EffectiveMaturePolicy): string {
   if (policy.allowNonExplicitGlamourImages) {
-    return 'tasteful adult fashion/glamour editorial photography, clearly fictional adult subject (22-32), stylish attire or resort swimwear when requested, non-explicit, warm natural lighting, balanced composition';
+    return 'authentic unretouched natural adult fashion/romantic photography, real skin texture, preserve original facial features and skin tone, stylish attire or resort swimwear when requested, non-explicit, warm natural lighting, no cartoon styling, no unnecessary face beautification or skin lightening';
   }
-  return 'tasteful, natural, warm candid photography, clearly fictional adult subject (22-32), modest stylish everyday attire';
+  return 'authentic unretouched natural candid photography, real skin texture, preserve original facial features and skin tone, modest stylish everyday attire, warm natural lighting, no cartoon styling, no unnecessary face beautification or skin lightening';
 }

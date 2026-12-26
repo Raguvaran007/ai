@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
@@ -217,12 +218,33 @@ export function ChatView({
     return DEFAULT_ASSISTANT_VOICE_SETTINGS;
   });
 
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [langMenuOpen]);
 
   useEffect(() => {
     if (conversation) {
@@ -891,19 +913,21 @@ export function ChatView({
   return (
     <div className="flex h-full w-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-main)]">
-      {/* Compact single-row header */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* Compact single-row header — exact 56px height; Mobile: Menu | Vektor AI | Auto | Language */}
+      <header className="flex h-[56px] min-h-[56px] w-full shrink-0 items-center justify-between gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-header,var(--bg-sidebar))]/95 px-2 backdrop-blur-sm sm:gap-2.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] lg:hidden"
             title="Open menu"
+            aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
+
           {renamingConv && conversation ? (
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
               <input
                 type="text"
                 value={renameText}
@@ -913,20 +937,20 @@ export function ChatView({
                   if (e.key === 'Enter') handleCommitRename();
                   if (e.key === 'Escape') setRenamingConv(false);
                 }}
-                className="w-44 rounded-lg bg-[var(--bg-input)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                className="min-w-0 flex-1 max-w-[200px] rounded-lg bg-[var(--bg-input)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
               />
               <button
                 type="button"
                 onClick={handleCommitRename}
-                className="rounded p-1 text-emerald-500 hover:bg-[var(--bg-surface-hover)]"
+                className="shrink-0 rounded p-1 text-emerald-500 hover:bg-[var(--bg-surface-hover)]"
                 title="Save title"
               >
                 <Check className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
-            <div className="flex min-w-0 items-center gap-1">
-              <span className="max-w-[160px] truncate font-display text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap shrink-0 sm:max-w-[220px]">
+            <div className="flex min-w-0 shrink items-center gap-1">
+              <span className="truncate font-display text-[13px] font-semibold text-[var(--text-primary)] whitespace-nowrap sm:max-w-[180px] sm:text-sm md:max-w-[220px]">
                 {conversation ? conversation.title : titleLabel}
               </span>
               {conversation && (
@@ -936,7 +960,7 @@ export function ChatView({
                     setRenameText(conversation.title);
                     setRenamingConv(true);
                   }}
-                  className="hidden rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex"
+                  className="hidden shrink-0 rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex"
                   title="Rename conversation"
                 >
                   <Pencil className="h-3 w-3" />
@@ -944,6 +968,7 @@ export function ChatView({
               )}
             </div>
           )}
+
           <ModelSelector
             models={config.models}
             value={model}
@@ -951,12 +976,70 @@ export function ChatView({
           />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Compact Tamil & English quick-switch */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Mobile & Tablet Language Dropdown */}
+          <div ref={langMenuRef} className="relative md:hidden">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={langMenuOpen}
+              aria-label="Response language"
+              className="flex h-9 items-center gap-1 rounded-lg bg-[var(--bg-input)] px-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] whitespace-nowrap"
+            >
+              <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+              <span>
+                {preferences.preferredLanguage === 'ta'
+                  ? 'தமிழ்'
+                  : preferences.preferredLanguage === 'en'
+                    ? 'EN'
+                    : 'Auto'}
+              </span>
+              <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
+            </button>
+
+            {langMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-50 mt-1.5 w-36 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-2xl"
+              >
+                {(
+                  [
+                    { value: 'auto', label: 'Auto Detect' },
+                    { value: 'en', label: 'English (EN)' },
+                    { value: 'ta', label: 'தமிழ் (Tamil)' },
+                  ] as const
+                ).map((opt) => {
+                  const active = preferences.preferredLanguage === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onUpdatePreference({ preferredLanguage: opt.value });
+                        setLangMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                        active
+                          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop inline Tamil & English quick-switch (preserved) */}
           <div
             role="group"
             aria-label="Response language"
-            className="flex items-center rounded-lg bg-[var(--bg-input)] p-0.5"
+            className="hidden items-center rounded-lg bg-[var(--bg-input)] p-0.5 md:flex"
           >
             {(
               [
@@ -1010,7 +1093,7 @@ export function ChatView({
             <button
               type="button"
               onClick={handleToggleHistory}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`hidden items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 md:flex ${
                 showResearchHistory
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
@@ -1018,7 +1101,7 @@ export function ChatView({
               title="Research history"
             >
               <History className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">History</span>
+              <span>History</span>
             </button>
           )}
 
@@ -1031,7 +1114,7 @@ export function ChatView({
                 setCanvasOpen((v) => !v);
               }
             }}
-            className={`flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`hidden h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 md:flex ${
               canvasOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
@@ -1039,7 +1122,7 @@ export function ChatView({
             title="Toggle Canvas editor"
           >
             <PanelRightOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Canvas</span>
+            <span>Canvas</span>
             {canvasFiles.length > 0 && (
               <span className="text-[10px] tabular-nums opacity-80">({canvasFiles.length})</span>
             )}
@@ -1049,7 +1132,7 @@ export function ChatView({
             <button
               type="button"
               onClick={handleExportConversation}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"
+              className="hidden h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] md:flex"
               title="Export full conversation as Markdown"
             >
               <Download className="h-4 w-4" />
@@ -1181,7 +1264,7 @@ export function ChatView({
                     {isUser ? (
                       <div className="max-w-[85%]">
                         {editingMsgId === msg.id ? (
-                          <div className="w-full min-w-[260px] rounded-2xl bg-[var(--bg-input)] p-3">
+                          <div className="w-full min-w-0 max-w-full rounded-2xl bg-[var(--bg-input)] p-3">
                             <textarea
                               value={editingText}
                               onChange={(e) => setEditingText(e.target.value)}
@@ -1540,7 +1623,7 @@ export function ChatView({
             </div>
           )}
 
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2.5 focus-within:border-[var(--border-strong)]">
+          <div className="min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 sm:px-3.5 sm:py-2.5 focus-within:border-[var(--border-strong)]">
             <textarea
               ref={textareaRef}
               value={prompt}
@@ -1557,10 +1640,10 @@ export function ChatView({
                   ? 'Transcribing audio…'
                   : 'Ask anything in English or Tamil…'
               }
-              className="w-full resize-none bg-transparent py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              className="w-full min-w-0 resize-none bg-transparent py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="mt-2 flex min-w-0 items-center justify-between gap-1.5 sm:gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar sm:gap-1.5">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1571,7 +1654,7 @@ export function ChatView({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors"
                   title="Attach image or document"
                 >
                   <Paperclip className="h-4 w-4" />
@@ -1580,7 +1663,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={handleNativeCamera}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors"
                     title="Take photo with camera"
                   >
                     <Camera className="h-4 w-4" />
@@ -1590,46 +1673,91 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={() => setWebSearch((v) => !v)}
-                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={`flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5 ${
                       webSearch
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
                     }`}
                     title="Toggle live web search"
                   >
-                    <Globe className="h-3.5 w-3.5" />
-                    <span>Search</span>
+                    <Globe className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Search</span>
                   </button>
                 )}
                 <select
                   value={mode}
                   onChange={(e) => setMode(e.target.value as ReasoningMode)}
                   aria-label="Reasoning mode"
-                  className="rounded-lg bg-transparent px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none"
+                  className="h-8 max-w-[96px] shrink-0 rounded-lg bg-transparent px-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none sm:max-w-none sm:px-2"
                 >
                   <option value="instant">Instant</option>
                   <option value="standard">Standard</option>
                   <option value="deep_research">Deep Research</option>
                 </select>
+                {assistantType === 'research' && (
+                  <button
+                    type="button"
+                    onClick={handleToggleHistory}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden ${
+                      showResearchHistory
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+                    }`}
+                    title="Research history"
+                    aria-label="Research history"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!canvasOpen && canvasFiles.length === 0) {
+                      handleAddCanvasFile();
+                    } else {
+                      setCanvasOpen((v) => !v);
+                    }
+                  }}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden ${
+                    canvasOpen
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="Toggle Canvas editor"
+                  aria-label="Toggle Canvas editor"
+                >
+                  <PanelRightOpen className="h-3.5 w-3.5" />
+                </button>
+                {messages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportConversation}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] md:hidden"
+                    title="Export full conversation as Markdown"
+                    aria-label="Export conversation"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 {config.voiceEnabled && (
                   <>
                     <button
                       type="button"
                       onClick={() => setVoiceOverlayOpen(true)}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 transition-colors"
+                      className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 transition-colors sm:px-2.5"
                       title="Open real-time voice chat"
                     >
-                      <AudioLines className="h-3.5 w-3.5" />
+                      <AudioLines className="h-3.5 w-3.5 shrink-0" />
                       <span className="hidden sm:inline">Voice</span>
                     </button>
                     <button
                       type="button"
                       onClick={toggleRecording}
                       disabled={isTranscribing}
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
                         isRecording
                           ? 'bg-red-500/20 text-red-500'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
@@ -1644,7 +1772,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={stopGeneration}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--text-primary)] text-[var(--bg-main)] hover:opacity-90 transition-opacity"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--text-primary)] text-[var(--bg-main)] hover:opacity-90 transition-opacity"
                     title="Stop generation"
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
@@ -1654,7 +1782,7 @@ export function ChatView({
                     type="button"
                     onClick={() => sendMessage()}
                     disabled={!prompt.trim() && !imageAttachment}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white disabled:opacity-40 hover:opacity-90 transition-opacity"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white disabled:opacity-40 hover:opacity-90 transition-opacity"
                     title="Send message"
                   >
                     <ArrowUp className="h-4 w-4" />
@@ -1663,7 +1791,7 @@ export function ChatView({
               </div>
             </div>
           </div>
-          <p className="mt-2 text-center text-[11px] text-[var(--text-muted)]">
+          <p className="mt-1.5 text-center text-[10px] leading-snug text-[var(--text-muted)] sm:mt-2 sm:text-[11px]">
             Verify critical facts, calculations, and generated code before relying on them in production.
           </p>
         </div>

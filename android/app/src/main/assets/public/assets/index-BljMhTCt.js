@@ -23373,6 +23373,19 @@ var Captions = createLucideIcon("captions", [["rect", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var CheckCheck = createLucideIcon("check-check", [["path", {
+	d: "M18 6 7 17l-5-5",
+	key: "116fxf"
+}], ["path", {
+	d: "m22 10-7.5 7.5L13 16",
+	key: "ke71qq"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Check = createLucideIcon("check", [["path", {
 	d: "M20 6 9 17l-5-5",
 	key: "1gmf2c"
@@ -24077,6 +24090,19 @@ var FolderOpen = createLucideIcon("folder-open", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Forward = createLucideIcon("forward", [["path", {
+	d: "m15 17 5-5-5-5",
+	key: "nf172w"
+}], ["path", {
+	d: "M4 18v-2a4 4 0 0 1 4-4h12",
+	key: "jmiej9"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var GitBranch = createLucideIcon("git-branch", [
 	["line", {
 		x1: "6",
@@ -24172,6 +24198,16 @@ var Globe = createLucideIcon("globe", [
 		key: "9i4pu4"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Headphones = createLucideIcon("headphones", [["path", {
+	d: "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3",
+	key: "1xhozi"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -25078,6 +25114,19 @@ var Repeat2 = createLucideIcon("repeat-2", [
 		key: "2f72bc"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Reply = createLucideIcon("reply", [["path", {
+	d: "M20 18v-2a4 4 0 0 0-4-4H4",
+	key: "5vmcpk"
+}], ["path", {
+	d: "m9 17-5-5 5-5",
+	key: "nvlc11"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -26022,9 +26071,9 @@ var ZoomOut = createLucideIcon("zoom-out", [
 */
 registerVersion("firebase", "11.10.0", "app");
 // node_modules/@capacitor/app/dist/esm/index.js
-var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-tlVLufkq.js").then((m) => new m.AppWeb()), []) });
+var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-DuZ-MfeG.js").then((m) => new m.AppWeb()), []) });
 // node_modules/@capacitor/browser/dist/esm/index.js
-var Browser = registerPlugin("Browser", { web: () => __vitePreload(() => import("./web-CeO1GeyC.js").then((m) => new m.BrowserWeb()), []) });
+var Browser = registerPlugin("Browser", { web: () => __vitePreload(() => import("./web--wL6ENA7.js").then((m) => new m.BrowserWeb()), []) });
 // node_modules/@capacitor-firebase/authentication/dist/esm/definitions.js
 /**
 * @since 5.2.0
@@ -26071,7 +26120,7 @@ var ProviderId;
 	ProviderId["PHONE"] = "phone";
 })(ProviderId || (ProviderId = {}));
 // node_modules/@capacitor-firebase/authentication/dist/esm/index.js
-var FirebaseAuthentication = registerPlugin("FirebaseAuthentication", { web: () => __vitePreload(() => import("./web-DfugEm9Y.js").then((m) => new m.FirebaseAuthenticationWeb()), []) });
+var FirebaseAuthentication = registerPlugin("FirebaseAuthentication", { web: () => __vitePreload(() => import("./web-GwX3vd1p.js").then((m) => new m.FirebaseAuthenticationWeb()), []) });
 var firebase_applet_config_default = {
 	projectId: "golden-cortex-bm2sj",
 	appId: "1:1006009310920:web:6d64df160c969d93b04ffd",
@@ -27327,7 +27376,7 @@ var Encoding;
 	Encoding["UTF16"] = "utf16";
 })(Encoding || (Encoding = {}));
 // node_modules/@capacitor/filesystem/dist/esm/index.js
-var Filesystem = registerPlugin("Filesystem", { web: () => __vitePreload(() => import("./web-DLyv8kLy.js").then((m) => new m.FilesystemWeb()), []) });
+var Filesystem = registerPlugin("Filesystem", { web: () => __vitePreload(() => import("./web-SN66qEev.js").then((m) => new m.FilesystemWeb()), []) });
 f();
 // node_modules/@capacitor/haptics/dist/esm/definitions.js
 var ImpactStyle;
@@ -27373,7 +27422,7 @@ var NotificationType;
 	NotificationType["Error"] = "ERROR";
 })(NotificationType || (NotificationType = {}));
 // node_modules/@capacitor/haptics/dist/esm/index.js
-var Haptics = registerPlugin("Haptics", { web: () => __vitePreload(() => import("./web-BAzmGfYW.js").then((m) => new m.HapticsWeb()), []) });
+var Haptics = registerPlugin("Haptics", { web: () => __vitePreload(() => import("./web-CbR4gjyA.js").then((m) => new m.HapticsWeb()), []) });
 // node_modules/@capacitor/keyboard/dist/esm/definitions.js
 var KeyboardStyle;
 (function(KeyboardStyle) {
@@ -27432,13 +27481,13 @@ var KeyboardResize;
 // node_modules/@capacitor/keyboard/dist/esm/index.js
 var Keyboard = registerPlugin("Keyboard");
 // node_modules/@capacitor/network/dist/esm/index.js
-var Network = registerPlugin("Network", { web: () => __vitePreload(() => import("./web-Llxclb4o.js").then((m) => new m.NetworkWeb()), []) });
+var Network = registerPlugin("Network", { web: () => __vitePreload(() => import("./web-Bp3gWNyi.js").then((m) => new m.NetworkWeb()), []) });
 // node_modules/@capacitor/preferences/dist/esm/index.js
-var Preferences = registerPlugin("Preferences", { web: () => __vitePreload(() => import("./web-CTRZyDi5.js").then((m) => new m.PreferencesWeb()), []) });
+var Preferences = registerPlugin("Preferences", { web: () => __vitePreload(() => import("./web-Bye2zvXV.js").then((m) => new m.PreferencesWeb()), []) });
 // node_modules/@capacitor/share/dist/esm/index.js
-var Share = registerPlugin("Share", { web: () => __vitePreload(() => import("./web-GKM6_Jq3.js").then((m) => new m.ShareWeb()), []) });
+var Share = registerPlugin("Share", { web: () => __vitePreload(() => import("./web-67k4Ysi6.js").then((m) => new m.ShareWeb()), []) });
 // node_modules/@capacitor/splash-screen/dist/esm/index.js
-var SplashScreen = registerPlugin("SplashScreen", { web: () => __vitePreload(() => import("./web-DeOPrwQO.js").then((m) => new m.SplashScreenWeb()), []) });
+var SplashScreen = registerPlugin("SplashScreen", { web: () => __vitePreload(() => import("./web-HURLN-1b.js").then((m) => new m.SplashScreenWeb()), []) });
 // node_modules/@capacitor/status-bar/dist/esm/definitions.js
 var Style;
 (function(Style) {
@@ -27633,6 +27682,30 @@ async function pickImageNative(source) {
 	return {
 		name: `${source}_${Date.now()}.jpg`,
 		...compressed
+	};
+}
+/**
+* Opens the native phone photo gallery for chat wallpaper selection without resizing
+* or recompressing so original faces and image quality are preserved.
+*/
+async function pickWallpaperNative() {
+	if (!isNativePlatform()) return null;
+	const photo = await Camera.getPhoto({
+		quality: 100,
+		allowEditing: false,
+		resultType: CameraResultType.DataUrl,
+		source: CameraSource.Photos,
+		correctOrientation: true
+	});
+	if (!photo.dataUrl) return null;
+	const blob = await (await fetch(photo.dataUrl)).blob();
+	const ext = (photo.format || "jpeg").toLowerCase() === "png" ? "png" : (photo.format || "jpeg").toLowerCase() === "webp" ? "webp" : "jpg";
+	const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+	const file = new File([blob], `wallpaper_${Date.now()}.${ext}`, { type: mime });
+	await triggerHaptic("light");
+	return {
+		file,
+		previewUrl: photo.dataUrl
 	};
 }
 function sanitizeSafeFilename(name) {
@@ -28380,16 +28453,17 @@ function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-3",
+				className: "flex min-w-0 items-center gap-2.5",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: onOpenMobileMenu,
-					className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+					"aria-label": "Open menu",
+					className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 					children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+					className: "truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 					children: "Admin Dashboard"
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
@@ -28403,7 +28477,7 @@ function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }) {
 			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "mx-auto max-w-5xl space-y-6",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "flex flex-wrap items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1 w-fit",
+					className: "flex w-full max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-lg bg-[var(--bg-input)] p-1 sm:w-fit",
 					children: [
 						["overview", "Overview"],
 						["models", "Models"],
@@ -91359,22 +91433,37 @@ function ModelSelector({ models, value, onChange }) {
 		if (!q) return models;
 		return models.filter((m) => m.label.toLowerCase().includes(q) || (m.displayName || "").toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || m.role.toLowerCase().includes(q) || (m.capabilities || []).some((c) => c.toLowerCase().includes(q)));
 	}, [models, query]);
+	const fullLabel = selected?.displayName || selected?.label || "Auto Intelligence";
+	const mobileLabel = import_react.useMemo(() => {
+		if (!selected || selected.id === "vektor-auto" || /^auto\b/i.test(fullLabel)) return "Auto";
+		if (selected.id === "helium-companion") return "Nila";
+		if (/vektor\s+/i.test(fullLabel)) return fullLabel.replace(/^vektor\s+/i, "").split(/\s+/)[0] || fullLabel;
+		return fullLabel.split(/\s+/)[0] || fullLabel;
+	}, [selected, fullLabel]);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		ref: containerRef,
-		className: "relative",
+		className: "relative min-w-0 shrink",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 			type: "button",
 			onClick: () => setOpen((o) => !o),
-			className: "flex items-center gap-1.5 rounded-lg bg-transparent px-2.5 py-1.5 font-display text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none whitespace-nowrap",
+			className: "flex h-9 max-w-full min-w-0 items-center gap-1 rounded-lg bg-[var(--bg-input)]/70 px-2 py-1 font-display text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none whitespace-nowrap sm:gap-1.5 sm:bg-transparent sm:px-2.5 sm:py-1.5 sm:text-sm",
 			"aria-haspopup": "listbox",
 			"aria-expanded": open,
+			title: fullLabel,
 			children: [
-				selected?.id === "vektor-auto" ? /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-3.5 w-3.5 text-[var(--accent)]" }) : selected?.id === "helium-companion" ? /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: "h-3.5 w-3.5 text-pink-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Cpu, { className: "h-3.5 w-3.5 text-[var(--text-secondary)]" }),
-				/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: selected?.displayName || selected?.label || "Auto Intelligence" }),
-				/* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-3.5 w-3.5 text-[var(--text-muted)]" })
+				selected?.id === "vektor-auto" ? /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-3.5 w-3.5 shrink-0 text-[var(--accent)]" }) : selected?.id === "helium-companion" ? /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: "h-3.5 w-3.5 shrink-0 text-pink-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Cpu, { className: "h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "truncate sm:hidden",
+					children: mobileLabel
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "hidden truncate sm:inline",
+					children: fullLabel
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-3 w-3 shrink-0 text-[var(--text-muted)] sm:h-3.5 sm:w-3.5" })
 			]
 		}), open && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "absolute left-0 top-full z-40 mt-1.5 w-[330px] max-w-[90vw] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl",
+			className: "fixed inset-x-3 top-[62px] z-50 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-1.5 sm:w-[330px] sm:max-w-[90vw]",
 			role: "listbox",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "border-b border-[var(--border-subtle)] p-2",
@@ -91390,7 +91479,7 @@ function ModelSelector({ models, value, onChange }) {
 					})]
 				})
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "max-h-[360px] overflow-y-auto p-1.5 space-y-0.5",
+				className: "max-h-[min(360px,65dvh)] overflow-y-auto p-1.5 space-y-0.5",
 				children: [filtered.map((m) => {
 					const isSelected = selected?.id === m.id;
 					const badge = availabilityLabel(m);
@@ -92657,7 +92746,7 @@ function RealtimeVoiceOverlay({ open, mode, characterName, companionAvatarUrl, c
 				className: "relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "relative flex h-[240px] w-[240px] cursor-pointer items-center justify-center",
+						className: "relative flex h-[min(240px,62vw)] w-[min(240px,62vw)] cursor-pointer items-center justify-center",
 						onClick: () => {
 							if (voiceState === "speaking" && voiceSettings.voiceInterruptible !== false) {
 								clearAudioQueue();
@@ -92666,7 +92755,7 @@ function RealtimeVoiceOverlay({ open, mode, characterName, companionAvatarUrl, c
 						},
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("canvas", {
 							ref: canvasRef,
-							className: "pointer-events-none absolute inset-0 h-[240px] w-[240px]"
+							className: "pointer-events-none absolute inset-0 h-full w-full"
 						}), isCompanion && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: `relative z-10 rounded-full p-1 transition-all duration-300 ${voiceState === "speaking" ? "bg-gradient-to-tr from-[#EC4899] via-[#A855F7] to-[#00D9FF] shadow-[0_0_48px_rgba(236,72,153,0.7)] scale-105" : voiceState === "listening" ? "bg-gradient-to-tr from-[#EC4899] via-[#9333EA] to-[#EC4899] shadow-[0_0_32px_rgba(168,85,247,0.55)] animate-pulse" : voiceState === "failed" ? "bg-red-500/70" : "bg-gradient-to-tr from-[#EC4899]/70 to-[#9333EA]/70"}`,
 							children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -93302,12 +93391,29 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 		} catch {}
 		return DEFAULT_ASSISTANT_VOICE_SETTINGS;
 	});
+	const [langMenuOpen, setLangMenuOpen] = import_react.useState(false);
 	const abortRef = import_react.useRef(null);
 	const fileInputRef = import_react.useRef(null);
 	const textareaRef = import_react.useRef(null);
 	const scrollEndRef = import_react.useRef(null);
 	const mediaRecorderRef = import_react.useRef(null);
 	const audioRef = import_react.useRef(null);
+	const langMenuRef = import_react.useRef(null);
+	import_react.useEffect(() => {
+		if (!langMenuOpen) return;
+		const onOutside = (e) => {
+			if (langMenuRef.current && !langMenuRef.current.contains(e.target)) setLangMenuOpen(false);
+		};
+		const onEsc = (e) => {
+			if (e.key === "Escape") setLangMenuOpen(false);
+		};
+		document.addEventListener("mousedown", onOutside);
+		document.addEventListener("keydown", onEsc);
+		return () => {
+			document.removeEventListener("mousedown", onOutside);
+			document.removeEventListener("keydown", onEsc);
+		};
+	}, [langMenuOpen]);
 	import_react.useEffect(() => {
 		if (conversation) {
 			setModel(conversation.model);
@@ -93874,19 +93980,20 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 			className: "flex min-w-0 flex-1 flex-col bg-[var(--bg-main)]",
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-					className: "flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4",
+					className: "flex h-[56px] min-h-[56px] w-full shrink-0 items-center justify-between gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-header,var(--bg-sidebar))]/95 px-2 backdrop-blur-sm sm:gap-2.5 sm:px-4",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex min-w-0 items-center gap-2.5",
+						className: "flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5",
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: onOpenMobileMenu,
-								className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+								className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] lg:hidden",
 								title: "Open menu",
+								"aria-label": "Open menu",
 								children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 							}),
 							renamingConv && conversation ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-1",
+								className: "flex min-w-0 flex-1 items-center gap-1",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 									type: "text",
 									value: renameText,
@@ -93896,18 +94003,18 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 										if (e.key === "Enter") handleCommitRename();
 										if (e.key === "Escape") setRenamingConv(false);
 									},
-									className: "w-44 rounded-lg bg-[var(--bg-input)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+									className: "min-w-0 flex-1 max-w-[200px] rounded-lg bg-[var(--bg-input)] px-2.5 py-1 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
 								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									onClick: handleCommitRename,
-									className: "rounded p-1 text-emerald-500 hover:bg-[var(--bg-surface-hover)]",
+									className: "shrink-0 rounded p-1 text-emerald-500 hover:bg-[var(--bg-surface-hover)]",
 									title: "Save title",
 									children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5" })
 								})]
 							}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex min-w-0 items-center gap-1",
+								className: "flex min-w-0 shrink items-center gap-1",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "max-w-[160px] truncate font-display text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap shrink-0 sm:max-w-[220px]",
+									className: "truncate font-display text-[13px] font-semibold text-[var(--text-primary)] whitespace-nowrap sm:max-w-[180px] sm:text-sm md:max-w-[220px]",
 									children: conversation ? conversation.title : titleLabel
 								}), conversation && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
@@ -93915,7 +94022,7 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 										setRenameText(conversation.title);
 										setRenamingConv(true);
 									},
-									className: "hidden rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex",
+									className: "hidden shrink-0 rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex",
 									title: "Rename conversation",
 									children: /* @__PURE__ */ import_jsx_runtime.jsx(Pencil, { className: "h-3 w-3" })
 								})]
@@ -93927,12 +94034,58 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 							})
 						]
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-center gap-2 shrink-0",
+						className: "flex shrink-0 items-center gap-1.5 sm:gap-2",
 						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								ref: langMenuRef,
+								className: "relative md:hidden",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => setLangMenuOpen((v) => !v),
+									"aria-haspopup": "menu",
+									"aria-expanded": langMenuOpen,
+									"aria-label": "Response language",
+									className: "flex h-9 items-center gap-1 rounded-lg bg-[var(--bg-input)] px-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] whitespace-nowrap",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(Globe, { className: "h-3.5 w-3.5 shrink-0 text-[var(--accent)]" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: preferences.preferredLanguage === "ta" ? "தமிழ்" : preferences.preferredLanguage === "en" ? "EN" : "Auto" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-3 w-3 shrink-0 text-[var(--text-muted)]" })
+									]
+								}), langMenuOpen && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									role: "menu",
+									className: "absolute right-0 top-full z-50 mt-1.5 w-36 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-2xl",
+									children: [
+										{
+											value: "auto",
+											label: "Auto Detect"
+										},
+										{
+											value: "en",
+											label: "English (EN)"
+										},
+										{
+											value: "ta",
+											label: "தமிழ் (Tamil)"
+										}
+									].map((opt) => {
+										const active = preferences.preferredLanguage === opt.value;
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											role: "menuitem",
+											onClick: () => {
+												onUpdatePreference({ preferredLanguage: opt.value });
+												setLangMenuOpen(false);
+											},
+											className: `flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${active ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent)]" : "text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: opt.label }), active && /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5 shrink-0" })]
+										}, opt.value);
+									})
+								})]
+							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								role: "group",
 								"aria-label": "Response language",
-								className: "flex items-center rounded-lg bg-[var(--bg-input)] p-0.5",
+								className: "hidden items-center rounded-lg bg-[var(--bg-input)] p-0.5 md:flex",
 								children: [
 									{
 										value: "auto",
@@ -93973,12 +94126,9 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 							assistantType === "research" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: handleToggleHistory,
-								className: `flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${showResearchHistory ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
+								className: `hidden items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 md:flex ${showResearchHistory ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
 								title: "Research history",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(History, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "hidden sm:inline",
-									children: "History"
-								})]
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(History, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "History" })]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
@@ -93986,14 +94136,11 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 									if (!canvasOpen && canvasFiles.length === 0) handleAddCanvasFile();
 									else setCanvasOpen((v) => !v);
 								},
-								className: `flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${canvasOpen ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
+								className: `hidden h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 md:flex ${canvasOpen ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
 								title: "Toggle Canvas editor",
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsx(PanelRightOpen, { className: "h-3.5 w-3.5" }),
-									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "hidden sm:inline",
-										children: "Canvas"
-									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Canvas" }),
 									canvasFiles.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 										className: "text-[10px] tabular-nums opacity-80",
 										children: [
@@ -94007,7 +94154,7 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 							messages.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: handleExportConversation,
-								className: "flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]",
+								className: "hidden h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] md:flex",
 								title: "Export full conversation as Markdown",
 								children: /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4" })
 							})
@@ -94131,7 +94278,7 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 									children: isUser ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 										className: "max-w-[85%]",
 										children: editingMsgId === msg.id ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "w-full min-w-[260px] rounded-2xl bg-[var(--bg-input)] p-3",
+											className: "w-full min-w-0 max-w-full rounded-2xl bg-[var(--bg-input)] p-3",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
 												value: editingText,
 												onChange: (e) => setEditingText(e.target.value),
@@ -94417,7 +94564,7 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 								}, doc.id))]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2.5 focus-within:border-[var(--border-strong)]",
+								className: "min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 sm:px-3.5 sm:py-2.5 focus-within:border-[var(--border-strong)]",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
 									ref: textareaRef,
 									value: prompt,
@@ -94430,11 +94577,11 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 									},
 									rows: 1,
 									placeholder: isTranscribing ? "Transcribing audio…" : "Ask anything in English or Tamil…",
-									className: "w-full resize-none bg-transparent py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+									className: "w-full min-w-0 resize-none bg-transparent py-1 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "mt-2 flex flex-wrap items-center justify-between gap-2",
+									className: "mt-2 flex min-w-0 items-center justify-between gap-1.5 sm:gap-2",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center gap-1.5",
+										className: "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar sm:gap-1.5",
 										children: [
 											/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 												ref: fileInputRef,
@@ -94446,29 +94593,32 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 												type: "button",
 												onClick: () => fileInputRef.current?.click(),
-												className: "flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors",
+												className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors",
 												title: "Attach image or document",
 												children: /* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, { className: "h-4 w-4" })
 											}),
 											isNativePlatform() && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 												type: "button",
 												onClick: handleNativeCamera,
-												className: "flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors",
+												className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] transition-colors",
 												title: "Take photo with camera",
 												children: /* @__PURE__ */ import_jsx_runtime.jsx(Camera$2, { className: "h-4 w-4" })
 											}),
 											config.webSearchEnabled && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 												type: "button",
 												onClick: () => setWebSearch((v) => !v),
-												className: `flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${webSearch ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
+												className: `flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap sm:gap-1.5 sm:px-2.5 ${webSearch ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
 												title: "Toggle live web search",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Globe, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Search" })]
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Globe, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "hidden sm:inline",
+													children: "Search"
+												})]
 											}),
 											/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 												value: mode,
 												onChange: (e) => setMode(e.target.value),
 												"aria-label": "Reasoning mode",
-												className: "rounded-lg bg-transparent px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none",
+												className: "h-8 max-w-[96px] shrink-0 rounded-lg bg-transparent px-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none sm:max-w-none sm:px-2",
 												children: [
 													/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 														value: "instant",
@@ -94483,16 +94633,43 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 														children: "Deep Research"
 													})
 												]
+											}),
+											assistantType === "research" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: handleToggleHistory,
+												className: `flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden ${showResearchHistory ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
+												title: "Research history",
+												"aria-label": "Research history",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(History, { className: "h-3.5 w-3.5" })
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => {
+													if (!canvasOpen && canvasFiles.length === 0) handleAddCanvasFile();
+													else setCanvasOpen((v) => !v);
+												},
+												className: `flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors md:hidden ${canvasOpen ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
+												title: "Toggle Canvas editor",
+												"aria-label": "Toggle Canvas editor",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(PanelRightOpen, { className: "h-3.5 w-3.5" })
+											}),
+											messages.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: handleExportConversation,
+												className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] md:hidden",
+												title: "Export full conversation as Markdown",
+												"aria-label": "Export conversation",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-3.5 w-3.5" })
 											})
 										]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "flex items-center gap-1.5",
+										className: "flex shrink-0 items-center gap-1 sm:gap-1.5",
 										children: [config.voiceEnabled && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
 											onClick: () => setVoiceOverlayOpen(true),
-											className: "flex h-8 items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 transition-colors",
+											className: "flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-cyan-500/15 px-2 text-xs font-medium text-cyan-300 hover:bg-cyan-500/25 transition-colors sm:px-2.5",
 											title: "Open real-time voice chat",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx(AudioLines, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(AudioLines, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "hidden sm:inline",
 												children: "Voice"
 											})]
@@ -94500,20 +94677,20 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 											type: "button",
 											onClick: toggleRecording,
 											disabled: isTranscribing,
-											className: `flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${isRecording ? "bg-red-500/20 text-red-500" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
+											className: `flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${isRecording ? "bg-red-500/20 text-red-500" : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]"}`,
 											title: isRecording ? "Stop recording" : "Voice dictation",
 											children: isRecording ? /* @__PURE__ */ import_jsx_runtime.jsx(MicOff, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Mic, { className: "h-4 w-4" })
 										})] }), isStreaming ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 											type: "button",
 											onClick: stopGeneration,
-											className: "flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--text-primary)] text-[var(--bg-main)] hover:opacity-90 transition-opacity",
+											className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--text-primary)] text-[var(--bg-main)] hover:opacity-90 transition-opacity",
 											title: "Stop generation",
 											children: /* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "h-3.5 w-3.5 fill-current" })
 										}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 											type: "button",
 											onClick: () => sendMessage(),
 											disabled: !prompt.trim() && !imageAttachment,
-											className: "flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white disabled:opacity-40 hover:opacity-90 transition-opacity",
+											className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white disabled:opacity-40 hover:opacity-90 transition-opacity",
 											title: "Send message",
 											children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowUp, { className: "h-4 w-4" })
 										})]
@@ -94521,7 +94698,7 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "mt-2 text-center text-[11px] text-[var(--text-muted)]",
+								className: "mt-1.5 text-center text-[10px] leading-snug text-[var(--text-muted)] sm:mt-2 sm:text-[11px]",
 								children: "Verify critical facts, calculations, and generated code before relying on them in production."
 							})
 						]
@@ -94583,10 +94760,668 @@ function ChatView({ config, preferences, assistantType, conversation, messages, 
 		})]
 	});
 }
+// src/components/ChatWallpaperModal.tsx
+var DEFAULT_WP = {
+	enabled: false,
+	hasImage: false,
+	scale: 1,
+	posX: 50,
+	posY: 50,
+	blur: 0,
+	dim: 28
+};
+function clamp(n, min, max) {
+	return Math.min(max, Math.max(min, n));
+}
+function ChatWallpaperModal({ open, companionName, initialSettings, currentImageUrl, onClose, onSaved, onToast }) {
+	const fileInputRef = import_react.useRef(null);
+	const previewRef = import_react.useRef(null);
+	const dragStartRef = import_react.useRef(null);
+	const pinchStartRef = import_react.useRef(null);
+	const [pendingFile, setPendingFile] = import_react.useState(null);
+	const [previewUrl, setPreviewUrl] = import_react.useState(currentImageUrl);
+	const [scale, setScale] = import_react.useState(initialSettings.scale || 1);
+	const [posX, setPosX] = import_react.useState(initialSettings.posX ?? 50);
+	const [posY, setPosY] = import_react.useState(initialSettings.posY ?? 50);
+	const [blur, setBlur] = import_react.useState(initialSettings.blur ?? 0);
+	const [dim, setDim] = import_react.useState(initialSettings.dim ?? 28);
+	const [showSliders, setShowSliders] = import_react.useState(true);
+	const [saving, setSaving] = import_react.useState(false);
+	const [resetting, setResetting] = import_react.useState(false);
+	const [picking, setPicking] = import_react.useState(false);
+	import_react.useEffect(() => {
+		if (!open) return;
+		setPendingFile(null);
+		setPreviewUrl(currentImageUrl);
+		setScale(initialSettings.scale || 1);
+		setPosX(initialSettings.posX ?? 50);
+		setPosY(initialSettings.posY ?? 50);
+		setBlur(initialSettings.blur ?? 0);
+		setDim(initialSettings.dim ?? 28);
+	}, [
+		open,
+		currentImageUrl,
+		initialSettings
+	]);
+	import_react.useEffect(() => {
+		return () => {
+			if (pendingFile && previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+		};
+	}, [pendingFile, previewUrl]);
+	if (!open) return null;
+	const hasPreview = Boolean(previewUrl);
+	const handleOpenPhoneGallery = async () => {
+		if (isNativePlatform()) {
+			setPicking(true);
+			try {
+				const picked = await pickWallpaperNative();
+				if (picked) {
+					setPendingFile(picked.file);
+					setPreviewUrl(picked.previewUrl);
+					setScale(1);
+					setPosX(50);
+					setPosY(50);
+				}
+			} catch (err) {
+				onToast(err instanceof Error ? err.message : "Photo selection cancelled.", "info");
+			} finally {
+				setPicking(false);
+			}
+			return;
+		}
+		fileInputRef.current?.click();
+	};
+	const handleWebFilePick = (e) => {
+		const file = e.target.files?.[0];
+		if (fileInputRef.current) fileInputRef.current.value = "";
+		if (!file) return;
+		if (![
+			"image/png",
+			"image/jpeg",
+			"image/webp"
+		].includes(file.type)) {
+			onToast("Please select a PNG, JPEG, or WebP photo.", "error");
+			return;
+		}
+		if (file.size > 0xf00000) {
+			onToast("Please choose a photo smaller than 15 MB.", "error");
+			return;
+		}
+		const url = URL.createObjectURL(file);
+		setPendingFile(file);
+		setPreviewUrl(url);
+		setScale(1);
+		setPosX(50);
+		setPosY(50);
+	};
+	const handlePointerDown = (e) => {
+		if (!hasPreview || e.pointerType === "touch") return;
+		dragStartRef.current = {
+			x: e.clientX,
+			y: e.clientY,
+			posX,
+			posY
+		};
+		e.currentTarget.setPointerCapture(e.pointerId);
+	};
+	const handlePointerMove = (e) => {
+		const drag = dragStartRef.current;
+		if (!drag || !previewRef.current) return;
+		const rect = previewRef.current.getBoundingClientRect();
+		const dxPct = (e.clientX - drag.x) / Math.max(1, rect.width) * 100;
+		const dyPct = (e.clientY - drag.y) / Math.max(1, rect.height) * 100;
+		setPosX(clamp(Math.round(drag.posX - dxPct), 0, 100));
+		setPosY(clamp(Math.round(drag.posY - dyPct), 0, 100));
+	};
+	const handlePointerUp = () => {
+		dragStartRef.current = null;
+	};
+	const handleTouchStart = (e) => {
+		if (!hasPreview) return;
+		if (e.touches.length === 2) {
+			const dx = e.touches[0].clientX - e.touches[1].clientX;
+			const dy = e.touches[0].clientY - e.touches[1].clientY;
+			pinchStartRef.current = {
+				dist: Math.hypot(dx, dy),
+				scale
+			};
+			dragStartRef.current = null;
+		} else if (e.touches.length === 1) dragStartRef.current = {
+			x: e.touches[0].clientX,
+			y: e.touches[0].clientY,
+			posX,
+			posY
+		};
+	};
+	const handleTouchMove = (e) => {
+		if (!hasPreview || !previewRef.current) return;
+		if (e.touches.length === 2 && pinchStartRef.current) {
+			const dx = e.touches[0].clientX - e.touches[1].clientX;
+			const dy = e.touches[0].clientY - e.touches[1].clientY;
+			const ratio = Math.hypot(dx, dy) / Math.max(1, pinchStartRef.current.dist);
+			setScale(clamp(Number((pinchStartRef.current.scale * ratio).toFixed(2)), 1, 3));
+		} else if (e.touches.length === 1 && dragStartRef.current) {
+			const rect = previewRef.current.getBoundingClientRect();
+			const dxPct = (e.touches[0].clientX - dragStartRef.current.x) / Math.max(1, rect.width) * 100;
+			const dyPct = (e.touches[0].clientY - dragStartRef.current.y) / Math.max(1, rect.height) * 100;
+			setPosX(clamp(Math.round(dragStartRef.current.posX - dxPct), 0, 100));
+			setPosY(clamp(Math.round(dragStartRef.current.posY - dyPct), 0, 100));
+		}
+	};
+	const handleTouchEnd = () => {
+		dragStartRef.current = null;
+		pinchStartRef.current = null;
+	};
+	const handleSave = async () => {
+		if (!hasPreview || saving) return;
+		setSaving(true);
+		try {
+			if (pendingFile) {
+				const fd = new FormData();
+				fd.append("file", pendingFile);
+				fd.append("scale", String(scale));
+				fd.append("posX", String(posX));
+				fd.append("posY", String(posY));
+				fd.append("blur", String(blur));
+				fd.append("dim", String(dim));
+				const res = await authFetch("/api/companion/wallpaper/upload", {
+					method: "POST",
+					body: fd
+				});
+				const data = await res.json();
+				if (!res.ok) throw new Error(data.error || "Could not save wallpaper.");
+				onSaved(data.settings, data.fileUrl, previewUrl);
+				onToast(`Wallpaper updated for ${companionName}'s chat.`);
+			} else {
+				const res = await authFetch("/api/companion/wallpaper/settings", {
+					method: "PUT",
+					body: JSON.stringify({
+						enabled: true,
+						scale,
+						posX,
+						posY,
+						blur,
+						dim
+					})
+				});
+				const data = await res.json();
+				if (!res.ok) throw new Error(data.error || "Could not update wallpaper.");
+				onSaved(data.settings, data.fileUrl, previewUrl);
+				onToast(`Wallpaper adjusted for ${companionName}'s chat.`);
+			}
+			onClose();
+		} catch (err) {
+			onToast(err instanceof Error ? err.message : "Failed to save wallpaper.", "error");
+		} finally {
+			setSaving(false);
+		}
+	};
+	const handleReset = async () => {
+		if (resetting) return;
+		setResetting(true);
+		try {
+			if (!(await authFetch("/api/companion/wallpaper", { method: "DELETE" })).ok) throw new Error("Could not reset wallpaper.");
+			setPendingFile(null);
+			setPreviewUrl(null);
+			setScale(1);
+			setPosX(50);
+			setPosY(50);
+			setBlur(0);
+			setDim(28);
+			onSaved(DEFAULT_WP, null, null);
+			onToast("Chat wallpaper reset to default.");
+			onClose();
+		} catch (err) {
+			onToast(err instanceof Error ? err.message : "Failed to reset wallpaper.", "error");
+		} finally {
+			setResetting(false);
+		}
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "fixed inset-0 z-50 flex flex-col bg-[#071018] text-[#F1F5F9] pt-safe pb-safe",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: fileInputRef,
+				type: "file",
+				accept: "image/png,image/jpeg,image/webp",
+				className: "hidden",
+				onChange: handleWebFilePick
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+				className: "flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B192B] px-3 sm:px-4",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex min-w-0 items-center gap-2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onClose,
+						"aria-label": "Close wallpaper preview",
+						className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#F1F5F9] hover:bg-white/10",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							className: "truncate font-display text-sm font-semibold text-[#F1F5F9]",
+							children: "Chat Wallpaper"
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+							className: "truncate text-[11px] text-[#94A3B8]",
+							children: [companionName, "'s chat · Private"]
+						})]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex shrink-0 items-center gap-1.5",
+					children: [hasPreview && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setShowSliders((v) => !v),
+						className: `flex h-9 w-9 items-center justify-center rounded-full transition-colors ${showSliders ? "bg-[#EC4899]/20 text-[#EC4899]" : "text-[#94A3B8] hover:bg-white/10 hover:text-white"}`,
+						title: "Adjust blur, dimming & zoom",
+						"aria-label": "Toggle adjustments",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-4 w-4" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: handleOpenPhoneGallery,
+						disabled: picking,
+						className: "inline-flex h-9 items-center gap-1.5 rounded-full bg-[#142C45] px-3 text-xs font-medium text-[#F1F5F9] hover:bg-[#1b3a59] whitespace-nowrap",
+						children: [picking ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Smartphone, { className: "h-3.5 w-3.5 text-[#EC4899]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "My Phone Gallery" })]
+					})]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				ref: previewRef,
+				onPointerDown: handlePointerDown,
+				onPointerMove: handlePointerMove,
+				onPointerUp: handlePointerUp,
+				onPointerCancel: handlePointerUp,
+				onTouchStart: handleTouchStart,
+				onTouchMove: handleTouchMove,
+				onTouchEnd: handleTouchEnd,
+				className: `relative flex-1 overflow-hidden bg-[#071018] select-none ${hasPreview ? "cursor-grab active:cursor-grabbing touch-none" : ""}`,
+				children: [hasPreview && previewUrl ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+					src: previewUrl,
+					alt: "Wallpaper preview",
+					draggable: false,
+					className: "pointer-events-none h-full w-full object-cover",
+					style: {
+						objectPosition: `${posX}% ${posY}%`,
+						transform: `scale(${scale})`,
+						transformOrigin: `${posX}% ${posY}%`,
+						filter: blur > 0 ? `blur(${blur}px)` : void 0
+					}
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "pointer-events-none absolute inset-0",
+					style: { backgroundColor: `rgba(7, 16, 24, ${dim / 100})` }
+				})] }) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex h-full flex-col items-center justify-center px-6 text-center",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "flex h-16 w-16 items-center justify-center rounded-full bg-[#0B192B] text-[#EC4899]",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(ImagePlus, { className: "h-7 w-7" })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+							className: "mt-4 font-display text-base font-semibold text-[#F1F5F9]",
+							children: "Pick a photo from your phone"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+							className: "mt-1.5 max-w-xs text-xs leading-relaxed text-[#94A3B8]",
+							children: [
+								"Choose any personal photo directly from your gallery. Original faces and full quality stay untouched, saved privately behind ",
+								companionName,
+								"'s chat only."
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: handleOpenPhoneGallery,
+							className: "mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#EC4899] px-5 text-xs font-semibold text-white hover:opacity-90",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Smartphone, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Open My Phone Gallery" })]
+						})
+					]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "pointer-events-none relative z-10 mx-auto flex h-full max-w-lg flex-col justify-center gap-2.5 px-4",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "mx-auto rounded-full bg-[#0B192B]/80 px-3 py-1 text-[10px] font-medium text-[#CBD5E1] backdrop-blur-sm",
+							children: "Today"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "flex justify-start",
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "max-w-[78%] rounded-2xl rounded-bl-sm bg-[#302039]/95 px-3 py-2 text-[13.5px] leading-snug text-[#F1F5F9] shadow-md",
+								children: ["Hey chellam 😘 saaptiya?", /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "ml-2 inline-block align-bottom text-[10px] text-[#CBD5E1]/80 tabular-nums",
+									children: "8:14 PM"
+								})]
+							})
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "flex justify-end",
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "max-w-[78%] rounded-2xl rounded-br-sm bg-[#064456]/95 px-3 py-2 text-[13.5px] leading-snug text-[#F1F5F9] shadow-md",
+								children: ["Ippo dhaan di, unga voice kekkanum ❤️", /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "ml-2 inline-block align-bottom text-[10px] text-[#CBD5E1]/80 tabular-nums",
+									children: "8:15 PM"
+								})]
+							})
+						}),
+						hasPreview && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "mt-2 text-center text-[11px] font-medium text-white/80 drop-shadow",
+							children: "Drag to reposition · Pinch or use sliders to zoom"
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "shrink-0 border-t border-white/10 bg-[#0B192B] px-4 py-3 space-y-3",
+				children: [hasPreview && showSliders && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "mx-auto grid max-w-lg gap-2.5 sm:grid-cols-3",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+							className: "space-y-1 text-[11px] text-[#CBD5E1]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "inline-flex items-center gap-1",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(ZoomOut, { className: "h-3 w-3 text-[#94A3B8]" }),
+										"Zoom",
+										/* @__PURE__ */ import_jsx_runtime.jsx(ZoomIn, { className: "h-3 w-3 text-[#94A3B8]" })
+									]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "tabular-nums text-[#EC4899]",
+									children: [Math.round(scale * 100), "%"]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "range",
+								min: 1,
+								max: 3,
+								step: .05,
+								value: scale,
+								onChange: (e) => setScale(Number(e.target.value)),
+								className: "h-1.5 w-full cursor-pointer accent-[#EC4899]"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+							className: "space-y-1 text-[11px] text-[#CBD5E1]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Blur" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "tabular-nums text-[#EC4899]",
+									children: [blur, "px"]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "range",
+								min: 0,
+								max: 20,
+								step: 1,
+								value: blur,
+								onChange: (e) => setBlur(Number(e.target.value)),
+								className: "h-1.5 w-full cursor-pointer accent-[#EC4899]"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+							className: "space-y-1 text-[11px] text-[#CBD5E1]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Dimming" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "tabular-nums text-[#EC4899]",
+									children: [dim, "%"]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "range",
+								min: 0,
+								max: 85,
+								step: 1,
+								value: dim,
+								onChange: (e) => setDim(Number(e.target.value)),
+								className: "h-1.5 w-full cursor-pointer accent-[#EC4899]"
+							})]
+						})
+					]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "mx-auto flex max-w-lg items-center gap-2.5",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						disabled: resetting || !hasPreview && !initialSettings.hasImage,
+						onClick: handleReset,
+						className: "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#142C45] px-4 text-xs font-medium text-[#F1F5F9] hover:bg-[#1b3a59] disabled:opacity-40 whitespace-nowrap",
+						children: [resetting ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Reset Wallpaper" })]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						disabled: saving || !hasPreview,
+						onClick: handleSave,
+						className: "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#EC4899] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40 whitespace-nowrap",
+						children: [saving ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: saving ? "Saving…" : "Set Wallpaper" })]
+					})]
+				})]
+			})
+		]
+	});
+}
+// src/components/CompanionChatSheets.tsx
+var QUICK_REACTIONS = [
+	"❤️",
+	"😘",
+	"🥰",
+	"😂",
+	"😮",
+	"😢",
+	"🫂"
+];
+function getDateSeparatorLabel(iso) {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return "";
+	const now = /* @__PURE__ */ new Date();
+	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+	const diffDays = Math.round((today.getTime() - target.getTime()) / 864e5);
+	if (diffDays === 0) return "Today";
+	if (diffDays === 1) return "Yesterday";
+	return d.toLocaleDateString([], {
+		day: "numeric",
+		month: "short",
+		year: d.getFullYear() !== now.getFullYear() ? "numeric" : void 0
+	});
+}
+function getDateKey(iso) {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return "";
+	return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+function extractMessageReaction(msg) {
+	const meta = msg.attachmentMetaJson;
+	return meta && typeof meta.reaction === "string" && meta.reaction.trim() ? meta.reaction : null;
+}
+function extractReplySnippet(msg) {
+	const r = msg.attachmentMetaJson?.replyTo;
+	if (r && typeof r.id === "number" && typeof r.content === "string") return {
+		id: r.id,
+		role: r.role === "user" ? "user" : "assistant",
+		content: r.content
+	};
+	return null;
+}
+function MessageActionSheet({ message, mediaItems, onClose, onReact, onReply, onCopy, onForward, onSaveMedia, onShareMedia, onSelect, onDelete }) {
+	const currentReaction = extractMessageReaction(message);
+	const firstVisual = mediaItems.find((i) => i.mediaType === "image" || i.mediaType === "video" || i.mediaType === "audio");
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: "fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] sm:items-center sm:p-4",
+		onClick: onClose,
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "w-full max-w-sm rounded-t-3xl bg-[#0B192B] p-4 pb-safe shadow-2xl sm:rounded-3xl",
+			onClick: (e) => e.stopPropagation(),
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" }),
+				/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "mb-3 flex items-center justify-between gap-1 rounded-full bg-[#142C45] px-2.5 py-1.5",
+					children: QUICK_REACTIONS.map((em) => {
+						const active = currentReaction === em;
+						return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => {
+								onReact(active ? null : em);
+								onClose();
+							},
+							className: `flex h-9 w-9 items-center justify-center rounded-full text-lg transition-transform active:scale-125 ${active ? "bg-[#EC4899]/30 ring-1 ring-[#EC4899]" : "hover:bg-white/10"}`,
+							"aria-label": `React with ${em}`,
+							children: em
+						}, em);
+					})
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "grid grid-cols-1 divide-y divide-white/5 text-sm text-[#F1F5F9]",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onReply();
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4 text-[#00D9FF]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Reply" })]
+						}),
+						message.content && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onCopy();
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Copy, { className: "h-4 w-4 text-[#CBD5E1]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Copy" })]
+						}),
+						firstVisual && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onSaveMedia(firstVisual);
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4 text-[#EC4899]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Save" })]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onShareMedia(firstVisual);
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Share2, { className: "h-4 w-4 text-[#00D9FF]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Share" })]
+						})] }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onForward();
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Forward, { className: "h-4 w-4 text-[#CBD5E1]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Forward" })]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onSelect();
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(SquareCheckBig, { className: "h-4 w-4 text-[#CBD5E1]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Select" })]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								onDelete();
+								onClose();
+							},
+							className: "flex h-11 items-center gap-3 px-2 text-rose-400 hover:bg-rose-500/10 rounded-xl",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Delete" })]
+						})
+					]
+				})
+			]
+		})
+	});
+}
+function AttachmentPickerSheet({ open, onClose, onPickCamera, onPickGallery, onPickVideo, onPickAudio, onPickDocument, onPickSongs }) {
+	if (!open) return null;
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: "fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4",
+		onClick: onClose,
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "w-full max-w-sm rounded-t-3xl bg-[#0B192B] p-5 pb-safe shadow-2xl sm:rounded-3xl",
+			onClick: (e) => e.stopPropagation(),
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "mb-4 flex items-center justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+					className: "font-display text-sm font-semibold text-[#F1F5F9]",
+					children: "Share"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: onClose,
+					className: "flex h-8 w-8 items-center justify-center rounded-full text-[#94A3B8] hover:bg-white/10 hover:text-white",
+					"aria-label": "Close attachment menu",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
+				})]
+			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "grid grid-cols-3 gap-4",
+				children: [
+					{
+						label: "Camera",
+						icon: Camera$2,
+						color: "bg-[#EC4899]/20 text-[#F472B6]",
+						onClick: onPickCamera
+					},
+					{
+						label: "Gallery",
+						icon: Image$1,
+						color: "bg-purple-500/20 text-purple-300",
+						onClick: onPickGallery
+					},
+					{
+						label: "Video",
+						icon: Film,
+						color: "bg-cyan-500/20 text-[#00D9FF]",
+						onClick: onPickVideo
+					},
+					{
+						label: "Audio",
+						icon: Headphones,
+						color: "bg-amber-500/20 text-amber-300",
+						onClick: onPickAudio
+					},
+					{
+						label: "Documents",
+						icon: FileText,
+						color: "bg-sky-500/20 text-sky-300",
+						onClick: onPickDocument
+					},
+					{
+						label: "Songs",
+						icon: Music2,
+						color: "bg-emerald-500/20 text-emerald-300",
+						onClick: onPickSongs
+					}
+				].map((act) => {
+					const Icon = act.icon;
+					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => {
+							onClose();
+							act.onClick();
+						},
+						className: "flex flex-col items-center gap-2 rounded-2xl py-2.5 hover:bg-white/5 active:scale-95 transition-transform",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: `flex h-12 w-12 items-center justify-center rounded-full ${act.color}`,
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-5 w-5" })
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-xs font-medium text-[#CBD5E1]",
+							children: act.label
+						})]
+					}, act.label);
+				})
+			})]
+		})
+	});
+}
 // src/components/CompanionMediaMessage.tsx
 /**
 * Fetches a private owner-only media item using Firebase Bearer auth and returns an object URL.
-* Ensures images & audio work seamlessly on both Web and Capacitor Android.
+* Ensures images, animated GIFs, videos, & audio work seamlessly on both Web and Capacitor Android.
 */
 function usePrivateMediaUrl(fileUrl) {
 	const [blobUrl, setBlobUrl] = import_react.useState(null);
@@ -94663,28 +95498,28 @@ function usePrivateMediaUrl(fileUrl) {
 	};
 }
 var WAVE_BARS = [
-	28,
-	52,
-	76,
-	40,
-	88,
-	62,
-	34,
-	70,
-	94,
+	26,
 	48,
-	66,
+	72,
+	38,
+	86,
+	60,
+	32,
+	74,
+	92,
+	46,
+	68,
 	82,
 	36,
 	58,
-	90,
+	88,
 	44,
-	72,
-	32,
-	60,
+	70,
+	30,
+	62,
 	46,
-	80,
-	54,
+	78,
+	52,
 	38,
 	64
 ];
@@ -94693,6 +95528,17 @@ function fmtTime(sec) {
 	const m = Math.floor(sec / 60);
 	const s = Math.floor(sec % 60);
 	return `${m}:${String(s).padStart(2, "0")}`;
+}
+function getMediaFileExtension(mimeType, mediaType) {
+	const m = (mimeType || "").toLowerCase();
+	if (m.includes("gif")) return "gif";
+	if (m.includes("png")) return "png";
+	if (m.includes("webp")) return "webp";
+	if (m.includes("webm")) return "webm";
+	if (m.includes("quicktime") || m.includes("mov")) return "mov";
+	if (m.includes("mp4")) return "mp4";
+	if (mediaType === "video") return "mp4";
+	return "jpg";
 }
 function ReadAloudButton({ text, lang, speed = 1, pitch = 1.04, label = "Read Aloud" }) {
 	const uid = import_react.useId();
@@ -94718,15 +95564,17 @@ function ReadAloudButton({ text, lang, speed = 1, pitch = 1.04, label = "Read Al
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 		type: "button",
 		onClick: toggle,
-		className: `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${speaking ? "border-[#F472B6] bg-[#F472B6]/20 text-[#F472B6]" : "border-white/10 bg-[#1e1b24] text-white/90 hover:border-[#F472B6]/50 hover:text-[#F472B6]"}`,
-		title: "Browser Read Aloud (fallback when downloadable audio is unavailable)",
-		children: [speaking ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: speaking ? "Stop Reading" : label })]
+		className: `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${speaking ? "bg-[#EC4899]/25 text-[#F9A8D4]" : "bg-white/10 text-[#F1F5F9] hover:bg-white/15"}`,
+		children: [speaking ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: speaking ? "Stop" : label })]
 	});
 }
-function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, companionName, timestamp, defaultSpeed = 1, defaultPitch = 1, onPlayed, onToast }) {
+/**
+* WhatsApp-style Voice Note bubble with compact waveform, duration, speed toggle, and real audio playback.
+*/
+function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, companionName, timestamp, defaultSpeed = 1, defaultPitch = 1, isUser = false, onPlayed, onToast }) {
 	const playerId = import_react.useId();
 	const isPrivateFile = Boolean(item.fileUrl && item.fileUrl.startsWith("/api/"));
-	const { blobUrl, blob, error } = usePrivateMediaUrl(isPrivateFile ? item.fileUrl : null);
+	const { blobUrl, error } = usePrivateMediaUrl(isPrivateFile ? item.fileUrl : null);
 	const effectiveSrc = isPrivateFile ? blobUrl : item.externalUrl || null;
 	const audioRef = import_react.useRef(null);
 	const playedLoggedRef = import_react.useRef(false);
@@ -94735,22 +95583,12 @@ function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, comp
 	const [duration, setDuration] = import_react.useState(item.durationSec || 0);
 	const [currentTime, setCurrentTime] = import_react.useState(0);
 	const [speed, setSpeed] = import_react.useState(defaultSpeed || 1);
-	const [volume, setVolume] = import_react.useState(1);
-	const [muted, setMuted] = import_react.useState(false);
 	const [mediaError, setMediaError] = import_react.useState(false);
-	const [showTranscript, setShowTranscript] = import_react.useState(false);
 	import_react.useEffect(() => {
 		if (audioRef.current) applyVoiceTuning(audioRef.current, speed, defaultPitch);
 	}, [
 		speed,
 		defaultPitch,
-		effectiveSrc
-	]);
-	import_react.useEffect(() => {
-		if (audioRef.current) audioRef.current.volume = muted ? 0 : volume;
-	}, [
-		volume,
-		muted,
 		effectiveSrc
 	]);
 	import_react.useEffect(() => {
@@ -94764,7 +95602,6 @@ function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, comp
 			setPlaying(false);
 		});
 		applyVoiceTuning(el, speed, defaultPitch);
-		el.volume = muted ? 0 : volume;
 		el.play().then(() => {
 			setPlaying(true);
 			if (!playedLoggedRef.current) {
@@ -94789,14 +95626,6 @@ function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, comp
 			releaseAudioPlayback(`audio-${playerId}`);
 		} else startPlayback(el);
 	};
-	const replay = () => {
-		const el = audioRef.current;
-		if (!el) return;
-		el.currentTime = 0;
-		setCurrentTime(0);
-		setProgress(0);
-		startPlayback(el);
-	};
 	const handleSeek = (e) => {
 		const el = audioRef.current;
 		if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return;
@@ -94808,44 +95637,27 @@ function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, comp
 	};
 	const cycleSpeed = () => {
 		const steps = [
-			.75,
 			1,
 			1.25,
 			1.5,
 			2
 		];
-		const next = steps[(steps.findIndex((s) => Math.abs(s - speed) < .05) + 1) % steps.length];
-		setSpeed(next);
-	};
-	const handleSave = async (share) => {
-		if (!blob) return;
-		const m = item.mimeType.toLowerCase();
-		const ext = m.includes("mp3") || m.includes("mpeg") ? "mp3" : m.includes("ogg") ? "ogg" : m.includes("webm") ? "webm" : m.includes("aac") ? "aac" : m.includes("mp4") || m.includes("m4a") ? "m4a" : m.includes("flac") ? "flac" : "wav";
-		try {
-			await saveAndShareBlob({
-				blob,
-				filename: `${item.title.replace(/\s+/g, "_")}.${ext}`,
-				title: item.title,
-				share
-			});
-			onToast?.(share ? "Opened share sheet." : "Saved audio file.");
-		} catch {
-			onToast?.("Could not save audio file.", "error");
-		}
+		const idx = steps.findIndex((s) => Math.abs(s - speed) < .05);
+		setSpeed(steps[(idx + 1) % steps.length]);
 	};
 	if (error || mediaError || !effectiveSrc) {
-		if (isPrivateFile && !error && !mediaError) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-			className: "w-full max-w-sm rounded-2xl border border-[#F472B6]/15 bg-[#1e1b24] px-3.5 py-2.5 text-xs text-[#A1A1AA]",
-			children: "Loading audio note…"
+		if (isPrivateFile && !error && !mediaError) return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "flex w-[220px] items-center gap-2 py-1 text-[11px] text-[#CBD5E1]",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin text-[#EC4899]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Loading voice note…" })]
 		});
 		return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "w-full max-w-sm space-y-2 rounded-xl border border-pink-500/20 bg-[#1e1b24] px-3 py-2.5 text-xs text-[#A1A1AA]",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Audio message could not be played on this device." }), item.caption && /* @__PURE__ */ import_jsx_runtime.jsx(ReadAloudButton, {
+			className: "w-[220px] space-y-1.5 py-1 text-[11px] text-[#CBD5E1]",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Voice note unavailable." }), item.caption && /* @__PURE__ */ import_jsx_runtime.jsx(ReadAloudButton, {
 				text: item.caption,
 				lang: /[\u0B80-\u0BFF]/.test(item.caption) ? "ta" : "en",
 				speed: defaultSpeed,
 				pitch: defaultPitch,
-				label: "Read Aloud (Fallback)"
+				label: "Play"
 			})]
 		});
 	}
@@ -94855,157 +95667,87 @@ function CompanionAudioBubble({ item, autoPlay = false, companionAvatarUrl, comp
 		minute: "2-digit"
 	}) : "";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "w-full max-w-sm rounded-2xl border border-[#F472B6]/25 bg-[#1e1b24] p-3",
-		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsx("audio", {
-				ref: audioRef,
-				src: effectiveSrc,
-				preload: "metadata",
-				onLoadedMetadata: (e) => {
-					const d = e.currentTarget.duration;
-					if (Number.isFinite(d) && d > 0) setDuration(d);
-					applyVoiceTuning(e.currentTarget, speed, defaultPitch);
-				},
-				onTimeUpdate: (e) => {
-					const ct = e.currentTarget.currentTime;
-					const d = e.currentTarget.duration || duration || 1;
-					setCurrentTime(ct);
-					setProgress(Math.min(100, ct / d * 100));
-				},
-				onEnded: () => {
-					setPlaying(false);
-					setProgress(100);
-					releaseAudioPlayback(`audio-${playerId}`);
-				},
-				onError: () => {
-					setPlaying(false);
-					setMediaError(true);
-					releaseAudioPlayback(`audio-${playerId}`);
-				}
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-2.5",
-				children: [
-					companionAvatarUrl && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "shrink-0",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
-							avatarUrl: companionAvatarUrl,
-							name: companionName || "Companion",
-							size: "xs"
-						})
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: togglePlay,
-						className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DB2777] text-white hover:opacity-90",
-						title: playing ? "Pause" : "Play voice message",
-						children: playing ? /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "ml-0.5 h-4 w-4" })
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-1 flex-col gap-1 min-w-0",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							role: "slider",
-							"aria-label": "Audio progress",
-							"aria-valuemin": 0,
-							"aria-valuemax": Math.round(duration),
-							"aria-valuenow": Math.round(currentTime),
-							onClick: handleSeek,
-							className: "flex h-7 cursor-pointer items-center gap-[2px]",
-							children: WAVE_BARS.map((h, i) => {
-								const filled = i / WAVE_BARS.length * 100 <= progress;
-								return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									style: { height: `${Math.max(18, h)}%` },
-									className: `flex-1 rounded-full transition-colors ${filled ? "bg-[#F472B6]" : "bg-white/20"}`
-								}, i);
-							})
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center justify-between text-[10px] text-[#A1A1AA] tabular-nums",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-								fmtTime(currentTime),
-								" / ",
-								fmtTime(duration)
-							] }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-								className: "truncate pl-2",
-								children: [item.source === "song" ? "Original Song" : "Voice Note", formattedTime ? ` · ${formattedTime}` : ""]
-							})]
-						})]
+		className: "w-[220px] sm:w-[250px] py-0.5",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx("audio", {
+			ref: audioRef,
+			src: effectiveSrc,
+			preload: "metadata",
+			onLoadedMetadata: (e) => {
+				const d = e.currentTarget.duration;
+				if (Number.isFinite(d) && d > 0) setDuration(d);
+				applyVoiceTuning(e.currentTarget, speed, defaultPitch);
+			},
+			onTimeUpdate: (e) => {
+				const ct = e.currentTarget.currentTime;
+				const d = e.currentTarget.duration || duration || 1;
+				setCurrentTime(ct);
+				setProgress(Math.min(100, ct / d * 100));
+			},
+			onEnded: () => {
+				setPlaying(false);
+				setProgress(0);
+				setCurrentTime(0);
+				releaseAudioPlayback(`audio-${playerId}`);
+			},
+			onError: () => {
+				setPlaying(false);
+				setMediaError(true);
+				releaseAudioPlayback(`audio-${playerId}`);
+			}
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "flex items-center gap-2",
+			children: [
+				!isUser && companionAvatarUrl && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "shrink-0",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
+						avatarUrl: companionAvatarUrl,
+						name: companionName || "Companion",
+						size: "xs"
 					})
-				]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2 text-[10px] text-[#A1A1AA]",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: replay,
-							className: "hover:text-white",
-							title: "Replay",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "h-3.5 w-3.5" })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: cycleSpeed,
-							className: "rounded bg-white/10 px-1.5 py-0.5 font-medium text-white hover:bg-white/20",
-							title: "Playback speed",
-							children: [speed, "x"]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => setMuted((m) => !m),
-							className: "hover:text-white",
-							title: muted ? "Unmute" : "Mute",
-							children: muted || volume === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3.5 w-3.5" })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-							type: "range",
-							min: 0,
-							max: 1,
-							step: .05,
-							value: muted ? 0 : volume,
-							onChange: (e) => {
-								const v = Number(e.target.value);
-								setVolume(v);
-								setMuted(v === 0);
-							},
-							"aria-label": "Volume",
-							className: "h-1 w-14 accent-[#F472B6] cursor-pointer"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: togglePlay,
+					className: `flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95 ${isUser ? "bg-[#00D9FF]/85 text-[#071018]" : "bg-[#EC4899]"}`,
+					"aria-label": playing ? "Pause voice message" : "Play voice message",
+					children: playing ? /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "ml-0.5 h-4 w-4" })
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "min-w-0 flex-1 space-y-1",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						role: "slider",
+						"aria-label": "Audio progress",
+						"aria-valuemin": 0,
+						"aria-valuemax": Math.round(duration),
+						"aria-valuenow": Math.round(currentTime),
+						onClick: handleSeek,
+						className: "flex h-6 cursor-pointer items-center gap-[2px]",
+						children: WAVE_BARS.map((h, i) => {
+							const filled = i / WAVE_BARS.length * 100 <= progress;
+							return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								style: { height: `${Math.max(20, h)}%` },
+								className: `flex-1 rounded-full transition-colors ${filled ? isUser ? "bg-[#00D9FF]" : "bg-[#EC4899]" : "bg-white/25"}`
+							}, i);
 						})
-					]
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2",
-					children: [(item.prompt || item.caption) && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onClick: () => setShowTranscript((v) => !v),
-						className: `inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${showTranscript ? "bg-[#F472B6]/20 text-[#F472B6]" : "hover:bg-white/10 hover:text-white"}`,
-						title: "Show transcript",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Transcript" })]
-					}), blob && (item.source === "tts" || item.source === "song" || item.source === "uploaded") && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => handleSave(false),
-						className: "hover:text-[#F472B6]",
-						title: "Download",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-3.5 w-3.5" })
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => handleSave(true),
-						className: "hover:text-[#F472B6]",
-						title: "Share",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Share2, { className: "h-3.5 w-3.5" })
-					})] })]
-				})]
-			}),
-			showTranscript && (item.prompt || item.caption) && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "mt-2 rounded-xl border border-white/10 bg-[#141419]/80 px-2.5 py-2 text-[11px] leading-relaxed text-white/85 whitespace-pre-wrap",
-				children: item.prompt || item.caption
-			})
-		]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center justify-between gap-2 text-[10px] text-[#CBD5E1]/80 tabular-nums",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-1.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: playing || currentTime > 0 ? fmtTime(currentTime) : fmtTime(duration) }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: cycleSpeed,
+								className: "rounded bg-white/10 px-1 py-px text-[9px] font-semibold text-white hover:bg-white/20",
+								children: [speed, "x"]
+							})]
+						}), formattedTime && /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formattedTime })]
+					})]
+				})
+			]
+		})]
 	});
 }
 /**
-* Authorized Song Card & Inline Preview Player.
-* Plays official 30s catalog preview (never downloads copyrighted full tracks).
+* Authorized Song Card & Inline Preview Player (30s official preview).
 */
 function CompanionSongCard({ song, onToggleFavorite, onPlayed, onToast }) {
 	const playerId = import_react.useId();
@@ -95015,15 +95757,10 @@ function CompanionSongCard({ song, onToggleFavorite, onPlayed, onToast }) {
 	const [progress, setProgress] = import_react.useState(0);
 	const [duration, setDuration] = import_react.useState(song.previewUrl ? 30 : song.durationSec || 0);
 	const [currentTime, setCurrentTime] = import_react.useState(0);
-	const [volume, setVolume] = import_react.useState(.9);
-	const [muted, setMuted] = import_react.useState(false);
 	const [localFav, setLocalFav] = import_react.useState(Boolean(song.isFavorite));
 	import_react.useEffect(() => {
 		setLocalFav(Boolean(song.isFavorite));
 	}, [song.isFavorite]);
-	import_react.useEffect(() => {
-		if (audioRef.current) audioRef.current.volume = muted ? 0 : volume;
-	}, [volume, muted]);
 	import_react.useEffect(() => {
 		return () => {
 			releaseAudioPlayback(`song-${playerId}`);
@@ -95036,7 +95773,6 @@ function CompanionSongCard({ song, onToggleFavorite, onPlayed, onToast }) {
 			el.pause();
 			setPlaying(false);
 		});
-		el.volume = muted ? 0 : volume;
 		el.play().then(() => {
 			setPlaying(true);
 			if (!playedLoggedRef.current) {
@@ -95057,14 +95793,6 @@ function CompanionSongCard({ song, onToggleFavorite, onPlayed, onToast }) {
 			setPlaying(false);
 			releaseAudioPlayback(`song-${playerId}`);
 		} else startPlayback();
-	};
-	const replay = () => {
-		const el = audioRef.current;
-		if (!el || !song.previewUrl) return;
-		el.currentTime = 0;
-		setCurrentTime(0);
-		setProgress(0);
-		startPlayback();
 	};
 	const handleSeek = (e) => {
 		const el = audioRef.current;
@@ -95099,29 +95827,14 @@ function CompanionSongCard({ song, onToggleFavorite, onPlayed, onToast }) {
 				} })
 			})).ok) {
 				setLocalFav(true);
-				onToast?.("Saved to Favorite Songs in Gallery.");
+				onToast?.("Saved to Favorite Songs.");
 			}
 		} catch {
 			onToast?.("Could not update favorite.", "error");
 		}
 	};
-	const handleShare = async () => {
-		const shareText = `${song.title} — ${song.artist} (${song.album})`;
-		const shareUrl = song.appleMusicUrl || song.spotifyUrl || song.youtubeUrl;
-		try {
-			if (navigator.share) await navigator.share({
-				title: song.title,
-				text: shareText,
-				url: shareUrl
-			});
-			else {
-				await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-				onToast?.("Song link copied to clipboard.");
-			}
-		} catch {}
-	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "w-full max-w-md overflow-hidden rounded-2xl border border-[#F472B6]/25 bg-[#1a1822]",
+		className: "w-[235px] sm:w-[290px] overflow-hidden rounded-xl bg-black/25",
 		children: [
 			song.previewUrl && /* @__PURE__ */ import_jsx_runtime.jsx("audio", {
 				ref: audioRef,
@@ -95144,209 +95857,184 @@ function CompanionSongCard({ song, onToggleFavorite, onPlayed, onToast }) {
 				}
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-start gap-3 p-3",
+				className: "flex items-center gap-2.5 p-2",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#29262F]",
+					className: "relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#0B192B]",
 					children: [song.artworkUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
 						src: song.artworkUrl,
 						alt: song.title,
+						loading: "lazy",
 						className: "h-full w-full object-cover"
 					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "flex h-full w-full items-center justify-center text-[#F472B6]",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Music2, { className: "h-6 w-6" })
+						className: "flex h-full w-full items-center justify-center text-[#EC4899]",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(Music2, { className: "h-5 w-5" })
 					}), song.previewUrl && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						onClick: togglePlay,
-						className: "absolute inset-0 flex items-center justify-center bg-black/40 text-white transition-opacity hover:bg-black/55",
-						title: playing ? "Pause preview" : "Play 30s preview",
-						children: playing ? /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-5 w-5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "ml-0.5 h-5 w-5" })
+						className: "absolute inset-0 flex items-center justify-center bg-black/45 text-white",
+						"aria-label": playing ? "Pause preview" : "Play preview",
+						children: playing ? /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "ml-0.5 h-4 w-4" })
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "min-w-0 flex-1",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-start justify-between gap-2",
+						className: "flex items-start justify-between gap-1",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "min-w-0",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "truncate text-xs font-semibold text-white",
-									children: song.title
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "truncate text-[11px] text-[#F472B6]",
-									children: song.artist
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-									className: "truncate text-[10px] text-[#A1A1AA]",
-									children: [
-										song.album,
-										song.releaseYear ? ` · ${song.releaseYear}` : "",
-										song.musicDirector ? ` · Music: ${song.musicDirector}` : ""
-									]
-								})
-							]
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex shrink-0 items-center gap-1",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								onClick: handleFavoriteClick,
-								className: `rounded-lg p-1.5 hover:bg-white/10 ${localFav ? "text-[#F472B6]" : "text-[#A1A1AA]"}`,
-								title: "Favorite song",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-3.5 w-3.5 ${localFav ? "fill-current" : ""}` })
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								onClick: handleShare,
-								className: "rounded-lg p-1.5 text-[#A1A1AA] hover:bg-white/10 hover:text-white",
-								title: "Share song link",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx(Share2, { className: "h-3.5 w-3.5" })
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "truncate text-xs font-semibold text-[#F1F5F9]",
+								children: song.title
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "truncate text-[10px] text-[#F9A8D4]",
+								children: song.artist
 							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: handleFavoriteClick,
+							className: `shrink-0 rounded p-1 ${localFav ? "text-[#EC4899]" : "text-[#94A3B8] hover:text-white"}`,
+							"aria-label": "Favorite song",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-3.5 w-3.5 ${localFav ? "fill-current" : ""}` })
 						})]
 					}), song.previewUrl && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "mt-2 space-y-1",
+						className: "mt-1.5 flex items-center gap-2",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							role: "slider",
-							"aria-label": "Song preview progress",
+							"aria-label": "Song progress",
 							onClick: handleSeek,
-							className: "h-1.5 w-full cursor-pointer overflow-hidden rounded-full bg-white/15",
+							className: "h-1 flex-1 cursor-pointer overflow-hidden rounded-full bg-white/15",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								style: { width: `${progress}%` },
-								className: "h-full rounded-full bg-[#F472B6] transition-all duration-100"
+								className: "h-full rounded-full bg-[#EC4899]"
 							})
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center justify-between gap-2 text-[10px] text-[#A1A1AA] tabular-nums",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-2",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-									fmtTime(currentTime),
-									" / ",
-									fmtTime(duration)
-								] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: replay,
-									className: "hover:text-white",
-									title: "Replay",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "h-3 w-3" })
-								})]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-1.5",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => setMuted((m) => !m),
-									className: "hover:text-white",
-									title: muted ? "Unmute" : "Mute",
-									children: muted || volume === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3 w-3" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3 w-3" })
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-									type: "range",
-									min: 0,
-									max: 1,
-									step: .05,
-									value: muted ? 0 : volume,
-									onChange: (e) => {
-										const v = Number(e.target.value);
-										setVolume(v);
-										setMuted(v === 0);
-									},
-									"aria-label": "Song volume",
-									className: "h-1 w-14 accent-[#F472B6] cursor-pointer"
-								})]
-							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-[9px] text-[#CBD5E1]/80 tabular-nums",
+							children: fmtTime(currentTime)
 						})]
 					})]
 				})]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#141419]/70 px-3 py-2 text-[10px]",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-					className: "text-[#A1A1AA]",
-					children: [song.previewUrl ? "30s official preview" : "Open full song", song.mood ? ` · ${song.mood.replace("_", " ")}` : ""]
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("a", {
-							href: song.youtubeUrl,
-							target: "_blank",
-							rel: "noopener noreferrer",
-							className: "inline-flex items-center gap-1 font-medium text-white/90 hover:text-[#F472B6]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "YouTube" }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-2.5 w-2.5" })]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("a", {
-							href: song.spotifyUrl,
-							target: "_blank",
-							rel: "noopener noreferrer",
-							className: "inline-flex items-center gap-1 font-medium text-white/90 hover:text-[#F472B6]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Spotify" }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-2.5 w-2.5" })]
-						}),
-						song.appleMusicUrl && /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
-							href: song.appleMusicUrl,
-							target: "_blank",
-							rel: "noopener noreferrer",
-							className: "inline-flex items-center gap-1 font-medium text-white/90 hover:text-[#F472B6]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Apple" }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-2.5 w-2.5" })]
-						})
-					]
+				className: "flex items-center justify-end gap-3 border-t border-white/10 px-2.5 py-1.5 text-[10px]",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("a", {
+					href: song.youtubeUrl,
+					target: "_blank",
+					rel: "noopener noreferrer",
+					className: "inline-flex items-center gap-1 text-[#CBD5E1] hover:text-[#EC4899]",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "YouTube" }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-2.5 w-2.5" })]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
+					href: song.spotifyUrl,
+					target: "_blank",
+					rel: "noopener noreferrer",
+					className: "inline-flex items-center gap-1 text-[#CBD5E1] hover:text-[#EC4899]",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Spotify" }), /* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-2.5 w-2.5" })]
 				})]
 			})
 		]
 	});
 }
-function CompanionImageLightbox({ item, onClose, onToggleFavorite, onItemCreated, onToast }) {
-	const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
+/**
+* Fullscreen WhatsApp-style Media Lightbox supporting:
+* - Native video controls inside the player only
+* - Pinch-to-zoom & double-tap zoom for photos/GIFs
+* - Swipe left/right between album photos
+* - Save, Share, Favorite, and Edit
+*/
+function CompanionImageLightbox({ item, albumItems, onClose, onToggleFavorite, onItemCreated, onToast }) {
+	const list = albumItems && albumItems.length > 0 ? albumItems : [item];
+	const initialIndex = Math.max(0, list.findIndex((x) => x.id === item.id));
+	const [index, setIndex] = import_react.useState(initialIndex);
+	const current = list[index] || item;
+	const { blobUrl, blob, error, retry } = usePrivateMediaUrl(current.fileUrl);
 	const [scale, setScale] = import_react.useState(1);
-	const [localFav, setLocalFav] = import_react.useState(Boolean(item.isFavorite));
+	const [offset, setOffset] = import_react.useState({
+		x: 0,
+		y: 0
+	});
+	const [localFav, setLocalFav] = import_react.useState(Boolean(current.isFavorite));
 	const [editOpen, setEditOpen] = import_react.useState(false);
 	const [editPrompt, setEditPrompt] = import_react.useState("");
 	const [regenBusy, setRegenBusy] = import_react.useState(false);
 	const [editBusy, setEditBusy] = import_react.useState(false);
-	const [actionError, setActionError] = import_react.useState(null);
+	const pinchRef = import_react.useRef(null);
+	const swipeRef = import_react.useRef(null);
+	const lastTapRef = import_react.useRef(0);
 	import_react.useEffect(() => {
-		setLocalFav(Boolean(item.isFavorite));
+		setIndex(Math.max(0, list.findIndex((x) => x.id === item.id)));
+	}, [item.id, list.length]);
+	import_react.useEffect(() => {
+		setLocalFav(Boolean(current.isFavorite));
 		setScale(1);
-		setActionError(null);
-	}, [item.id, item.isFavorite]);
+		setOffset({
+			x: 0,
+			y: 0
+		});
+	}, [current.id, current.isFavorite]);
+	import_react.useEffect(() => {
+		const onKey = (e) => {
+			if (e.key === "Escape") onClose();
+			if (e.key === "ArrowRight" && index < list.length - 1) setIndex((i) => i + 1);
+			if (e.key === "ArrowLeft" && index > 0) setIndex((i) => i - 1);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [
+		index,
+		list.length,
+		onClose
+	]);
+	const isVideo = current.mediaType === "video" || (current.mimeType || "").startsWith("video/");
+	const isGif = (current.mimeType || "").toLowerCase() === "image/gif";
 	const handleToggleFav = async () => {
 		if (onToggleFavorite) {
-			onToggleFavorite(item);
+			onToggleFavorite(current);
 			setLocalFav((v) => !v);
 			return;
 		}
 		const next = !localFav;
 		try {
-			if (!(await authFetch(`/api/companion/gallery/${item.id}`, {
+			if (!(await authFetch(`/api/companion/gallery/${current.id}`, {
 				method: "PUT",
 				body: JSON.stringify({ isFavorite: next })
 			})).ok) throw new Error("Update failed");
 			setLocalFav(next);
-			onToast?.(next ? "Saved to Favorite Photos." : "Removed from favorites.");
+			onToast?.(next ? "Saved to favorites." : "Removed from favorites.");
 		} catch {
 			onToast?.("Could not update favorite.", "error");
+		}
+	};
+	const handleSave = async (share) => {
+		if (!blob) return;
+		const ext = getMediaFileExtension(current.mimeType, current.mediaType);
+		try {
+			await saveAndShareBlob({
+				blob,
+				filename: `nila_media_${current.id}.${ext}`,
+				title: current.caption || "Shared media",
+				share
+			});
+			onToast?.(share ? "Opened share sheet." : isVideo ? "Video saved." : "Photo saved.");
+		} catch {
+			onToast?.("Could not save file.", "error");
 		}
 	};
 	const handleRegenerate = async () => {
 		if (regenBusy || editBusy) return;
 		setRegenBusy(true);
-		setActionError(null);
 		try {
 			const res = await authFetch("/api/companion/gallery/generate", {
 				method: "POST",
 				body: JSON.stringify({
-					prompt: item.prompt || item.caption || item.title,
-					title: `${item.title.replace(/\s+\(v\d+\)$/, "")} (Regenerated)`,
-					category: item.category || "portraits"
+					prompt: current.prompt || current.caption || current.title,
+					title: `${current.title.replace(/\s+\(v\d+\)$/, "")} (Regenerated)`,
+					category: current.category || "portraits"
 				})
 			});
 			const data = await res.json();
-			if (!res.ok || !data.item) {
-				const msg = "Image generation is currently unavailable.";
-				setActionError(msg);
-				onToast?.(msg, "error");
-				return;
-			}
-			onToast?.("New photo generated and saved to Private Gallery.");
+			if (!res.ok || !data.item) throw new Error("Unavailable");
+			onToast?.("New photo saved to Gallery.");
 			onItemCreated?.(data.item);
 		} catch {
-			const msg = "Image generation is currently unavailable.";
-			setActionError(msg);
-			onToast?.(msg, "error");
+			onToast?.("Image generation is currently unavailable.", "error");
 		} finally {
 			setRegenBusy(false);
 		}
@@ -95355,218 +96043,249 @@ function CompanionImageLightbox({ item, onClose, onToggleFavorite, onItemCreated
 		e.preventDefault();
 		if (!editPrompt.trim() || editBusy || regenBusy) return;
 		setEditBusy(true);
-		setActionError(null);
 		try {
-			const res = await authFetch(`/api/companion/gallery/${item.id}/edit`, {
+			const res = await authFetch(`/api/companion/gallery/${current.id}/edit`, {
 				method: "POST",
 				body: JSON.stringify({ instruction: editPrompt.trim() })
 			});
 			const data = await res.json();
-			if (!res.ok || !data.item) {
-				const msg = "Image generation is currently unavailable.";
-				setActionError(msg);
-				onToast?.(msg, "error");
-				return;
-			}
+			if (!res.ok || !data.item) throw new Error("Unavailable");
 			setEditPrompt("");
 			setEditOpen(false);
-			onToast?.("Edited photo saved to Private Gallery.");
+			onToast?.("Edited photo saved to Gallery.");
 			onItemCreated?.(data.item);
 		} catch {
-			const msg = "Image generation is currently unavailable.";
-			setActionError(msg);
-			onToast?.(msg, "error");
+			onToast?.("Image generation is currently unavailable.", "error");
 		} finally {
 			setEditBusy(false);
 		}
 	};
-	const handleSave = async (share) => {
-		if (!blob) return;
-		const ext = getMediaFileExtension(item.mimeType, item.mediaType);
-		try {
-			await saveAndShareBlob({
-				blob,
-				filename: `${item.title.replace(/\s+/g, "_")}.${ext}`,
-				title: item.title,
-				share
-			});
-			onToast?.(share ? "Opened share sheet." : item.mediaType === "video" ? "Video saved." : "Image saved.");
-		} catch {
-			onToast?.("Could not save file.", "error");
+	const handleTouchStart = (e) => {
+		if (isVideo) return;
+		if (e.touches.length === 2) {
+			const dx = e.touches[0].clientX - e.touches[1].clientX;
+			const dy = e.touches[0].clientY - e.touches[1].clientY;
+			pinchRef.current = {
+				dist: Math.hypot(dx, dy),
+				scale
+			};
+			swipeRef.current = null;
+		} else if (e.touches.length === 1) {
+			const now = Date.now();
+			if (now - lastTapRef.current < 260) {
+				setScale((s) => s > 1 ? 1 : 2.2);
+				setOffset({
+					x: 0,
+					y: 0
+				});
+			}
+			lastTapRef.current = now;
+			swipeRef.current = {
+				x: e.touches[0].clientX,
+				y: e.touches[0].clientY
+			};
 		}
 	};
-	const isVideo = item.mediaType === "video" || item.mimeType.startsWith("video/");
-	const isGif = item.mimeType === "image/gif";
+	const handleTouchMove = (e) => {
+		if (isVideo) return;
+		if (e.touches.length === 2 && pinchRef.current) {
+			const dx = e.touches[0].clientX - e.touches[1].clientX;
+			const dy = e.touches[0].clientY - e.touches[1].clientY;
+			const ratio = Math.hypot(dx, dy) / Math.max(1, pinchRef.current.dist);
+			setScale(Math.min(4, Math.max(1, Number((pinchRef.current.scale * ratio).toFixed(2)))));
+		}
+	};
+	const handleTouchEnd = (e) => {
+		pinchRef.current = null;
+		if (swipeRef.current && scale <= 1.05 && list.length > 1 && e.changedTouches.length === 1) {
+			const dx = e.changedTouches[0].clientX - swipeRef.current.x;
+			const dy = e.changedTouches[0].clientY - swipeRef.current.y;
+			if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+				if (dx < 0 && index < list.length - 1) setIndex((i) => i + 1);
+				else if (dx > 0 && index > 0) setIndex((i) => i - 1);
+			}
+		}
+		swipeRef.current = null;
+	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "fixed inset-0 z-50 flex flex-col bg-black/95 pt-safe pb-safe",
+		className: "fixed inset-0 z-50 flex flex-col bg-black pt-safe pb-safe",
 		onClick: onClose,
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex shrink-0 items-center justify-between gap-2 px-4 py-3 text-white",
+				className: "flex shrink-0 items-center justify-between gap-2 bg-gradient-to-b from-black/85 to-transparent px-3 py-3 text-white sm:px-4",
 				onClick: (e) => e.stopPropagation(),
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "min-w-0",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-center gap-2",
+					className: "flex min-w-0 items-center gap-2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onClose,
+						className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10",
+						"aria-label": "Close viewer",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "truncate text-sm font-semibold",
-							children: item.title
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-							className: "hidden shrink-0 items-center gap-1 rounded-full bg-[#F472B6]/15 px-2 py-0.5 text-[10px] font-medium text-[#F472B6] sm:inline-flex",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-2.5 w-2.5" }), "Saved in Gallery"]
+							className: "truncate text-sm font-medium",
+							children: list.length > 1 ? `${index + 1} of ${list.length}` : isVideo ? "Video" : "Photo"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "truncate text-[11px] text-white/65 tabular-nums",
+							children: current.createdAt ? new Date(current.createdAt).toLocaleString([], {
+								day: "numeric",
+								month: "short",
+								hour: "2-digit",
+								minute: "2-digit"
+							}) : ""
 						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "truncate text-[11px] text-[#A1A1AA]",
-						children: item.isFictional ? "Fictional / AI-generated" : item.attribution || item.provider
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex shrink-0 items-center gap-1.5",
+					className: "flex shrink-0 items-center gap-1",
 					children: [
 						!isVideo && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
-							onClick: () => setScale((s) => Math.max(1, Number((s - .5).toFixed(1)))),
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20",
-							title: "Zoom out",
+							onClick: () => {
+								setScale((s) => Math.max(1, Number((s - .5).toFixed(1))));
+								if (scale <= 1.5) setOffset({
+									x: 0,
+									y: 0
+								});
+							},
+							className: "flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10",
+							"aria-label": "Zoom out",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(ZoomOut, { className: "h-4 w-4" })
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
-							onClick: () => setScale((s) => Math.min(3.5, Number((s + .5).toFixed(1)))),
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20",
-							title: "Zoom in",
+							onClick: () => setScale((s) => Math.min(4, Number((s + .5).toFixed(1)))),
+							className: "flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10",
+							"aria-label": "Zoom in",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(ZoomIn, { className: "h-4 w-4" })
 						})] }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: handleToggleFav,
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20",
-							title: localFav ? "Remove from favorites" : "Save to favorites",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-4 w-4 ${localFav ? "fill-[#F472B6] text-[#F472B6]" : ""}` })
+							className: "flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10",
+							"aria-label": localFav ? "Remove favorite" : "Favorite",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-4 w-4 ${localFav ? "fill-[#EC4899] text-[#EC4899]" : ""}` })
 						}),
-						item.isFictional && !isVideo && !isGif && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						current.isFictional && !isVideo && !isGif && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: handleRegenerate,
 							disabled: regenBusy || editBusy,
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40",
-							title: "Regenerate photo",
+							className: "hidden sm:flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 disabled:opacity-40",
+							"aria-label": "Regenerate photo",
 							children: regenBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-4 w-4" })
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => setEditOpen((v) => !v),
-							className: `flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${editOpen ? "bg-[#DB2777] text-white" : "bg-white/10 hover:bg-white/20"}`,
-							title: "Edit image",
+							className: `hidden sm:flex h-9 w-9 items-center justify-center rounded-full ${editOpen ? "bg-[#EC4899] text-white" : "hover:bg-white/10"}`,
+							"aria-label": "Edit photo",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(WandSparkles, { className: "h-4 w-4" })
 						})] }),
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => handleSave(false),
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20",
-							title: "Download",
+							className: "flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10",
+							"aria-label": "Save",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4" })
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => handleSave(true),
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20",
-							title: "Share",
+							className: "flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10",
+							"aria-label": "Share",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(Share2, { className: "h-4 w-4" })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: onClose,
-							className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25",
-							title: "Close",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
 						})
 					]
 				})]
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex flex-1 items-center justify-center overflow-auto p-4 touch-pinch-zoom",
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "relative flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-4",
 				onClick: (e) => e.stopPropagation(),
-				children: blobUrl ? isVideo ? /* @__PURE__ */ import_jsx_runtime.jsx("video", {
-					src: blobUrl,
-					controls: true,
-					playsInline: true,
-					autoPlay: true,
-					loop: true,
-					className: "max-h-full max-w-full rounded-xl bg-black object-contain"
-				}) : /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-					src: blobUrl,
-					alt: item.title,
-					style: {
-						transform: `scale(${scale})`,
-						transformOrigin: "center center"
-					},
-					className: "max-h-full max-w-full rounded-xl object-contain transition-transform duration-150"
-				}) : error ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex flex-col items-center gap-2 text-xs text-[#A1A1AA]",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Media file is currently unavailable." }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				onTouchStart: handleTouchStart,
+				onTouchMove: handleTouchMove,
+				onTouchEnd: handleTouchEnd,
+				children: [
+					list.length > 1 && index > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
-						onClick: retry,
-						className: "inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/20",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
-					})]
-				}) : /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "text-xs text-[#A1A1AA]",
-					children: "Loading full-size preview…"
-				})
+						onClick: () => setIndex((i) => i - 1),
+						className: "absolute left-3 z-10 hidden sm:flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/80",
+						"aria-label": "Previous photo",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(ChevronLeft, { className: "h-5 w-5" })
+					}),
+					blobUrl ? isVideo ? /* @__PURE__ */ import_jsx_runtime.jsx("video", {
+						src: blobUrl,
+						controls: true,
+						playsInline: true,
+						autoPlay: true,
+						loop: true,
+						className: "max-h-full max-w-full rounded-lg bg-black object-contain"
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+						src: blobUrl,
+						alt: current.caption || "Shared photo",
+						draggable: false,
+						style: {
+							transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+							transformOrigin: "center center"
+						},
+						className: "max-h-full max-w-full select-none object-contain transition-transform duration-150"
+					}) : error ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-col items-center gap-2 text-xs text-white/75",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: "Media could not be loaded." }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: retry,
+							className: "inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/25",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
+						})]
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-6 w-6 animate-spin text-white/70" }),
+					list.length > 1 && index < list.length - 1 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setIndex((i) => i + 1),
+						className: "absolute right-3 z-10 hidden sm:flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/80",
+						"aria-label": "Next photo",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(ChevronRight, { className: "h-5 w-5" })
+					})
+				]
 			}),
-			editOpen && /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+			list.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex shrink-0 items-center justify-center gap-1.5 py-2",
+				onClick: (e) => e.stopPropagation(),
+				children: list.map((it, idx) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: () => setIndex(idx),
+					className: `h-1.5 rounded-full transition-all ${idx === index ? "w-5 bg-[#EC4899]" : "w-1.5 bg-white/35"}`,
+					"aria-label": `View item ${idx + 1}`
+				}, it.id))
+			}),
+			editOpen && /* @__PURE__ */ import_jsx_runtime.jsx("form", {
 				onSubmit: handleEditSubmit,
 				onClick: (e) => e.stopPropagation(),
-				className: "shrink-0 border-t border-white/10 bg-[#1e1b24] px-4 py-3",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "shrink-0 border-t border-white/10 bg-[#0B192B] px-4 py-3",
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 						type: "text",
 						value: editPrompt,
 						onChange: (e) => setEditPrompt(e.target.value),
-						placeholder: "Describe the edit (e.g., warmer sunset lighting, beach background, soft saree)…",
-						className: "flex-1 rounded-lg border border-white/15 bg-[#29262F] px-3 py-2 text-xs text-white placeholder:text-[#A1A1AA] focus:border-[#F472B6] focus:outline-none"
+						placeholder: "Describe the edit…",
+						className: "flex-1 rounded-full bg-[#142C45] px-4 py-2 text-xs text-white placeholder:text-[#94A3B8] focus:outline-none"
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "submit",
 						disabled: !editPrompt.trim() || editBusy,
-						className: "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#DB2777] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40 whitespace-nowrap",
-						children: [editBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(WandSparkles, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: editBusy ? "Editing…" : "Apply Edit" })]
+						className: "inline-flex items-center justify-center gap-1.5 rounded-full bg-[#EC4899] px-4 py-2 text-xs font-medium text-white disabled:opacity-40 whitespace-nowrap",
+						children: [editBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(WandSparkles, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Apply Edit" })]
 					})]
-				}), actionError && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "mx-auto mt-2 max-w-2xl text-[11px] text-amber-300",
-					children: actionError
-				})]
+				})
 			})
 		]
 	});
 }
-function getMediaFileExtension(mimeType, mediaType) {
-	const m = (mimeType || "").toLowerCase();
-	if (m.includes("gif")) return "gif";
-	if (m.includes("png")) return "png";
-	if (m.includes("webp")) return "webp";
-	if (m.includes("webm")) return "webm";
-	if (m.includes("quicktime") || m.includes("mov")) return "mov";
-	if (m.includes("mp4")) return "mp4";
-	if (mediaType === "video") return "mp4";
-	return "jpg";
-}
-function ImageTile({ item, onOpen, onToggleFavorite, onToast }) {
-	const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
-	const isGif = (item.mimeType || "").toLowerCase() === "image/gif";
-	const handleQuickDownload = async (e) => {
-		e.stopPropagation();
-		if (!blob) return;
-		const ext = getMediaFileExtension(item.mimeType, item.mediaType);
-		try {
-			await saveAndShareBlob({
-				blob,
-				filename: `${item.title.replace(/\s+/g, "_")}.${ext}`,
-				title: item.title,
-				share: false
-			});
-			onToast?.(isGif ? "GIF saved." : "Image saved.");
-		} catch {
-			onToast?.("Could not save image.", "error");
-		}
-	};
+/**
+* Clean WhatsApp-style image/GIF thumbnail:
+* - Zero filenames, zero source tags, zero overlay buttons
+* - Preserves original aspect ratio without cropping
+* - Animated GIFs play directly inline
+*/
+function ImageTile({ item, compactGrid, timestampLabel, showOverlayTime, extraCount, onOpen }) {
+	const { blobUrl, error, loading, retry } = usePrivateMediaUrl(item.fileUrl);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		role: "button",
 		tabIndex: 0,
@@ -95574,144 +96293,96 @@ function ImageTile({ item, onOpen, onToggleFavorite, onToast }) {
 		onKeyDown: (e) => {
 			if (e.key === "Enter" || e.key === " ") onOpen(item);
 		},
-		className: "group relative cursor-pointer overflow-hidden rounded-xl border border-[#F472B6]/15 bg-[#1e1b24] text-left",
+		className: "relative cursor-pointer overflow-hidden rounded-xl bg-black/35",
 		children: [
-			blobUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex w-full items-center justify-center bg-black/50",
-				children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-					src: blobUrl,
-					alt: item.title,
-					className: "h-auto max-h-[26rem] w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
-				})
-			}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex h-44 w-full flex-col items-center justify-center gap-2 px-3 text-center text-[11px] text-[#A1A1AA]",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: error ? "Unavailable" : "Loading…" }), error && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+			blobUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+				src: blobUrl,
+				alt: item.caption || "Shared photo",
+				loading: "lazy",
+				className: compactGrid ? "h-28 w-full object-cover" : "block h-auto max-h-[290px] w-full max-w-[220px] sm:max-w-[260px] object-contain"
+			}) : error ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex h-36 w-[200px] max-w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[11px] text-[#94A3B8]",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Tap to retry" }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 					type: "button",
 					onClick: (e) => {
 						e.stopPropagation();
 						retry();
 					},
-					className: "inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/20",
+					className: "inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-2.5 w-2.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
 				})]
+			}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex h-36 w-[200px] max-w-full items-center justify-center bg-white/5",
+				children: loading && /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin text-[#CBD5E1]/60" })
 			}),
-			isGif && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-				className: "absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[#F472B6] backdrop-blur-sm",
-				children: "GIF"
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "absolute right-2 top-2 flex items-center gap-1 opacity-90 transition-opacity sm:opacity-0 sm:group-hover:opacity-100",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onClick: (e) => {
-						e.stopPropagation();
-						onToggleFavorite(item);
-					},
-					className: "flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm hover:bg-black/85",
-					title: item.isFavorite ? "Remove favorite" : "Favorite",
-					children: /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-3.5 w-3.5 ${item.isFavorite ? "fill-[#F472B6] text-[#F472B6]" : ""}` })
-				}), blob && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onClick: handleQuickDownload,
-					className: "flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm hover:bg-black/85",
-					title: isGif ? "Download GIF" : "Download photo",
-					children: /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-3.5 w-3.5" })
-				})]
-			}),
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pb-2 pt-5",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "truncate text-[11px] font-medium text-white",
-					children: item.title
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "truncate text-[9px] text-white/75",
-					children: item.attribution || (isGif ? "Animated GIF · Saved in Private Gallery" : item.isFictional ? "Saved in Private Gallery · Tap for edit & actions" : item.provider)
-				})]
+			extraCount && extraCount > 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "absolute inset-0 flex items-center justify-center bg-black/60 text-lg font-semibold text-white",
+				children: ["+", extraCount]
+			}) : null,
+			showOverlayTime && timestampLabel && blobUrl && !extraCount && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+				className: "pointer-events-none absolute right-2 bottom-1.5 rounded-full bg-black/55 px-1.5 py-px text-[10px] text-white/95 tabular-nums backdrop-blur-[2px]",
+				children: timestampLabel
 			})
 		]
 	});
 }
-function VideoTile({ item, onOpen, onToggleFavorite, onToast }) {
-	const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
-	const handleQuickDownload = async (e) => {
-		e.stopPropagation();
-		if (!blob) return;
-		const ext = getMediaFileExtension(item.mimeType, "video");
-		try {
-			await saveAndShareBlob({
-				blob,
-				filename: `${item.title.replace(/\s+/g, "_")}.${ext}`,
-				title: item.title,
-				share: false
-			});
-			onToast?.("Video saved.");
-		} catch {
-			onToast?.("Could not save video.", "error");
-		}
-	};
-	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "overflow-hidden rounded-xl border border-[#F472B6]/20 bg-[#1e1b24]",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "relative bg-black",
-			children: [blobUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("video", {
+/**
+* Clean WhatsApp-style video thumbnail:
+* - Centered play button, duration at bottom-left, timestamp at bottom-right
+* - Zero filenames, zero VIDEO badge, no inline controls (controls open inside fullscreen player!)
+*/
+function VideoTile({ item, timestampLabel, showOverlayTime, onOpen }) {
+	const { blobUrl, error, loading, retry } = usePrivateMediaUrl(item.fileUrl);
+	const [detectedDuration, setDetectedDuration] = import_react.useState(item.durationSec || 0);
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		role: "button",
+		tabIndex: 0,
+		onClick: () => onOpen(item),
+		onKeyDown: (e) => {
+			if (e.key === "Enter" || e.key === " ") onOpen(item);
+		},
+		className: "relative cursor-pointer overflow-hidden rounded-xl bg-black",
+		children: blobUrl ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("video", {
 				src: blobUrl,
-				controls: true,
+				muted: true,
 				playsInline: true,
 				preload: "metadata",
-				className: "mx-auto h-auto max-h-[26rem] w-auto max-w-full bg-black object-contain"
-			}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex h-44 w-full flex-col items-center justify-center gap-2 px-3 text-center text-[11px] text-[#A1A1AA]",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: error ? "Video unavailable" : "Loading video…" }), error && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-					type: "button",
-					onClick: retry,
-					className: "inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/20",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-2.5 w-2.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
-				})]
-			}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-				className: "pointer-events-none absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[#F472B6] backdrop-blur-sm",
-				children: "VIDEO"
+				onLoadedMetadata: (e) => {
+					const d = e.currentTarget.duration;
+					if (Number.isFinite(d) && d > 0) setDetectedDuration(d);
+				},
+				className: "block h-auto max-h-[290px] w-full max-w-[220px] sm:max-w-[260px] bg-black object-contain"
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20",
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "ml-0.5 h-5 w-5 fill-current" })
+				})
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/75 via-black/30 to-transparent px-2.5 pb-1.5 pt-5 text-[10px] text-white/95 tabular-nums",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: detectedDuration > 0 ? fmtTime(detectedDuration) : "" }), showOverlayTime && timestampLabel ? /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: timestampLabel }) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {})]
+			})
+		] }) : error ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "flex h-36 w-[200px] max-w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[11px] text-[#94A3B8]",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Video unavailable" }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+				type: "button",
+				onClick: (e) => {
+					e.stopPropagation();
+					retry();
+				},
+				className: "inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-2.5 w-2.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
 			})]
-		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex items-center justify-between gap-2 px-2.5 py-2",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "min-w-0",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "truncate text-[11px] font-medium text-white",
-					children: item.title
-				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-					className: "truncate text-[9px] text-[#A1A1AA]",
-					children: "Saved video · Tap fullscreen to expand"
-				})]
-			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex shrink-0 items-center gap-1",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => onToggleFavorite(item),
-						className: "flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20",
-						title: item.isFavorite ? "Remove favorite" : "Favorite",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: `h-3.5 w-3.5 ${item.isFavorite ? "fill-[#F472B6] text-[#F472B6]" : ""}` })
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => onOpen(item),
-						className: "flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20",
-						title: "Fullscreen preview",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Maximize2, { className: "h-3.5 w-3.5" })
-					}),
-					blob && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: handleQuickDownload,
-						className: "flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20",
-						title: "Download video",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-3.5 w-3.5" })
-					})
-				]
-			})]
-		})]
+		}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: "flex h-36 w-[200px] max-w-full items-center justify-center bg-black/70",
+			children: loading && /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin text-white/60" })
+		})
 	});
 }
-function CompanionMediaMessage({ items, songs, note, fallbackReadAloudText, autoPlayVoice, companionAvatarUrl, companionName, timestamp, voiceSpeed = 1, voicePitch = 1, voiceLanguage = "en", onToast }) {
+function CompanionMediaMessage({ items, songs, fallbackReadAloudText, autoPlayVoice, companionAvatarUrl, companionName, timestamp, hasCaption = false, isUser = false, voiceSpeed = 1, voicePitch = 1, voiceLanguage = "en", onToast }) {
 	const [localItems, setLocalItems] = import_react.useState(items);
 	const [previewItem, setPreviewItem] = import_react.useState(null);
 	import_react.useEffect(() => {
@@ -95732,7 +96403,7 @@ function CompanionMediaMessage({ items, songs, note, fallbackReadAloudText, auto
 				...cur,
 				isFavorite: next
 			} : cur);
-			onToast?.(next ? "Saved to Favorite Photos." : "Removed from favorites.");
+			onToast?.(next ? "Saved to favorites." : "Removed from favorites.");
 		} catch {
 			onToast?.("Could not update favorite.", "error");
 		}
@@ -95745,39 +96416,53 @@ function CompanionMediaMessage({ items, songs, note, fallbackReadAloudText, auto
 	const videos = localItems.filter((i) => i.mediaType === "video");
 	const audios = localItems.filter((i) => i.mediaType === "audio" && i.source !== "shared_song");
 	const sharedSongs = songs && songs.length > 0 ? songs : localItems.filter((i) => i.source === "shared_song" && i.songMeta).map((i) => i.songMeta);
+	const visualAlbum = [...images, ...videos];
+	const visibleImages = images.slice(0, 4);
+	const overflowCount = Math.max(0, images.length - 4);
+	const timeLabel = timestamp ? new Date(timestamp).toLocaleTimeString([], {
+		hour: "2-digit",
+		minute: "2-digit"
+	}) : "";
+	const showOverlayTimeOnMedia = !hasCaption && audios.length === 0 && sharedSongs.length === 0;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "mt-2.5 space-y-2.5",
+		className: "space-y-1.5",
 		children: [
-			images.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: `grid gap-2 ${images.length === 1 ? "grid-cols-1 max-w-sm" : "grid-cols-2 sm:grid-cols-3"}`,
-				children: images.map((item) => /* @__PURE__ */ import_jsx_runtime.jsx(ImageTile, {
+			images.length === 1 && /* @__PURE__ */ import_jsx_runtime.jsx(ImageTile, {
+				item: images[0],
+				timestampLabel: timeLabel,
+				showOverlayTime: showOverlayTimeOnMedia && videos.length === 0,
+				onOpen: setPreviewItem
+			}),
+			images.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "grid w-[220px] sm:w-[260px] grid-cols-2 gap-1 overflow-hidden rounded-xl",
+				children: visibleImages.map((item, idx) => /* @__PURE__ */ import_jsx_runtime.jsx(ImageTile, {
 					item,
-					onOpen: setPreviewItem,
-					onToggleFavorite: handleToggleFavorite,
-					onToast
+					compactGrid: true,
+					extraCount: idx === 3 && overflowCount > 0 ? overflowCount : void 0,
+					timestampLabel: timeLabel,
+					showOverlayTime: showOverlayTimeOnMedia && videos.length === 0 && idx === visibleImages.length - 1,
+					onOpen: setPreviewItem
 				}, item.id))
 			}),
-			videos.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "space-y-2 max-w-md",
-				children: videos.map((item) => /* @__PURE__ */ import_jsx_runtime.jsx(VideoTile, {
-					item,
-					onOpen: setPreviewItem,
-					onToggleFavorite: handleToggleFavorite,
-					onToast
-				}, item.id))
-			}),
+			videos.map((item, idx) => /* @__PURE__ */ import_jsx_runtime.jsx(VideoTile, {
+				item,
+				timestampLabel: timeLabel,
+				showOverlayTime: showOverlayTimeOnMedia && idx === videos.length - 1,
+				onOpen: setPreviewItem
+			}, item.id)),
 			audios.map((item) => /* @__PURE__ */ import_jsx_runtime.jsx(CompanionAudioBubble, {
 				item,
 				autoPlay: autoPlayVoice,
 				companionAvatarUrl,
 				companionName,
 				timestamp,
+				isUser,
 				defaultSpeed: voiceSpeed,
 				defaultPitch: voicePitch,
 				onToast
 			}, item.id)),
 			sharedSongs.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "space-y-2",
+				className: "space-y-1.5",
 				children: sharedSongs.map((s) => /* @__PURE__ */ import_jsx_runtime.jsx(CompanionSongCard, {
 					song: s,
 					onToast
@@ -95790,15 +96475,12 @@ function CompanionMediaMessage({ items, songs, note, fallbackReadAloudText, auto
 					lang: voiceLanguage === "ta-IN" || voiceLanguage === "ta" ? "ta" : "en",
 					speed: voiceSpeed,
 					pitch: voicePitch,
-					label: "Read Aloud"
+					label: "Play"
 				})
-			}),
-			note && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-				className: "text-[10px] text-[#A1A1AA]",
-				children: note
 			}),
 			previewItem && /* @__PURE__ */ import_jsx_runtime.jsx(CompanionImageLightbox, {
 				item: previewItem,
+				albumItems: visualAlbum.length > 1 ? visualAlbum : void 0,
 				onClose: () => setPreviewItem(null),
 				onToggleFavorite: handleToggleFavorite,
 				onItemCreated: handleItemCreated,
@@ -96426,7 +97108,7 @@ function CompanionGalleryPanel({ profile, imageProvider, musicProvider, voiceSpe
 				className: "shrink-0 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#1a1821] px-3 py-2.5 sm:px-4",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "relative flex-1 min-w-[160px]",
+						className: "relative min-w-0 flex-1 basis-[150px]",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#A1A1AA]" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 							type: "text",
 							value: search,
@@ -96436,12 +97118,12 @@ function CompanionGalleryPanel({ profile, imageProvider, musicProvider, voiceSpe
 						})]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "relative",
+						className: "relative min-w-0",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Calendar, { className: "pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#A1A1AA]" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 							type: "date",
 							value: dateFilter,
 							onChange: (e) => setDateFilter(e.target.value),
-							className: "rounded-lg bg-[#29262F] py-1.5 pl-8 pr-2 text-xs text-white focus:outline-none"
+							className: "max-w-[148px] rounded-lg bg-[#29262F] py-1.5 pl-8 pr-2 text-xs text-white focus:outline-none sm:max-w-none"
 						})]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
@@ -97404,7 +98086,7 @@ function CompanionOurLifePanel({ companionName, activeWorld, familyMembers, onWo
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: "h-4 w-4" }), "1. Our Marriage & Relationship"]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "grid grid-cols-4 gap-1.5",
+									className: "grid grid-cols-2 gap-1.5 sm:grid-cols-4",
 									children: REL_OPTIONS.map((opt) => {
 										const active = draft.relationshipStatus === opt.id;
 										return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -97416,7 +98098,7 @@ function CompanionOurLifePanel({ companionName, activeWorld, familyMembers, onWo
 									})
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "grid grid-cols-2 gap-2 text-xs",
+									className: "grid grid-cols-1 gap-2 text-xs sm:grid-cols-2",
 									children: [
 										/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 											className: "space-y-1",
@@ -98081,7 +98763,7 @@ function CompanionOurLifePanel({ companionName, activeWorld, familyMembers, onWo
 async function requestCurrentDevicePosition() {
 	if (isNativePlatform()) {
 		const { Geolocation } = await __vitePreload(async () => {
-			const { Geolocation } = await import("./esm-wMUEYr4V.js");
+			const { Geolocation } = await import("./esm-DdIGdAHt.js");
 			return { Geolocation };
 		}, []);
 		const perms = await Geolocation.checkPermissions();
@@ -98381,7 +99063,7 @@ function FamilyRefThumb({ url, name }) {
 		className: "h-12 w-12 shrink-0 rounded-xl object-cover"
 	});
 }
-function CompanionSettingsPanel({ profile, personalities, voices, presetAvatars, avatarHistory, familyMembers, characterMemories, imageProvider, memories, voiceSettings, personalitySettings, linkHometownLocation = true, onLinkHometownChange, embedded = false, onBack, onProfileUpdated, onWorldSynced, onVoiceSettingsUpdated, onPersonalitySettingsUpdated, onWeatherUpdated, onMemoriesRefresh, onConversationsCleared, onToast }) {
+function CompanionSettingsPanel({ profile, personalities, voices, presetAvatars, avatarHistory, familyMembers, characterMemories, imageProvider, memories, voiceSettings, personalitySettings, linkHometownLocation = true, onLinkHometownChange, embedded = false, onBack, onProfileUpdated, onWorldSynced, onVoiceSettingsUpdated, onPersonalitySettingsUpdated, onWeatherUpdated, onMemoriesRefresh, onConversationsCleared, wallpaperSettings, wallpaperPreviewUrl, onOpenWallpaperPicker, onResetWallpaper, onToast }) {
 	const [tab, setTab] = import_react.useState("profile");
 	const [draft, setDraft] = import_react.useState(profile);
 	const [ageInput, setAgeInput] = import_react.useState(String(profile.characterAge));
@@ -98964,9 +99646,9 @@ function CompanionSettingsPanel({ profile, personalities, voices, presetAvatars,
 		className: "flex h-full flex-col bg-[#141419] text-white",
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#1a1821] px-4 py-2.5",
+				className: "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1a1821] px-3 py-2.5 sm:px-4",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2.5 min-w-0",
+					className: "flex min-w-0 flex-1 items-center gap-2.5",
 					children: [
 						!embedded && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
@@ -99107,6 +99789,56 @@ function CompanionSettingsPanel({ profile, personalities, voices, presetAvatars,
 					className: "mx-auto max-w-3xl space-y-5",
 					children: [
 						tab === "profile" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+							onOpenWallpaperPicker && /* @__PURE__ */ import_jsx_runtime.jsx("section", {
+								className: "rounded-2xl border border-white/10 bg-[#0B192B] p-4 sm:p-5",
+								children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-3 min-w-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "relative h-14 w-11 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#071018]",
+											children: wallpaperSettings?.hasImage && wallpaperPreviewUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+												src: wallpaperPreviewUrl,
+												alt: "Current chat wallpaper",
+												className: "h-full w-full object-cover",
+												style: {
+													objectPosition: `${wallpaperSettings.posX}% ${wallpaperSettings.posY}%`,
+													filter: wallpaperSettings.blur > 0 ? `blur(${Math.min(4, wallpaperSettings.blur)}px)` : void 0
+												}
+											}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "flex h-full w-full items-center justify-center text-[#EC4899]",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(ImagePlus, { className: "h-4 w-4" })
+											})
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+												className: "font-display text-sm font-semibold text-[#F1F5F9]",
+												children: "Chat Wallpaper"
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+												className: "text-xs text-[#94A3B8]",
+												children: [
+													"Pick a personal photo from your phone. Original faces & quality stay untouched, saved privately for ",
+													profile.companionName,
+													"'s chat only."
+												]
+											})]
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex shrink-0 items-center gap-2",
+										children: [wallpaperSettings?.hasImage && onResetWallpaper && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: onResetWallpaper,
+											className: "inline-flex h-9 items-center gap-1.5 rounded-full bg-[#142C45] px-3 text-xs font-medium text-[#CBD5E1] hover:bg-[#1b3a59]",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Reset" })]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: onOpenWallpaperPicker,
+											className: "inline-flex h-9 items-center gap-1.5 rounded-full bg-[#EC4899] px-3.5 text-xs font-semibold text-white hover:opacity-90 whitespace-nowrap",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Smartphone, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "My Phone Gallery" })]
+										})]
+									})]
+								})
+							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 								className: "rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-4",
 								children: [
@@ -102043,7 +102775,7 @@ function CompanionWorldPanel({ companionName, worlds, activeWorldId, onWorldsUpd
 											className: "text-[#94A3B8]",
 											children: "Relationship Stage (Authoritative — No Locks)"
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "grid grid-cols-4 gap-1.5",
+											className: "grid grid-cols-2 gap-1.5 sm:grid-cols-4",
 											children: [
 												"friend",
 												"dating",
@@ -103307,9 +104039,9 @@ function VektorDreamBar({ companions, activeCompanion, activeWorldName, onSelect
 	const stageKey = activeCompanion?.relationshipStage || "close_friend";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 		/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "flex flex-wrap items-center justify-between gap-2 border-b border-[#235475] bg-[#071525] px-3 py-1.5",
+			className: "flex w-full min-w-0 items-center justify-between gap-2 border-b border-[#235475] bg-[#071525] px-2.5 py-1.5 sm:px-3",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-1.5 overflow-x-auto",
+				className: "flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 						className: "inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold tracking-wide text-[#00D9FF]",
@@ -103388,7 +104120,7 @@ function VektorDreamBar({ companions, activeCompanion, activeWorldName, onSelect
 						})]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "mt-4 grid grid-cols-2 gap-3 text-xs",
+						className: "mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2",
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 								className: "col-span-1 space-y-1",
@@ -103590,7 +104322,7 @@ function VektorDreamBar({ companions, activeCompanion, activeWorldName, onSelect
 								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
-								className: "col-span-2 space-y-1",
+								className: "space-y-1 sm:col-span-2",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 									className: "text-[var(--text-secondary)]",
 									children: "Biography & Vibe"
@@ -103791,6 +104523,15 @@ function VektorDreamBar({ companions, activeCompanion, activeWorldName, onSelect
 	] });
 }
 // src/components/CompanionView.tsx
+var DEFAULT_WALLPAPER_SETTINGS = {
+	enabled: false,
+	hasImage: false,
+	scale: 1,
+	posX: 50,
+	posY: 50,
+	blur: 0,
+	dim: 28
+};
 var DEFAULT_VOICE_SETTINGS$1 = {
 	voiceSpeed: 1,
 	voicePitch: 1.04,
@@ -103874,53 +104615,51 @@ function parseClientPersonalitySettings(rawPrefs) {
 	};
 }
 var EMOJI_GROUPS = [
-	"😊",
-	"🥰",
+	"😘",
+	"💋",
 	"❤️",
+	"🫂",
+	"🥰",
+	"😊",
 	"💕",
 	"💖",
-	"✨",
-	"🌹",
-	"🌸",
 	"😍",
-	"😘",
 	"🤗",
+	"😉",
+	"🥺",
+	"😂",
+	"😄",
+	"🌹",
+	"✨",
+	"🌸",
 	"💫",
 	"🌙",
 	"☕",
 	"🎶",
 	"💌",
-	"😄",
-	"😂",
-	"😉",
-	"🥺",
-	"🙏",
-	"🌈",
 	"🔥",
 	"💜"
 ];
 var STARTER_CHIPS$1 = {
 	tanglish: [
-		"Hi di",
+		"Hi chellam",
+		"Oru kiss kudu 😘",
 		"Enna panra di?",
 		"Un voice kekanum",
-		"Voice message anupu di",
-		"Love song anupu di",
-		"Kavithai sollu",
-		"Nature pics anupu",
-		"Enakkaga oru song paadu"
+		"Tight hug kudu 🫂",
+		"Love song anupu di"
 	],
 	ta: [
-		"வணக்கம் கண்ணா! இன்று உன் நாள் எப்படி போகிறது?",
-		"உன் குடும்பத்தைப் பற்றி சொல்லு.",
-		"காதல் பாட்டு அனுப்பு.",
-		"வாய்ஸ் மெசேஜ் அனுப்பு."
+		"ஹாய் செல்லம் 😘",
+		"என்ன பண்ற?",
+		"ஒரு முத்தம் குடு",
+		"வாய்ஸ் மெசேஜ் அனுப்பு"
 	],
 	en: [
-		"Hey! How is your day going?",
-		"Send me a sweet voice message.",
-		"Send me a romantic Tamil song.",
-		"Sing an original song for me."
+		"Hey love 😘",
+		"Miss you so much",
+		"Send me a voice note",
+		"Send me a Tamil love song"
 	]
 };
 function getCompanionMedia(msg) {
@@ -103941,27 +104680,52 @@ function formatRecorderTime(sec) {
 	const s = sec % 60;
 	return `${m}:${String(s).padStart(2, "0")}`;
 }
-function TypingIndicator({ name, statusText, onCancel }) {
+function formatMsgTime(iso) {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return "";
+	return d.toLocaleTimeString([], {
+		hour: "2-digit",
+		minute: "2-digit"
+	});
+}
+function DeliveryTicks({ status, onRetry }) {
+	if (status === "streaming") return /* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-3 w-3 shrink-0 text-[#CBD5E1]/70" });
+	if (status === "error") return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+		type: "button",
+		onClick: (e) => {
+			e.stopPropagation();
+			onRetry?.();
+		},
+		className: "inline-flex items-center gap-0.5 text-rose-400 hover:text-rose-300",
+		title: "Tap to retry",
+		children: /* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-3 w-3" })
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-3.5 w-3.5 shrink-0 text-[#38BDF8]" });
+}
+function TypingBubble({ statusText, onCancel }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "inline-flex flex-wrap items-center gap-2 text-xs font-medium text-[#F472B6]",
+		className: "inline-flex items-center gap-2 py-0.5",
 		role: "status",
 		"aria-live": "polite",
 		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: statusText || `${name} is typing` }),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 				className: "inline-flex items-center gap-1",
 				"aria-hidden": "true",
 				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-[#F472B6] animate-bounce [animation-delay:-0.3s]" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-[#F472B6] animate-bounce [animation-delay:-0.15s]" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-[#F472B6] animate-bounce" })
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-[#EC4899] animate-bounce [animation-delay:-0.3s]" }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-[#EC4899] animate-bounce [animation-delay:-0.15s]" }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-1.5 w-1.5 rounded-full bg-[#EC4899] animate-bounce" })
 				]
+			}),
+			statusText && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+				className: "text-[11px] text-[#F9A8D4]",
+				children: statusText
 			}),
 			onCancel && statusText && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
 				onClick: onCancel,
-				className: "ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/80 hover:bg-white/20",
-				children: "Cancel"
+				className: "ml-1 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-white/80 hover:bg-white/20",
+				children: "Stop"
 			})
 		]
 	});
@@ -103995,29 +104759,54 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 		model: "none",
 		note: ""
 	});
+	const [wallpaperSettings, setWallpaperSettings] = import_react.useState(DEFAULT_WALLPAPER_SETTINGS);
+	const [wallpaperServerUrl, setWallpaperServerUrl] = import_react.useState(null);
+	const [wallpaperBlobUrl, setWallpaperBlobUrl] = import_react.useState(null);
+	const [showWallpaperModal, setShowWallpaperModal] = import_react.useState(false);
 	const [prompt, setPrompt] = import_react.useState("");
 	const [isStreaming, setIsStreaming] = import_react.useState(false);
 	const [companionStatus, setCompanionStatus] = import_react.useState(null);
 	const [lastFailedPrompt, setLastFailedPrompt] = import_react.useState(null);
 	const [showEmoji, setShowEmoji] = import_react.useState(false);
+	const [showAttachSheet, setShowAttachSheet] = import_react.useState(false);
+	const [showHeaderMenu, setShowHeaderMenu] = import_react.useState(false);
 	const [showMusicPicker, setShowMusicPicker] = import_react.useState(false);
+	const [uploadingMedia, setUploadingMedia] = import_react.useState(false);
+	const [replyTarget, setReplyTarget] = import_react.useState(null);
 	const [imageAttachment, setImageAttachment] = import_react.useState(null);
+	const [actionMsg, setActionMsg] = import_react.useState(null);
+	const [selectMode, setSelectMode] = import_react.useState(false);
+	const [selectedIds, setSelectedIds] = import_react.useState(/* @__PURE__ */ new Set());
+	const [searchOpen, setSearchOpen] = import_react.useState(false);
+	const [searchQuery, setSearchQuery] = import_react.useState("");
+	const [activeMatchIdx, setActiveMatchIdx] = import_react.useState(0);
+	const [showScrollBottom, setShowScrollBottom] = import_react.useState(false);
+	const [swipeState, setSwipeState] = import_react.useState(null);
 	const [isRecording, setIsRecording] = import_react.useState(false);
 	const [isRecPaused, setIsRecPaused] = import_react.useState(false);
 	const [recSeconds, setRecSeconds] = import_react.useState(0);
-	const [recLevels, setRecLevels] = import_react.useState(() => Array(18).fill(14));
+	const [recLevels, setRecLevels] = import_react.useState(() => Array(20).fill(14));
 	const [recPreviewBlob, setRecPreviewBlob] = import_react.useState(null);
 	const [recPreviewUrl, setRecPreviewUrl] = import_react.useState(null);
 	const [isTranscribing, setIsTranscribing] = import_react.useState(false);
 	const [voiceCallActive, setVoiceCallActive] = import_react.useState(false);
 	const [micMuted, setMicMuted] = import_react.useState(false);
-	const [voiceCallState, setVoiceCallState] = import_react.useState("idle");
-	const [speakingMsgId, setSpeakingMsgId] = import_react.useState(null);
+	const [, setVoiceCallState] = import_react.useState("idle");
+	const [, setSpeakingMsgId] = import_react.useState(null);
 	const [ttsFallbackMsgIds, setTtsFallbackMsgIds] = import_react.useState(/* @__PURE__ */ new Set());
 	const abortRef = import_react.useRef(null);
+	const scrollContainerRef = import_react.useRef(null);
 	const scrollEndRef = import_react.useRef(null);
-	const fileInputRef = import_react.useRef(null);
+	const msgRefs = import_react.useRef(/* @__PURE__ */ new Map());
+	const galleryInputRef = import_react.useRef(null);
+	const videoInputRef = import_react.useRef(null);
+	const audioInputRef = import_react.useRef(null);
+	const docInputRef = import_react.useRef(null);
+	const cameraInputRef = import_react.useRef(null);
 	const emojiRef = import_react.useRef(null);
+	const headerMenuRef = import_react.useRef(null);
+	const longPressTimerRef = import_react.useRef(null);
+	const touchOriginRef = import_react.useRef(null);
 	const mediaRecorderRef = import_react.useRef(null);
 	const recStreamRef = import_react.useRef(null);
 	const recChunksRef = import_react.useRef([]);
@@ -104041,8 +104830,51 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 		return () => {
 			stopAllCompanionAudio();
 			abortRef.current?.abort();
+			if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
 		};
 	}, []);
+	const loadWallpaper = import_react.useCallback(async () => {
+		try {
+			const res = await authFetch("/api/companion/wallpaper");
+			if (!res.ok) return;
+			const data = await res.json();
+			if (data?.settings) setWallpaperSettings(data.settings);
+			if (data?.fileUrl) {
+				setWallpaperServerUrl(data.fileUrl);
+				const imgRes = await authFetch(data.fileUrl);
+				if (imgRes.ok) {
+					const blob = await imgRes.blob();
+					if (blob.size > 0) {
+						const url = URL.createObjectURL(blob);
+						setWallpaperBlobUrl((prev) => {
+							if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+							return url;
+						});
+					}
+				}
+			} else {
+				setWallpaperServerUrl(null);
+				setWallpaperBlobUrl((prev) => {
+					if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+					return null;
+				});
+			}
+		} catch {}
+	}, []);
+	const handleResetWallpaperDirect = import_react.useCallback(async () => {
+		try {
+			if (!(await authFetch("/api/companion/wallpaper", { method: "DELETE" })).ok) throw new Error("Reset failed");
+			setWallpaperSettings(DEFAULT_WALLPAPER_SETTINGS);
+			setWallpaperServerUrl(null);
+			setWallpaperBlobUrl((prev) => {
+				if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+				return null;
+			});
+			onToast("Chat wallpaper reset to default.");
+		} catch {
+			onToast("Could not reset wallpaper.", "error");
+		}
+	}, [onToast]);
 	const weatherMatchesCity = import_react.useCallback((w, city) => {
 		if (!w || !w.ok || !w.city || !city.trim()) return false;
 		const wc = w.city.trim().toLowerCase();
@@ -104112,29 +104944,52 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			if (data.musicProvider) setMusicProvider(data.musicProvider);
 			const city = loadedProfile.locationCity || loadedProfile.currentLocation || loadedProfile.hometown;
 			refreshHeaderWeather(city, false);
+			loadWallpaper();
 		} catch (err) {
 			onToast(err instanceof Error ? err.message : "Failed to load AI Companion.", "error");
 		} finally {
 			setLoading(false);
 		}
-	}, [onToast, refreshHeaderWeather]);
+	}, [
+		onToast,
+		refreshHeaderWeather,
+		loadWallpaper
+	]);
 	import_react.useEffect(() => {
 		loadCompanionData();
 	}, [loadCompanionData]);
 	import_react.useEffect(() => {
-		if (activeTab === "chat") scrollEndRef.current?.scrollIntoView({ behavior: isStreaming ? "auto" : "smooth" });
+		if (activeTab === "chat" && !searchOpen) scrollEndRef.current?.scrollIntoView({ behavior: isStreaming ? "auto" : "smooth" });
 	}, [
 		messages.length,
 		isStreaming,
-		activeTab
+		activeTab,
+		searchOpen
 	]);
 	import_react.useEffect(() => {
 		const onOutside = (ev) => {
 			if (emojiRef.current && !emojiRef.current.contains(ev.target)) setShowEmoji(false);
+			if (headerMenuRef.current && !headerMenuRef.current.contains(ev.target)) setShowHeaderMenu(false);
 		};
 		document.addEventListener("mousedown", onOutside);
 		return () => document.removeEventListener("mousedown", onOutside);
 	}, []);
+	const searchMatches = import_react.useMemo(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return [];
+		return messages.filter((m) => (m.content || "").toLowerCase().includes(q)).map((m) => m.id);
+	}, [messages, searchQuery]);
+	import_react.useEffect(() => {
+		if (searchMatches.length === 0) {
+			setActiveMatchIdx(0);
+			return;
+		}
+		const targetId = searchMatches[activeMatchIdx % searchMatches.length];
+		msgRefs.current.get(targetId)?.scrollIntoView({
+			behavior: "smooth",
+			block: "center"
+		});
+	}, [activeMatchIdx, searchMatches]);
 	const stopPlayback = import_react.useCallback(() => {
 		audioRef.current?.pause();
 		audioRef.current = null;
@@ -104211,7 +105066,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			setSpeakingMsgId(null);
 			setTtsFallbackMsgIds((prev) => new Set(prev).add(msgId));
 			if (voiceCallActiveRef.current) setVoiceCallState("idle");
-			onToast("Voice audio unavailable right now — tap Read Aloud on the message.", "info");
+			onToast("Voice audio unavailable right now.", "info");
 		}
 	}, [
 		profile,
@@ -104263,13 +105118,23 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 		if (!text && !imageAttachment || isStreaming || !profile) return;
 		triggerHaptic("light");
 		const currentImage = imageAttachment;
+		const currentReply = replyTarget;
 		if (!textOverride) setPrompt("");
 		setImageAttachment(null);
+		setReplyTarget(null);
 		setShowEmoji(false);
 		setLastFailedPrompt(null);
 		const tempUserId = -Date.now();
 		const tempAssistantId = tempUserId - 1;
 		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		const userMeta = currentImage || currentReply ? {
+			...currentImage ? {
+				type: "image",
+				name: currentImage.name,
+				mimeType: currentImage.mimeType
+			} : {},
+			...currentReply ? { replyTo: currentReply } : {}
+		} : null;
 		onMessagesChange((prev) => [
 			...prev,
 			{
@@ -104278,11 +105143,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				role: "user",
 				content: text,
 				status: "completed",
-				attachmentMetaJson: currentImage ? {
-					type: "image",
-					name: currentImage.name,
-					mimeType: currentImage.mimeType
-				} : null,
+				attachmentMetaJson: userMeta,
 				createdAt: nowIso
 			},
 			{
@@ -104304,12 +105165,13 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 		let receivedMediaAudio = false;
 		let streamFailed = false;
 		try {
+			const promptWithReply = currentReply ? `[Replying to "${currentReply.content.slice(0, 140)}"]\n${text}` : text;
 			const res = await authFetch("/api/chat/stream", {
 				method: "POST",
 				signal: controller.signal,
 				body: JSON.stringify({
 					conversationId: conversation?.id,
-					prompt: text,
+					prompt: promptWithReply,
 					mode: "instant",
 					assistantType: "companion",
 					model: "helium-companion",
@@ -104322,7 +105184,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 					} : null
 				})
 			});
-			if (!res.ok || !res.body) throw new Error("Could not reach reply right now. Please tap Retry.");
+			if (!res.ok || !res.body) throw new Error("Could not reach reply right now.");
 			const reader = res.body.getReader();
 			const decoder = new TextDecoder();
 			let buffer = "";
@@ -104347,7 +105209,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 						if (!conversation?.id) onConversationCreated(payload.conversationId);
 					} else if (ev === "status" && typeof payload.step === "string") {
 						const stepLower = payload.step.toLowerCase();
-						if (stepLower.includes("record") || stepLower.includes("voice") || stepLower.includes("audio") || stepLower.includes("song") || stepLower.includes("finding a song")) setCompanionStatus(payload.step);
+						if (stepLower.includes("record") || stepLower.includes("voice") || stepLower.includes("audio") || stepLower.includes("song")) setCompanionStatus(payload.step);
 					} else if (ev === "delta" && typeof payload.text === "string") {
 						setCompanionStatus(null);
 						finalReply += payload.text;
@@ -104400,10 +105262,9 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 						setCompanionStatus(null);
 						streamFailed = true;
 						setLastFailedPrompt(text);
-						const friendlyErr = `Oops, ${profile.companionName} couldn't reply right now. Please tap Retry 💕`;
 						onMessagesChange((prev) => prev.map((m) => m.id === tempAssistantId ? {
 							...m,
-							content: friendlyErr,
+							content: `Message failed. Tap to retry 💕`,
 							status: "error"
 						} : m));
 					}
@@ -104411,7 +105272,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			}
 			if (!streamFailed && !receivedMediaAudio && finalReply.trim() && !controller.signal.aborted && (speakReply || voiceSettings.voiceMode === "voice_only" || voiceSettings.voiceMode === "match_user" && fromMicVoiceNote || voiceSettings.voiceMode === "text_and_voice" && voiceSettings.autoVoiceReply)) {
 				if (voiceSettings.voiceMode === "voice_only" || voiceSettings.voiceMode === "match_user" && fromMicVoiceNote || fromMicVoiceNote) {
-					setCompanionStatus("Preparing voice message...");
+					setCompanionStatus("Recording voice note…");
 					const saved = await attachSavedVoiceReply(finalReply, resolvedMsgId, resolvedConvId ?? null);
 					setCompanionStatus(null);
 					if (!saved) await playTtsForText(finalReply, resolvedMsgId, speakReply);
@@ -104421,14 +105282,13 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			if (controller.signal.aborted) onMessagesChange((prev) => prev.map((m) => m.id === tempAssistantId ? {
 				...m,
 				status: "interrupted",
-				content: m.content || "*(Stopped)*"
+				content: m.content || "Stopped"
 			} : m));
 			else {
 				setLastFailedPrompt(text);
-				const friendlyErr = `Couldn't send that message to ${profile.companionName}. Check your connection and tap Retry 💕`;
 				onMessagesChange((prev) => prev.map((m) => m.id === tempAssistantId ? {
 					...m,
-					content: friendlyErr,
+					content: "Connection lost. Tap to retry.",
 					status: "error"
 				} : m));
 			}
@@ -104437,6 +105297,134 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			setIsStreaming(false);
 			setCompanionStatus(null);
 			abortRef.current = null;
+		}
+	};
+	const uploadAndSendMedia = async (file, mediaType, caption = "") => {
+		if (!profile || uploadingMedia) return;
+		setUploadingMedia(true);
+		try {
+			const fd = new FormData();
+			fd.append("file", file);
+			fd.append("category", mediaType === "audio" ? "voice_messages" : "shared_images");
+			fd.append("caption", caption);
+			const upRes = await authFetch("/api/companion/gallery/upload", {
+				method: "POST",
+				body: fd
+			});
+			const upData = await upRes.json();
+			if (!upRes.ok || !upData.item) throw new Error(upData.error || "Upload failed.");
+			const galleryItem = upData.item;
+			const msgRes = await authFetch("/api/companion/messages/media", {
+				method: "POST",
+				body: JSON.stringify({
+					conversationId: conversation?.id ?? null,
+					role: "user",
+					content: caption,
+					galleryItemId: galleryItem.id,
+					mediaType,
+					replyTo: replyTarget
+				})
+			});
+			const msgData = await msgRes.json();
+			if (!msgRes.ok || !msgData.message) throw new Error(msgData.error || "Could not send media.");
+			if (!conversation?.id && msgData.conversationId) onConversationCreated(msgData.conversationId);
+			onMessagesChange((prev) => [...prev, msgData.message]);
+			setReplyTarget(null);
+			onToast(mediaType === "video" ? "Video sent." : mediaType === "audio" ? "Audio sent." : "Photo sent.");
+		} catch (err) {
+			onToast(err instanceof Error ? err.message : "Failed to upload media.", "error");
+		} finally {
+			setUploadingMedia(false);
+		}
+	};
+	const handleDocumentUpload = async (file) => {
+		setUploadingMedia(true);
+		try {
+			const fd = new FormData();
+			fd.append("file", file);
+			const res = await authFetch("/api/documents/upload", {
+				method: "POST",
+				body: fd
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.error || "Document upload failed.");
+			onToast(`Uploaded "${file.name}".`);
+			sendMessage(`I just shared a document: ${file.name}`);
+		} catch (err) {
+			onToast(err instanceof Error ? err.message : "Document upload failed.", "error");
+		} finally {
+			setUploadingMedia(false);
+		}
+	};
+	const handleReactMessage = async (msg, emoji) => {
+		const prevMeta = msg.attachmentMetaJson || {};
+		onMessagesChange((prev) => prev.map((m) => m.id === msg.id ? {
+			...m,
+			attachmentMetaJson: {
+				...prevMeta,
+				reaction: emoji
+			}
+		} : m));
+		if (msg.id > 0) try {
+			await authFetch(`/api/messages/${msg.id}/reaction`, {
+				method: "PATCH",
+				body: JSON.stringify({ reaction: emoji })
+			});
+		} catch {
+			onToast("Could not save reaction.", "error");
+		}
+	};
+	const handleDeleteMessage = async (msg) => {
+		onMessagesChange((prev) => prev.filter((m) => m.id !== msg.id));
+		if (msg.id > 0) try {
+			if (!(await authFetch(`/api/messages/${msg.id}`, { method: "DELETE" })).ok) throw new Error("Delete failed");
+			onToast("Message deleted.");
+		} catch {
+			onToast("Could not delete message from server.", "error");
+		}
+	};
+	const handleBulkDeleteSelected = async () => {
+		const ids = Array.from(selectedIds).filter((id) => id > 0);
+		if (selectedIds.size === 0) return;
+		onMessagesChange((prev) => prev.filter((m) => !selectedIds.has(m.id)));
+		setSelectedIds(/* @__PURE__ */ new Set());
+		setSelectMode(false);
+		if (ids.length > 0) try {
+			if (!(await authFetch("/api/messages/bulk-delete", {
+				method: "POST",
+				body: JSON.stringify({ ids })
+			})).ok) throw new Error("Delete failed");
+			onToast(`Deleted ${ids.length} message${ids.length === 1 ? "" : "s"}.`);
+		} catch {
+			onToast("Could not delete selected messages.", "error");
+		}
+	};
+	const handleForwardMessage = async (msg) => {
+		const text = msg.content || `Shared from ${profile?.companionName || "Nila"}'s chat`;
+		try {
+			if (navigator.share) await navigator.share({ text });
+			else {
+				await navigator.clipboard.writeText(text);
+				onToast("Copied message to forward.");
+			}
+		} catch {}
+	};
+	const handleSaveOrShareMediaItem = async (item, share) => {
+		try {
+			const res = await authFetch(item.fileUrl);
+			if (!res.ok) throw new Error("Unavailable");
+			const blob = await res.blob();
+			const mime = (item.mimeType || "").toLowerCase();
+			const ext = mime.includes("gif") ? "gif" : mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : mime.includes("webm") ? "webm" : item.mediaType === "video" ? "mp4" : item.mediaType === "audio" ? "webm" : "jpg";
+			await saveAndShareBlob({
+				blob,
+				filename: `nila_media_${item.id}.${ext}`,
+				title: item.caption || "Shared media",
+				share
+			});
+			onToast(share ? "Opened share sheet." : "Saved to device.");
+		} catch {
+			onToast("Could not save media file.", "error");
 		}
 	};
 	const cleanupRecorderResources = import_react.useCallback(() => {
@@ -104474,6 +105462,11 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 		setIsTranscribing(true);
 		if (autoSendVoiceTurn) setVoiceCallState("transcribing");
 		try {
+			if (!autoSendVoiceTurn && profile) {
+				const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+				const voiceFile = new File([blob], `voice_${Date.now()}.${ext}`, { type: blob.type || "audio/webm" });
+				await uploadAndSendMedia(voiceFile, "audio", "");
+			}
 			const buf = await blob.arrayBuffer();
 			const bytes = new Uint8Array(buf);
 			let binary = "";
@@ -104488,11 +105481,13 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				})
 			});
 			const data = await res.json();
-			if (!res.ok) throw new Error(data.error || "Speech recognition failed.");
+			if (!res.ok) return;
 			const transcript = String(data.transcript || "").trim();
 			if (!transcript) {
-				onToast("No speech detected. Try speaking clearly.");
-				if (autoSendVoiceTurn) setVoiceCallState("idle");
+				if (autoSendVoiceTurn) {
+					onToast("No speech detected.");
+					setVoiceCallState("idle");
+				}
 				return;
 			}
 			if (autoSendVoiceTurn) {
@@ -104502,9 +105497,8 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				const shouldVoiceReply = voiceSettings.voiceMode === "voice_only" || voiceSettings.voiceMode === "match_user" || voiceSettings.voiceMode === "text_and_voice" && voiceSettings.autoVoiceReply;
 				await sendMessage(transcript, shouldVoiceReply, true);
 			}
-		} catch (err) {
+		} catch {
 			if (autoSendVoiceTurn) setVoiceCallState("idle");
-			onToast(err instanceof Error ? err.message : "Transcription failed.", "error");
 		} finally {
 			setIsTranscribing(false);
 		}
@@ -104516,7 +105510,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			return;
 		}
 		if (autoSendVoiceTurn && micMutedRef.current) {
-			onToast("Microphone is muted — unmute to speak.");
+			onToast("Microphone is muted.");
 			return;
 		}
 		clearPreviewAudio();
@@ -104540,9 +105534,9 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				const updateBars = () => {
 					if (!recAudioCtxRef.current) return;
 					analyser.getByteFrequencyData(dataArr);
-					const nextBars = Array.from({ length: 18 }, (_, i) => {
+					const nextBars = Array.from({ length: 20 }, (_, i) => {
 						const val = dataArr[i % dataArr.length] ?? 0;
-						return Math.max(12, Math.min(100, Math.round(val / 255 * 100)));
+						return Math.max(14, Math.min(100, Math.round(val / 255 * 100)));
 					});
 					setRecLevels(nextBars);
 					recRafRef.current = requestAnimationFrame(updateBars);
@@ -104564,7 +105558,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				}
 				const blob = new Blob(recChunksRef.current, { type: recorder.mimeType || "audio/webm" });
 				if (blob.size < 200) {
-					onToast("Recording was too short. Try again.");
+					onToast("Recording was too short.");
 					return;
 				}
 				if (autoSendVoiceTurn) await transcribeAndSendVoiceBlob(blob, true);
@@ -104583,7 +105577,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			if (autoSendVoiceTurn) setVoiceCallState("listening");
 		} catch {
 			cleanupRecorderResources();
-			onToast("Microphone permission is required for voice messages.", "error");
+			onToast("Microphone permission is required.", "error");
 		}
 	};
 	const togglePauseRecording = () => {
@@ -104641,25 +105635,25 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				songs: [{
 					...song,
 					galleryItemId: savedItem?.id
-				}],
-				note: "Official 30s preview & authorized full-song links."
+				}]
 			};
 			onMessagesChange((prev) => [...prev, {
 				id: -Date.now(),
 				conversationId: conversation?.id ?? 0,
 				role: "assistant",
-				content: `Shared **${song.title}** by *${song.artist}* 🎶`,
+				content: "",
 				status: "completed",
 				attachmentMetaJson: mediaPayload,
 				createdAt: nowIso
 			}]);
-			onToast(`Shared "${song.title}" in chat & saved to Shared Songs!`);
+			onToast(`Shared "${song.title}".`);
 		} catch {
-			onToast("Could not share song right now.", "error");
+			onToast("Could not share song.", "error");
 		}
 	};
-	const handleImagePick = (e) => {
+	const handleGalleryFilePick = (e) => {
 		const file = e.target.files?.[0];
+		if (galleryInputRef.current) galleryInputRef.current.value = "";
 		if (!file) return;
 		if (![
 			"image/png",
@@ -104667,7 +105661,11 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			"image/webp",
 			"image/gif"
 		].includes(file.type)) {
-			onToast("Please attach a PNG, JPEG, WebP, or GIF image.", "error");
+			onToast("Please choose a PNG, JPEG, WebP, or GIF.", "error");
+			return;
+		}
+		if (file.type === "image/gif") {
+			uploadAndSendMedia(file, "image", "");
 			return;
 		}
 		const reader = new FileReader();
@@ -104677,126 +105675,206 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				name: file.name,
 				mimeType: file.type,
 				data: dataUrl.split(",")[1] || "",
-				previewUrl: dataUrl
+				previewUrl: dataUrl,
+				file
 			});
 		};
 		reader.readAsDataURL(file);
-		if (fileInputRef.current) fileInputRef.current.value = "";
 	};
-	const handleNativeCamera = async () => {
-		try {
-			const captured = await pickImageNative("camera");
-			if (captured) setImageAttachment(captured);
-		} catch (err) {
-			onToast(err instanceof Error ? err.message : "Camera capture was cancelled.", "error");
+	const handleCameraTrigger = async () => {
+		if (isNativePlatform()) {
+			try {
+				const captured = await pickImageNative("camera");
+				if (captured) setImageAttachment(captured);
+			} catch (err) {
+				onToast(err instanceof Error ? err.message : "Camera cancelled.", "info");
+			}
+			return;
 		}
+		cameraInputRef.current?.click();
 	};
+	const handleBubbleTouchStart = (msg, e) => {
+		if (selectMode) return;
+		const t = e.touches[0];
+		touchOriginRef.current = {
+			id: msg.id,
+			x: t.clientX,
+			y: t.clientY
+		};
+		if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+		longPressTimerRef.current = window.setTimeout(() => {
+			triggerHaptic("medium");
+			setActionMsg(msg);
+			touchOriginRef.current = null;
+		}, 480);
+	};
+	const handleBubbleTouchMove = (msg, e) => {
+		const origin = touchOriginRef.current;
+		if (!origin || origin.id !== msg.id) return;
+		const t = e.touches[0];
+		const dx = t.clientX - origin.x;
+		const dy = t.clientY - origin.y;
+		if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+			if (longPressTimerRef.current) {
+				window.clearTimeout(longPressTimerRef.current);
+				longPressTimerRef.current = null;
+			}
+		}
+		if (dx > 8 && Math.abs(dx) > Math.abs(dy) * 1.4) setSwipeState({
+			id: msg.id,
+			dx: Math.min(72, dx)
+		});
+	};
+	const handleBubbleTouchEnd = (msg) => {
+		if (longPressTimerRef.current) {
+			window.clearTimeout(longPressTimerRef.current);
+			longPressTimerRef.current = null;
+		}
+		if (swipeState && swipeState.id === msg.id && swipeState.dx >= 52) {
+			triggerHaptic("light");
+			setReplyTarget({
+				id: msg.id,
+				role: msg.role,
+				content: (msg.content || "Media message").slice(0, 120)
+			});
+		}
+		setSwipeState(null);
+		touchOriginRef.current = null;
+	};
+	const handleScroll = () => {
+		const el = scrollContainerRef.current;
+		if (!el) return;
+		const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+		setShowScrollBottom(distanceFromBottom > 180);
+	};
+	const toggleSelectMessage = (id) => {
+		setSelectedIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	};
+	const activeWallpaperUrl = wallpaperBlobUrl || null;
+	const showCustomWallpaper = Boolean(wallpaperSettings.enabled && wallpaperSettings.hasImage && activeWallpaperUrl);
 	if (loading || !profile) return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "flex h-full items-center justify-center bg-[#141419] text-xs text-[#A1A1AA]",
+		className: "flex h-full items-center justify-center bg-[#071018] text-xs text-[#94A3B8]",
 		children: [
 			"Loading ",
-			profile?.companionName || "AI Companion",
+			profile?.companionName || "Nila",
 			"…"
 		]
 	});
 	const starterKey = profile.preferredLanguage === "ta" ? "ta" : profile.preferredLanguage === "en" ? "en" : "tanglish";
-	personalities.find((p) => p.id === profile.personalityType);
+	const statusLine = isStreaming ? "typing…" : activeTab === "chat" ? "online" : `Age ${profile.characterAge} · ${profile.locationCity || profile.currentLocation || profile.hometown}`;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "flex h-full flex-col bg-[#030B16] text-[#F1F5F9]",
+		className: "flex h-full flex-col overflow-hidden bg-[#071018] text-[#F1F5F9]",
 		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-				className: "flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#235475] bg-[#0B192B] px-3 sm:px-4",
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: galleryInputRef,
+				type: "file",
+				accept: "image/png,image/jpeg,image/webp,image/gif",
+				className: "hidden",
+				onChange: handleGalleryFilePick
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: cameraInputRef,
+				type: "file",
+				accept: "image/*",
+				capture: "environment",
+				className: "hidden",
+				onChange: handleGalleryFilePick
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: videoInputRef,
+				type: "file",
+				accept: "video/mp4,video/webm,video/quicktime",
+				className: "hidden",
+				onChange: (e) => {
+					const f = e.target.files?.[0];
+					if (videoInputRef.current) videoInputRef.current.value = "";
+					if (f) uploadAndSendMedia(f, "video", "");
+				}
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: audioInputRef,
+				type: "file",
+				accept: "audio/*",
+				className: "hidden",
+				onChange: (e) => {
+					const f = e.target.files?.[0];
+					if (audioInputRef.current) audioInputRef.current.value = "";
+					if (f) uploadAndSendMedia(f, "audio", "");
+				}
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+				ref: docInputRef,
+				type: "file",
+				accept: ".pdf,.txt,.md,.doc,.docx,.csv,.json",
+				className: "hidden",
+				onChange: (e) => {
+					const f = e.target.files?.[0];
+					if (docInputRef.current) docInputRef.current.value = "";
+					if (f) handleDocumentUpload(f);
+				}
+			}),
+			selectMode && activeTab === "chat" ? /* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+				className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B192B] px-3",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex min-w-0 items-center gap-2.5",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: onOpenMobileMenu,
-							className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#94A3B8] hover:bg-[#142C45] md:hidden",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
+					className: "flex items-center gap-2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => {
+							setSelectMode(false);
+							setSelectedIds(/* @__PURE__ */ new Set());
+						},
+						className: "flex h-10 w-10 items-center justify-center rounded-full text-[#F1F5F9] hover:bg-white/10",
+						"aria-label": "Cancel selection",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "text-sm font-semibold tabular-nums",
+						children: [selectedIds.size, " selected"]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					type: "button",
+					disabled: selectedIds.size === 0,
+					onClick: handleBulkDeleteSelected,
+					className: "inline-flex h-9 items-center gap-1.5 rounded-full bg-rose-500/20 px-3.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/30 disabled:opacity-40",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Delete" })]
+				})]
+			}) : /* @__PURE__ */ import_jsx_runtime.jsxs("header", {
+				className: "relative z-20 flex h-[56px] min-h-[56px] w-full shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#0B192B] px-2 sm:px-4",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex min-w-0 flex-1 items-center gap-2",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onOpenMobileMenu,
+						"aria-label": "Open menu",
+						className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#CBD5E1] hover:bg-white/10 lg:hidden",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => setActiveTab(activeTab === "chat" ? "settings" : "chat"),
+						className: "flex min-w-0 flex-1 items-center gap-2.5 text-left",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
 							avatarUrl: profile.avatarUrl,
 							name: profile.companionName,
 							size: "sm"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "min-w-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-2",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "truncate font-display text-sm font-semibold text-[#F1F5F9]",
-										children: profile.companionName
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "hidden rounded-md border border-[#EC4899]/40 bg-[#302039] px-2 py-0.5 text-[10px] font-semibold capitalize text-[#F9A8D4] sm:inline-block",
-										children: (activeWorld?.relationshipStatus || profile.relationshipStage || "dating").replace(/_/g, " ")
-									}),
-									activeWorld && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "hidden truncate rounded-md border border-[#235475] bg-[#10243A] px-2 py-0.5 text-[10px] font-medium text-[#00D9FF] lg:inline-block max-w-[160px]",
-										children: activeWorld.name
-									})
-								]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "min-w-0 flex-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "truncate font-display text-[15px] font-semibold leading-tight text-[#F1F5F9]",
+								children: profile.companionName
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "flex items-center gap-1 truncate text-[10px] text-[#A1A1AA]",
-								children: isStreaming ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [profile.companionName, " is typing…"] }) : (() => {
-									const activeCity = profile.locationCity || profile.currentLocation || profile.hometown;
-									const showTemp = weatherMatchesCity(currentWeather, activeCity);
-									return /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-										/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "shrink-0",
-											children: ["Age ", profile.characterAge]
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "shrink-0",
-											children: "·"
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "truncate",
-											children: activeCity
-										}),
-										showTemp && currentWeather && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-											className: "shrink-0 tabular-nums text-[#F472B6]",
-											children: [
-												"· ",
-												Math.round(currentWeather.temperature),
-												"°C"
-											]
-										})
-									] });
-								})()
+								className: `truncate text-[11px] leading-tight ${isStreaming ? "text-[#EC4899]" : "text-[#94A3B8]"}`,
+								children: statusLine
 							})]
-						})
-					]
+						})]
+					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex shrink-0 items-center gap-1.5",
+					className: "flex shrink-0 items-center gap-0.5 sm:gap-1",
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
-							value: profile.preferredLanguage,
-							onChange: (e) => quickUpdateProfile({ preferredLanguage: e.target.value }),
-							"aria-label": "Companion language",
-							className: "hidden sm:block rounded-lg bg-[#29262F] px-2 py-1.5 text-xs text-white focus:outline-none",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-									value: "tanglish",
-									children: "Tanglish"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-									value: "ta",
-									children: "தமிழ்"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-									value: "en",
-									children: "EN"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-									value: "auto",
-									children: "Auto"
-								})
-							]
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							onClick: () => {
 								if (voiceCallActive) {
@@ -104811,44 +105889,171 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 									setVoiceCallState("idle");
 								}
 							},
-							className: `flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${voiceCallActive ? "bg-[#DB2777] text-white" : "bg-[#29262F] text-[#A1A1AA] hover:text-[#F472B6]"}`,
-							title: "Voice conversation",
-							children: [voiceCallActive ? /* @__PURE__ */ import_jsx_runtime.jsx(PhoneOff, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Phone, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "hidden sm:inline",
-								children: voiceCallActive ? "End" : "Voice"
-							})]
+							className: `flex h-10 w-10 items-center justify-center rounded-full transition-colors ${voiceCallActive ? "bg-[#EC4899] text-white" : "text-[#F1F5F9] hover:bg-white/10"}`,
+							"aria-label": voiceCallActive ? "End voice call" : "Call Nila",
+							title: voiceCallActive ? "End voice call" : `Call ${profile.companionName}`,
+							children: voiceCallActive ? /* @__PURE__ */ import_jsx_runtime.jsx(PhoneOff, { className: "h-5 w-5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Phone, { className: "h-5 w-5" })
 						}),
-						activeTab === "chat" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						activeTab === "chat" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
-							onClick: onNewConversation,
-							className: "flex h-8 w-8 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/10 hover:text-white",
-							title: "New chat",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4" })
-						}), conversation && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => onDeleteConversation(conversation.id),
-							className: "hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/10 hover:text-red-400",
-							title: "Delete chat",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
-						})] })
+							onClick: () => {
+								setSearchOpen((v) => !v);
+								if (searchOpen) setSearchQuery("");
+							},
+							className: `flex h-10 w-10 items-center justify-center rounded-full transition-colors ${searchOpen ? "bg-white/10 text-[#00D9FF]" : "text-[#F1F5F9] hover:bg-white/10"}`,
+							"aria-label": "Search chat",
+							title: "Search messages",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "h-5 w-5" })
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							ref: headerMenuRef,
+							className: "relative",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setShowHeaderMenu((v) => !v),
+								className: "flex h-10 w-10 items-center justify-center rounded-full text-[#F1F5F9] hover:bg-white/10",
+								"aria-label": "More options",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(EllipsisVertical, { className: "h-5 w-5" })
+							}), showHeaderMenu && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "absolute right-0 top-12 z-40 w-52 overflow-hidden rounded-2xl border border-white/10 bg-[#0B192B] py-1.5 text-sm shadow-2xl",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => {
+											setShowHeaderMenu(false);
+											setShowWallpaperModal(true);
+										},
+										className: "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[#F1F5F9] hover:bg-white/10",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(ImagePlus, { className: "h-4 w-4 text-[#EC4899]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Chat Wallpaper" })]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => {
+											setShowHeaderMenu(false);
+											onNewConversation();
+											setActiveTab("chat");
+										},
+										className: "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[#F1F5F9] hover:bg-white/10",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4 text-[#00D9FF]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "New Chat" })]
+									}),
+									activeTab === "chat" && messages.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => {
+											setShowHeaderMenu(false);
+											setSelectMode(true);
+											setSelectedIds(/* @__PURE__ */ new Set());
+										},
+										className: "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[#F1F5F9] hover:bg-white/10",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4 text-[#CBD5E1]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Select Messages" })]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "my-1 border-t border-white/10 px-4 py-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+											className: "mb-1 block text-[10px] text-[#94A3B8]",
+											children: "Language"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+											value: profile.preferredLanguage,
+											onChange: (e) => {
+												quickUpdateProfile({ preferredLanguage: e.target.value });
+												setShowHeaderMenu(false);
+											},
+											className: "w-full rounded-lg bg-[#142C45] px-2 py-1.5 text-xs text-white focus:outline-none",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "tanglish",
+													children: "Tanglish"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "ta",
+													children: "தமிழ்"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "en",
+													children: "English"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "auto",
+													children: "Auto"
+												})
+											]
+										})]
+									}),
+									conversation && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => {
+											setShowHeaderMenu(false);
+											onDeleteConversation(conversation.id);
+										},
+										className: "flex w-full items-center gap-2.5 border-t border-white/10 px-4 py-2.5 text-left text-rose-400 hover:bg-rose-500/10",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Delete Chat" })]
+									})
+								]
+							})]
+						})
 					]
 				})]
 			}),
-			/* @__PURE__ */ import_jsx_runtime.jsx(VektorDreamBar, {
-				companions: companions.length > 0 ? companions : profile ? [profile] : [],
-				activeCompanion: profile,
-				activeWorldName: activeWorld?.name || null,
-				onSelectCompanion: (nextProfile, nextList) => {
-					setProfile(nextProfile);
-					setCompanions(nextList);
-					loadCompanionData();
-				},
-				onOpenWorldTab: () => setActiveTab("world"),
-				onOpenOurLifeTab: () => setActiveTab("life"),
-				onToast
+			searchOpen && activeTab === "chat" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#0B192B] px-3 py-2",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "h-4 w-4 shrink-0 text-[#94A3B8]" }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+						autoFocus: true,
+						value: searchQuery,
+						onChange: (e) => {
+							setSearchQuery(e.target.value);
+							setActiveMatchIdx(0);
+						},
+						placeholder: "Search messages…",
+						className: "min-w-0 flex-1 bg-transparent text-sm text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none"
+					}),
+					searchQuery && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "shrink-0 text-[11px] text-[#94A3B8] tabular-nums",
+						children: searchMatches.length === 0 ? "0" : `${activeMatchIdx % searchMatches.length + 1}/${searchMatches.length}`
+					}),
+					searchMatches.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setActiveMatchIdx((i) => (i - 1 + searchMatches.length) % searchMatches.length),
+						className: "flex h-7 w-7 items-center justify-center rounded-full text-[#CBD5E1] hover:bg-white/10",
+						"aria-label": "Previous match",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(ChevronUp, { className: "h-4 w-4" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => setActiveMatchIdx((i) => (i + 1) % searchMatches.length),
+						className: "flex h-7 w-7 items-center justify-center rounded-full text-[#CBD5E1] hover:bg-white/10",
+						"aria-label": "Next match",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-4 w-4" })
+					})] }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => {
+							setSearchOpen(false);
+							setSearchQuery("");
+						},
+						className: "flex h-7 w-7 items-center justify-center rounded-full text-[#94A3B8] hover:bg-white/10 hover:text-white",
+						"aria-label": "Close search",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
+					})
+				]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "hidden md:block",
+				children: /* @__PURE__ */ import_jsx_runtime.jsx(VektorDreamBar, {
+					companions: companions.length > 0 ? companions : [profile],
+					activeCompanion: profile,
+					activeWorldName: activeWorld?.name || null,
+					onSelectCompanion: (nextProfile, nextList) => {
+						setProfile(nextProfile);
+						setCompanions(nextList);
+						loadCompanionData();
+					},
+					onOpenWorldTab: () => setActiveTab("world"),
+					onOpenOurLifeTab: () => setActiveTab("life"),
+					onToast
+				})
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("nav", {
-				className: "hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-[#235475] bg-[#0B192B] px-4 md:flex",
+				className: "hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-white/10 bg-[#0B192B] px-4 md:flex",
 				children: [
 					{
 						id: "chat",
@@ -104881,7 +106086,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => setActiveTab(t.id),
-						className: `flex shrink-0 items-center justify-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${active ? "border-[#00D9FF] text-[#00D9FF]" : "border-transparent text-[#94A3B8] hover:text-[#F1F5F9]"}`,
+						className: `flex shrink-0 items-center justify-center gap-1.5 border-b-2 px-4 py-2.5 text-xs font-medium whitespace-nowrap transition-colors ${active ? "border-[#EC4899] text-[#F9A8D4]" : "border-transparent text-[#94A3B8] hover:text-[#F1F5F9]"}`,
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: t.label })]
 					}, t.id);
 				})
@@ -104922,7 +106127,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 				})
 			}),
 			activeTab === "gallery" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex-1 overflow-hidden bg-[#030B16]",
+				className: "flex-1 overflow-hidden bg-[#071018]",
 				children: /* @__PURE__ */ import_jsx_runtime.jsx(CompanionGalleryPanel, {
 					profile,
 					imageProvider,
@@ -104950,6 +106155,10 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 					personalitySettings,
 					linkHometownLocation,
 					onLinkHometownChange: setLinkHometownLocation,
+					wallpaperSettings,
+					wallpaperPreviewUrl: activeWallpaperUrl,
+					onOpenWallpaperPicker: () => setShowWallpaperModal(true),
+					onResetWallpaper: handleResetWallpaperDirect,
 					onBack: () => setActiveTab("chat"),
 					onProfileUpdated: (nextProfile, nextHistory, nextFamily, nextCharMems, nextWeather) => {
 						const prevCity = profile.locationCity || profile.currentLocation || profile.hometown;
@@ -104981,319 +106190,468 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 					onToast
 				})
 			}),
-			activeTab === "chat" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "flex-1 overflow-y-auto px-3 py-5 sm:px-4",
-				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "mx-auto max-w-3xl space-y-3.5",
-					children: [messages.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col items-center py-8 text-center",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
-								avatarUrl: profile.avatarUrl,
-								name: profile.companionName,
-								size: "xl"
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("h2", {
-								className: "mt-4 font-display text-xl font-semibold text-white",
+			activeTab === "chat" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "relative flex-1 overflow-hidden bg-[#071018]",
+				children: [
+					showCustomWallpaper && activeWallpaperUrl && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "pointer-events-none absolute inset-0 z-0 overflow-hidden",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("img", {
+							src: activeWallpaperUrl,
+							alt: "",
+							"aria-hidden": "true",
+							className: "h-full w-full object-cover",
+							style: {
+								objectPosition: `${wallpaperSettings.posX}% ${wallpaperSettings.posY}%`,
+								transform: `scale(${wallpaperSettings.scale})`,
+								transformOrigin: `${wallpaperSettings.posX}% ${wallpaperSettings.posY}%`,
+								filter: wallpaperSettings.blur > 0 ? `blur(${wallpaperSettings.blur}px)` : void 0
+							}
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "absolute inset-0",
+							style: { backgroundColor: `rgba(7, 16, 24, ${wallpaperSettings.dim / 100})` }
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						ref: scrollContainerRef,
+						onScroll: handleScroll,
+						className: "relative z-10 h-full overflow-y-auto overflow-x-hidden px-2.5 py-3 sm:px-4",
+						children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mx-auto max-w-2xl space-y-1.5",
+							children: [messages.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex flex-col items-center py-10 text-center",
 								children: [
-									"Hey, it's ",
-									profile.companionName,
-									" ❤️"
+									/* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
+										avatarUrl: profile.avatarUrl,
+										name: profile.companionName,
+										size: "xl"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("h2", {
+										className: "mt-4 font-display text-lg font-semibold text-[#F1F5F9]",
+										children: [profile.companionName, " ❤️"]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "mt-1 max-w-xs text-xs text-[#94A3B8]",
+										children: "Chat naturally in Tamil, Tanglish, or English — send photos, voice notes, or start a call anytime."
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "mt-5 flex max-w-md flex-wrap justify-center gap-2",
+										children: STARTER_CHIPS$1[starterKey].map((chip) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => sendMessage(chip),
+											className: "rounded-full bg-[#0B192B]/90 px-3.5 py-2 text-xs text-[#F1F5F9] shadow-sm hover:bg-[#302039] transition-colors",
+											children: chip
+										}, chip))
+									})
 								]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-								className: "mt-1.5 max-w-md text-xs leading-relaxed text-[#A1A1AA]",
-								children: [
-									"Fictional ",
-									profile.characterAge,
-									"-year-old AI companion from ",
-									profile.hometown,
-									". Chat naturally in Tanglish, தமிழ், or English — or ask for voice notes, romantic Tamil songs, nature photos, and love kavithai."
-								]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "mt-5 flex flex-wrap justify-center gap-2 max-w-xl",
-								children: STARTER_CHIPS$1[starterKey].map((chip) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => sendMessage(chip),
-									className: "flex items-center gap-1.5 rounded-full border border-white/10 bg-[#29262F] px-3.5 py-2 text-xs text-white hover:border-[#F472B6]/60 hover:bg-[#F472B6]/10 transition-colors",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Heart, { className: "h-3 w-3 text-[#F472B6]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: chip })]
-								}, chip))
-							})
-						]
-					}) : messages.map((msg) => {
-						const isUser = msg.role === "user";
-						const media = getCompanionMedia(msg);
-						const weatherAtt = getCompanionWeather(msg);
-						const needsReadAloud = ttsFallbackMsgIds.has(msg.id);
-						return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: `flex items-end gap-2.5 ${isUser ? "justify-end" : "justify-start"}`,
-							children: [!isUser && /* @__PURE__ */ import_jsx_runtime.jsx(CompanionAvatar, {
-								avatarUrl: profile.avatarUrl,
-								name: profile.companionName,
-								size: "xs"
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: `max-w-[85%] sm:max-w-[78%] space-y-1 ${isUser ? "items-end" : "items-start"}`,
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: `rounded-2xl border px-4 py-2.5 text-sm leading-relaxed text-[#F1F5F9] ${isUser ? "rounded-br-md border-[#235475] bg-[#123B50]" : "rounded-bl-md border-[#EC4899]/25 bg-[#302039]"}`,
-									children: [
-										msg.content ? isUser ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-											className: "whitespace-pre-wrap",
-											children: msg.content
-										}) : /* @__PURE__ */ import_jsx_runtime.jsx(MarkdownRenderer, { content: msg.content }) : msg.status === "streaming" ? /* @__PURE__ */ import_jsx_runtime.jsx(TypingIndicator, {
-											name: profile.companionName,
-											statusText: companionStatus,
-											onCancel: () => abortRef.current?.abort()
-										}) : null,
-										weatherAtt && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "mt-2.5",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(CompanionWeatherCard, {
-												weather: weatherAtt.weather,
-												locationChanged: weatherAtt.locationChanged,
-												previousCity: weatherAtt.previousCity,
-												compact: true
-											})
-										}),
-										media && /* @__PURE__ */ import_jsx_runtime.jsx(CompanionMediaMessage, {
-											items: media.items,
-											songs: media.songs,
-											note: media.note,
-											fallbackReadAloudText: media.fallbackReadAloudText,
-											autoPlayVoice: profile.autoPlayVoice,
-											companionAvatarUrl: profile.avatarUrl,
-											companionName: profile.companionName,
-											timestamp: msg.createdAt,
-											voiceSpeed: voiceSettings.voiceSpeed,
-											voicePitch: voiceSettings.voicePitch,
-											voiceLanguage: voiceSettings.voiceLanguage === "auto" ? profile.preferredLanguage : voiceSettings.voiceLanguage,
-											onToast
-										}),
-										needsReadAloud && !media?.fallbackReadAloudText && msg.content && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "mt-2",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(ReadAloudButton, {
-												text: msg.content,
-												lang: profile.preferredLanguage === "ta" ? "ta" : "en",
-												speed: voiceSettings.voiceSpeed,
-												pitch: voiceSettings.voicePitch
-											})
-										}),
-										msg.artifactsJson && msg.artifactsJson.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "mt-3 space-y-2",
-											children: msg.artifactsJson.map((art) => /* @__PURE__ */ import_jsx_runtime.jsx(ArtifactCard, { artifact: art }, art.id))
-										})
-									]
+							}) : messages.map((msg, idx) => {
+								const isUser = msg.role === "user";
+								const media = getCompanionMedia(msg);
+								const weatherAtt = getCompanionWeather(msg);
+								const reaction = extractMessageReaction(msg);
+								const replySnippet = extractReplySnippet(msg);
+								const needsReadAloud = ttsFallbackMsgIds.has(msg.id);
+								const prevMsg = idx > 0 ? messages[idx - 1] : null;
+								const showDateSep = !prevMsg || getDateKey(prevMsg.createdAt) !== getDateKey(msg.createdAt);
+								const sameSenderAsPrev = Boolean(prevMsg && !showDateSep && prevMsg.role === msg.role);
+								const hasText = Boolean(msg.content && msg.content.trim().length > 0);
+								const isAudioOnly = Boolean(media && !hasText && media.items.every((it) => it.mediaType === "audio") && (!media.songs || media.songs.length === 0));
+								const isVisualOnly = Boolean(media && !hasText && media.items.some((it) => it.mediaType === "image" || it.mediaType === "video") && !isAudioOnly);
+								const isSelected = selectedIds.has(msg.id);
+								const isSearchMatch = searchQuery.trim().length > 0 && searchMatches.includes(msg.id);
+								const isActiveMatch = isSearchMatch && searchMatches[activeMatchIdx % searchMatches.length] === msg.id;
+								const swipeDx = swipeState?.id === msg.id ? swipeState.dx : 0;
+								return /* @__PURE__ */ import_jsx_runtime.jsxs(import_react.Fragment, { children: [showDateSep && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "my-2.5 flex justify-center",
+									children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "rounded-full bg-[#0B192B]/85 px-3 py-0.5 text-[11px] font-medium text-[#CBD5E1] backdrop-blur-sm",
+										children: getDateSeparatorLabel(msg.createdAt)
+									})
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: `flex items-center gap-2 px-1 text-[10px] text-[#A1A1AA] ${isUser ? "justify-end" : "justify-start"}`,
+									ref: (el) => {
+										if (el) msgRefs.current.set(msg.id, el);
+										else msgRefs.current.delete(msg.id);
+									},
+									onClick: () => {
+										if (selectMode) toggleSelectMessage(msg.id);
+									},
+									className: `group relative flex items-end gap-2 ${sameSenderAsPrev ? "mt-0.5" : "mt-2"} ${isUser ? "justify-end" : "justify-start"} ${isSelected ? "rounded-xl bg-[#EC4899]/15 px-1.5 py-0.5 -mx-1.5" : ""} ${isActiveMatch ? "rounded-xl bg-[#00D9FF]/15 px-1 py-0.5 -mx-1" : ""}`,
 									children: [
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "tabular-nums",
-											children: new Date(msg.createdAt).toLocaleTimeString([], {
-												hour: "2-digit",
-												minute: "2-digit"
-											})
+										selectMode && /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "checkbox",
+											checked: isSelected,
+											onChange: () => toggleSelectMessage(msg.id),
+											onClick: (e) => e.stopPropagation(),
+											className: "mb-2 h-4 w-4 shrink-0 accent-[#EC4899]",
+											"aria-label": "Select message"
 										}),
-										!isUser && msg.content && msg.status !== "streaming" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => {
-												navigator.clipboard.writeText(msg.content);
-												onToast("Copied message.");
+										swipeDx > 16 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "absolute left-2 top-1/2 -translate-y-1/2 text-[#EC4899]",
+											style: { opacity: Math.min(1, swipeDx / 52) },
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4" })
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											onTouchStart: (e) => handleBubbleTouchStart(msg, e),
+											onTouchMove: (e) => handleBubbleTouchMove(msg, e),
+											onTouchEnd: () => handleBubbleTouchEnd(msg),
+											onContextMenu: (e) => {
+												e.preventDefault();
+												if (!selectMode) setActionMsg(msg);
 											},
-											className: "hover:text-white",
-											title: "Copy",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(Copy, { className: "h-3 w-3" })
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-											type: "button",
-											onClick: () => speakingMsgId === msg.id ? stopPlayback() : playTtsForText(msg.content, msg.id),
-											className: "hover:text-[#F472B6]",
-											title: speakingMsgId === msg.id ? "Stop voice" : "Listen as voice note",
-											children: speakingMsgId === msg.id ? /* @__PURE__ */ import_jsx_runtime.jsx(VolumeX, { className: "h-3 w-3 text-[#F472B6]" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Volume2, { className: "h-3 w-3" })
-										})] }),
-										msg.status === "error" && lastFailedPrompt && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-											type: "button",
-											onClick: () => sendMessage(lastFailedPrompt),
-											className: "flex items-center gap-1 text-[#F472B6] hover:underline",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
+											style: swipeDx > 0 ? { transform: `translateX(${swipeDx}px)` } : void 0,
+											className: `relative max-w-[75%] sm:max-w-[68%] select-text transition-transform duration-100 ${reaction ? "mb-3.5" : ""}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: `relative overflow-hidden shadow-sm ${isVisualOnly ? "p-1" : "px-3 py-1.5"} rounded-2xl ${isUser ? `${sameSenderAsPrev ? "" : "rounded-br-[4px]"} bg-[#064456] text-[#F1F5F9]` : `${sameSenderAsPrev ? "" : "rounded-bl-[4px]"} bg-[#302039] text-[#F1F5F9]`} ${isSearchMatch && !isActiveMatch ? "ring-1 ring-[#00D9FF]/50" : ""}`,
+												children: [
+													replySnippet && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+														className: `mb-1.5 rounded-lg bg-black/25 px-2.5 py-1 text-[11px] ${isVisualOnly ? "mx-1 mt-1" : ""}`,
+														children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+															className: "font-semibold text-[#F9A8D4]",
+															children: replySnippet.role === "user" ? "You" : profile.companionName
+														}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+															className: "truncate text-[#CBD5E1]/85",
+															children: replySnippet.content
+														})]
+													}),
+													media && /* @__PURE__ */ import_jsx_runtime.jsx(CompanionMediaMessage, {
+														items: media.items,
+														songs: media.songs,
+														fallbackReadAloudText: media.fallbackReadAloudText,
+														autoPlayVoice: profile.autoPlayVoice,
+														companionAvatarUrl: profile.avatarUrl,
+														companionName: profile.companionName,
+														timestamp: msg.createdAt,
+														hasCaption: hasText,
+														isUser,
+														voiceSpeed: voiceSettings.voiceSpeed,
+														voicePitch: voiceSettings.voicePitch,
+														voiceLanguage: voiceSettings.voiceLanguage === "auto" ? profile.preferredLanguage : voiceSettings.voiceLanguage,
+														onToast
+													}),
+													weatherAtt && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+														className: media ? "mt-1.5" : "",
+														children: /* @__PURE__ */ import_jsx_runtime.jsx(CompanionWeatherCard, {
+															weather: weatherAtt.weather,
+															locationChanged: weatherAtt.locationChanged,
+															previousCity: weatherAtt.previousCity,
+															compact: true
+														})
+													}),
+													msg.content ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+														className: `${media ? "mt-1.5 px-1 pb-0.5" : ""} text-[14px] leading-[1.38] break-words`,
+														children: [isUser ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: "whitespace-pre-wrap",
+															children: msg.content
+														}) : /* @__PURE__ */ import_jsx_runtime.jsx(MarkdownRenderer, { content: msg.content }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+															className: "ml-2 inline-flex translate-y-[2px] items-center gap-0.5 align-bottom text-[10px] text-[#CBD5E1]/75 tabular-nums whitespace-nowrap",
+															children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatMsgTime(msg.createdAt) }), isUser && /* @__PURE__ */ import_jsx_runtime.jsx(DeliveryTicks, {
+																status: msg.status,
+																onRetry: msg.status === "error" && lastFailedPrompt ? () => sendMessage(lastFailedPrompt) : void 0
+															})]
+														})]
+													}) : msg.status === "streaming" ? /* @__PURE__ */ import_jsx_runtime.jsx(TypingBubble, {
+														statusText: companionStatus,
+														onCancel: () => abortRef.current?.abort()
+													}) : null,
+													needsReadAloud && !media?.fallbackReadAloudText && msg.content && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+														className: "mt-1",
+														children: /* @__PURE__ */ import_jsx_runtime.jsx(ReadAloudButton, {
+															text: msg.content,
+															lang: profile.preferredLanguage === "ta" ? "ta" : "en",
+															speed: voiceSettings.voiceSpeed,
+															pitch: voiceSettings.voicePitch
+														})
+													}),
+													msg.artifactsJson && msg.artifactsJson.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+														className: "mt-2 space-y-2",
+														children: msg.artifactsJson.map((art) => /* @__PURE__ */ import_jsx_runtime.jsx(ArtifactCard, { artifact: art }, art.id))
+													}),
+													msg.status === "error" && lastFailedPrompt && !isUser && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+														type: "button",
+														onClick: () => sendMessage(lastFailedPrompt),
+														className: "mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#F9A8D4] hover:underline",
+														children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Retry" })]
+													}),
+													/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+														type: "button",
+														onClick: (e) => {
+															e.stopPropagation();
+															setActionMsg(msg);
+														},
+														className: "absolute right-1 top-1 hidden h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white/90 sm:group-hover:flex",
+														"aria-label": "Message options",
+														children: /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-3.5 w-3.5" })
+													})
+												]
+											}), reaction && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: (e) => {
+													e.stopPropagation();
+													setActionMsg(msg);
+												},
+												className: `absolute -bottom-3 ${isUser ? "right-2" : "left-2"} flex h-6 min-w-[24px] items-center justify-center rounded-full bg-[#0B192B] px-1.5 text-xs shadow ring-1 ring-white/15`,
+												"aria-label": `Reaction ${reaction}`,
+												children: reaction
+											})]
 										})
 									]
-								})]
-							})]
-						}, msg.id);
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", { ref: scrollEndRef })]
-				})
+								})] }, msg.id);
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", { ref: scrollEndRef })]
+						})
+					}),
+					showScrollBottom && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => scrollEndRef.current?.scrollIntoView({ behavior: "smooth" }),
+						"aria-label": "Scroll to latest messages",
+						className: "absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-[#0B192B] text-[#F1F5F9] shadow-lg ring-1 ring-white/15 hover:bg-[#142C45]",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-5 w-5" })
+					})
+				]
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "shrink-0 border-t border-[#235475] bg-[#0B192B] px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+66px)] sm:px-4 md:pb-safe",
+				className: "shrink-0 bg-[#0B192B] px-2 pt-2 pb-2 sm:px-3 md:pb-safe",
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "mx-auto max-w-3xl",
+					className: "mx-auto max-w-2xl space-y-2",
 					children: [
+						uploadingMedia && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-2 rounded-full bg-[#142C45] px-3.5 py-1.5 text-xs text-[#CBD5E1]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin text-[#EC4899]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sending media…" })]
+						}),
+						replyTarget && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between gap-2 rounded-xl bg-[#142C45] px-3 py-2 text-xs",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0 flex-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "font-semibold text-[#F9A8D4]",
+									children: replyTarget.role === "user" ? "You" : profile.companionName
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "truncate text-[#CBD5E1]/85",
+									children: replyTarget.content
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setReplyTarget(null),
+								className: "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#94A3B8] hover:bg-white/10",
+								"aria-label": "Cancel reply",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+							})]
+						}),
 						imageAttachment && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#29262F] p-2",
+							className: "flex items-center gap-2 rounded-xl bg-[#142C45] p-2",
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx("img", {
 									src: imageAttachment.previewUrl,
-									alt: imageAttachment.name,
-									className: "h-10 w-10 rounded-lg object-cover"
+									alt: "Selected attachment",
+									className: "h-11 w-11 rounded-lg object-cover"
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "flex-1 truncate text-xs text-white",
-									children: imageAttachment.name
+									className: "flex-1 truncate text-xs text-[#F1F5F9]",
+									children: "Ready to send"
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									onClick: () => setImageAttachment(null),
-									className: "rounded p-1 text-[#A1A1AA] hover:text-white",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+									className: "flex h-7 w-7 items-center justify-center rounded-full text-[#94A3B8] hover:bg-white/10",
+									"aria-label": "Remove attachment",
+									children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
 								})
 							]
 						}),
 						(isRecording || recPreviewUrl) && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-[#F472B6]/30 bg-[#1e1b24] px-3 py-2",
+							className: "flex items-center gap-2 rounded-full bg-[#142C45] px-3 py-2",
 							children: isRecording ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" }),
+								/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500 animate-pulse" }),
 								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "text-xs font-medium text-white tabular-nums w-10",
+									className: "w-10 shrink-0 text-xs font-medium text-white tabular-nums",
 									children: formatRecorderTime(recSeconds)
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "flex h-6 flex-1 items-center gap-[2px] min-w-[100px]",
+									className: "flex h-6 min-w-0 flex-1 items-center gap-[2px]",
 									children: recLevels.map((lvl, idx) => /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										style: { height: `${isRecPaused ? 18 : lvl}%` },
-										className: "flex-1 rounded-full bg-[#F472B6] transition-all duration-75"
+										style: { height: `${isRecPaused ? 20 : lvl}%` },
+										className: "flex-1 rounded-full bg-[#EC4899] transition-all duration-75"
 									}, idx))
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									onClick: togglePauseRecording,
-									className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20",
-									title: isRecPaused ? "Resume recording" : "Pause recording",
+									className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white",
+									"aria-label": isRecPaused ? "Resume" : "Pause",
 									children: isRecPaused ? /* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Pause, { className: "h-3.5 w-3.5" })
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									onClick: cancelRecording,
-									className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[#A1A1AA] hover:text-red-400",
-									title: "Cancel recording",
+									className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-rose-400",
+									"aria-label": "Cancel recording",
 									children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" })
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									onClick: () => toggleMicRecord(false),
-									className: "inline-flex h-8 items-center gap-1 rounded-lg bg-[#DB2777] px-2.5 text-[11px] font-medium text-white hover:opacity-90",
-									title: "Finish & preview",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "h-3 w-3 fill-current" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Done" })]
+									className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EC4899] text-white",
+									"aria-label": "Stop and preview",
+									children: /* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "h-3 w-3 fill-current" })
 								})
 							] }) : recPreviewUrl ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx("audio", {
 									src: recPreviewUrl,
 									controls: true,
-									className: "h-8 flex-1 min-w-[160px]"
+									className: "h-8 min-w-0 flex-1"
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									onClick: clearPreviewAudio,
-									className: "flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[#A1A1AA] hover:text-red-400",
-									title: "Discard recording",
+									className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-rose-400",
+									"aria-label": "Discard recording",
 									children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" })
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
 									disabled: isTranscribing,
 									onClick: sendRecordedPreview,
-									className: "inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#DB2777] px-3 text-[11px] font-medium text-white hover:opacity-90 disabled:opacity-50",
-									title: "Send voice message",
-									children: [isTranscribing ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Send, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Send" })]
+									className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EC4899] text-white disabled:opacity-50",
+									"aria-label": "Send voice message",
+									children: isTranscribing ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Send, { className: "h-4 w-4" })
 								})
 							] }) : null
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "relative flex items-end gap-1 rounded-2xl border border-[#235475] bg-[#142C45] p-2 focus-within:border-[#00D9FF]",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									ref: emojiRef,
-									className: "relative",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => setShowEmoji((s) => !s),
-										className: "flex h-8 w-8 items-center justify-center rounded-xl text-[#A1A1AA] hover:bg-white/10 hover:text-[#F472B6]",
-										title: "Emoji",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Smile, { className: "h-4 w-4" })
-									}), showEmoji && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "absolute bottom-11 left-0 z-30 grid w-64 grid-cols-8 gap-1 rounded-xl border border-white/15 bg-[#1a1821] p-2 shadow-xl",
-										children: EMOJI_GROUPS.map((em) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							className: "flex items-end gap-1.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "relative flex min-w-0 flex-1 items-end rounded-3xl bg-[#142C45] px-1.5 py-1",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										ref: emojiRef,
+										className: "relative shrink-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 											type: "button",
-											onClick: () => setPrompt((cur) => `${cur}${em}`),
-											className: "flex h-7 w-7 items-center justify-center rounded-lg text-base hover:bg-white/10",
-											children: em
-										}, em))
-									})]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-									ref: fileInputRef,
-									type: "file",
-									accept: "image/png,image/jpeg,image/webp,image/gif",
-									className: "hidden",
-									onChange: handleImagePick
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => fileInputRef.current?.click(),
-									className: "flex h-8 w-8 items-center justify-center rounded-xl text-[#A1A1AA] hover:bg-white/10 hover:text-[#F472B6]",
-									title: "Attach photo",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Image$1, { className: "h-4 w-4" })
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => setShowMusicPicker(true),
-									className: "flex h-8 w-8 items-center justify-center rounded-xl text-[#A1A1AA] hover:bg-white/10 hover:text-[#F472B6]",
-									title: "Songs & Music",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Music2, { className: "h-4 w-4" })
-								}),
-								isNativePlatform() && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: handleNativeCamera,
-									className: "flex h-8 w-8 items-center justify-center rounded-xl text-[#A1A1AA] hover:bg-white/10 hover:text-[#F472B6]",
-									title: "Camera",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Camera$2, { className: "h-4 w-4" })
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
-									rows: 1,
-									value: prompt,
-									onChange: (e) => setPrompt(e.target.value),
-									onKeyDown: (e) => {
-										if (e.key === "Enter" && !e.shiftKey) {
-											e.preventDefault();
-											sendMessage();
-										}
-									},
-									placeholder: isTranscribing ? "Transcribing…" : `Message ${profile.companionName}…`,
-									className: "max-h-32 flex-1 resize-none bg-transparent py-1.5 px-1 text-sm text-white placeholder:text-[#A1A1AA] focus:outline-none"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => toggleMicRecord(false),
-									disabled: isTranscribing,
-									className: `flex h-8 w-8 items-center justify-center rounded-xl transition-colors ${isRecording ? "bg-red-500 text-white" : "text-[#A1A1AA] hover:bg-white/10 hover:text-[#F472B6]"}`,
-									title: isRecording ? "Stop recording" : "Record voice message",
-									children: isTranscribing ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Mic, { className: "h-4 w-4" })
-								}),
-								isStreaming ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => abortRef.current?.abort(),
-									className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#F472B6]/25 text-[#F472B6]",
-									title: "Stop",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "h-3.5 w-3.5 fill-current" })
-								}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									disabled: !prompt.trim() && !imageAttachment,
-									onClick: () => sendMessage(),
-									className: "flex h-8 w-8 items-center justify-center rounded-xl bg-[#DB2777] text-white hover:opacity-90 disabled:opacity-40 transition-opacity",
-									title: "Send",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowUp, { className: "h-4 w-4" })
-								})
-							]
+											onClick: () => setShowEmoji((s) => !s),
+											className: "flex h-9 w-9 items-center justify-center rounded-full text-[#94A3B8] hover:text-[#EC4899]",
+											"aria-label": "Emoji",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Smile, { className: "h-5 w-5" })
+										}), showEmoji && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "absolute bottom-12 left-0 z-40 grid w-64 max-w-[calc(100vw-24px)] grid-cols-8 gap-1 rounded-2xl border border-white/10 bg-[#0B192B] p-2 shadow-2xl",
+											children: EMOJI_GROUPS.map((em) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: () => setPrompt((cur) => `${cur}${em}`),
+												className: "flex h-7 w-7 items-center justify-center rounded-lg text-base hover:bg-white/10",
+												children: em
+											}, em))
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
+										rows: 1,
+										value: prompt,
+										onChange: (e) => setPrompt(e.target.value),
+										onKeyDown: (e) => {
+											if (e.key === "Enter" && !e.shiftKey) {
+												e.preventDefault();
+												if (imageAttachment?.file && !prompt.trim()) {
+													const f = imageAttachment.file;
+													setImageAttachment(null);
+													uploadAndSendMedia(f, "image", "");
+												} else sendMessage();
+											}
+										},
+										placeholder: isTranscribing ? "Sending voice…" : `Message ${profile.companionName}`,
+										className: "min-w-0 max-h-28 flex-1 resize-none bg-transparent py-2 px-1 text-[14px] text-[#F1F5F9] placeholder:text-[#64748B] focus:outline-none"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => setShowAttachSheet(true),
+										className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#94A3B8] hover:text-[#00D9FF]",
+										"aria-label": "Attach",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, { className: "h-5 w-5" })
+									}),
+									!prompt.trim() && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: handleCameraTrigger,
+										className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#94A3B8] hover:text-[#EC4899]",
+										"aria-label": "Camera",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Camera$2, { className: "h-5 w-5" })
+									})
+								]
+							}), isStreaming ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => abortRef.current?.abort(),
+								className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#302039] text-[#F9A8D4] shadow-md",
+								"aria-label": "Stop",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Square, { className: "h-4 w-4 fill-current" })
+							}) : prompt.trim() || imageAttachment ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => {
+									if (imageAttachment?.file && !prompt.trim()) {
+										const f = imageAttachment.file;
+										setImageAttachment(null);
+										uploadAndSendMedia(f, "image", "");
+									} else sendMessage();
+								},
+								className: "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EC4899] text-white shadow-md transition-transform active:scale-95",
+								"aria-label": "Send",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Send, { className: "h-4.5 w-4.5" })
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								disabled: isTranscribing,
+								onClick: () => toggleMicRecord(false),
+								className: `flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-md transition-colors ${isRecording ? "bg-rose-500 text-white" : "bg-[#EC4899] text-white"}`,
+								"aria-label": isRecording ? "Stop recording" : "Record voice message",
+								children: isTranscribing ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-5 w-5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Mic, { className: "h-5 w-5" })
+							})]
 						})
 					]
 				})
 			})] }),
+			actionMsg && /* @__PURE__ */ import_jsx_runtime.jsx(MessageActionSheet, {
+				message: actionMsg,
+				mediaItems: getCompanionMedia(actionMsg)?.items || [],
+				onClose: () => setActionMsg(null),
+				onReact: (emoji) => void handleReactMessage(actionMsg, emoji),
+				onReply: () => setReplyTarget({
+					id: actionMsg.id,
+					role: actionMsg.role,
+					content: (actionMsg.content || "Media message").slice(0, 120)
+				}),
+				onCopy: () => {
+					if (actionMsg.content) {
+						navigator.clipboard.writeText(actionMsg.content);
+						onToast("Copied message.");
+					}
+				},
+				onForward: () => void handleForwardMessage(actionMsg),
+				onSaveMedia: (item) => void handleSaveOrShareMediaItem(item, false),
+				onShareMedia: (item) => void handleSaveOrShareMediaItem(item, true),
+				onSelect: () => {
+					setSelectMode(true);
+					setSelectedIds(/* @__PURE__ */ new Set([actionMsg.id]));
+				},
+				onDelete: () => void handleDeleteMessage(actionMsg)
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(AttachmentPickerSheet, {
+				open: showAttachSheet,
+				onClose: () => setShowAttachSheet(false),
+				onPickCamera: () => void handleCameraTrigger(),
+				onPickGallery: () => galleryInputRef.current?.click(),
+				onPickVideo: () => videoInputRef.current?.click(),
+				onPickAudio: () => audioInputRef.current?.click(),
+				onPickDocument: () => docInputRef.current?.click(),
+				onPickSongs: () => setShowMusicPicker(true)
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(ChatWallpaperModal, {
+				open: showWallpaperModal,
+				companionName: profile.companionName,
+				initialSettings: wallpaperSettings,
+				currentImageUrl: activeWallpaperUrl,
+				onClose: () => setShowWallpaperModal(false),
+				onSaved: (nextSettings, nextFileUrl) => {
+					setWallpaperSettings(nextSettings);
+					setWallpaperServerUrl(nextFileUrl);
+					if (nextFileUrl) loadWallpaper();
+					else setWallpaperBlobUrl((prev) => {
+						if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+						return null;
+					});
+				},
+				onToast
+			}),
 			showMusicPicker && /* @__PURE__ */ import_jsx_runtime.jsx(CompanionMusicPicker, {
 				companionName: profile.companionName,
 				conversationId: conversation?.id ?? null,
@@ -105310,14 +106668,13 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 					const mediaPayload = {
 						type: "companion_media",
 						mediaType: "audio",
-						items: [item],
-						note: "Original AI-generated singing track"
+						items: [item]
 					};
 					onMessagesChange((prev) => [...prev, {
 						id: -Date.now(),
 						conversationId: conversation?.id ?? 0,
 						role: "assistant",
-						content: lyrics ? `Here's your custom song 🎤\n\n${lyrics}` : `Here's your custom song 🎤`,
+						content: lyrics || "",
 						status: "completed",
 						attachmentMetaJson: mediaPayload,
 						createdAt: nowIso
@@ -105383,7 +106740,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 						status: "completed",
 						createdAt: nowIso
 					}))]);
-					onToast(`Added ${entries.length} voice transcript line(s) to chat.`);
+					onToast(`Added ${entries.length} call transcript line(s).`);
 				},
 				onClose: () => {
 					stopAllCompanionAudio();
@@ -105395,7 +106752,7 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("nav", {
 				"aria-label": "Companion navigation",
-				className: "fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t border-[#235475] bg-[#07111F]/95 backdrop-blur-md md:hidden",
+				className: "relative z-30 flex shrink-0 items-stretch justify-around border-t border-white/10 bg-[#0B192B]/95 backdrop-blur-md md:hidden",
 				style: { paddingBottom: "env(safe-area-inset-bottom, 0px)" },
 				children: [
 					{
@@ -105429,10 +106786,10 @@ function CompanionView({ conversation, messages, memories, onMessagesChange, onC
 					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => setActiveTab(t.id),
-						className: `relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors ${active ? "text-[#00D9FF]" : "text-[#94A3B8] active:text-[#F1F5F9]"}`,
+						className: `relative flex min-h-[54px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors ${active ? "text-[#EC4899]" : "text-[#94A3B8] active:text-[#F1F5F9]"}`,
 						children: [
-							active && /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "absolute inset-x-3 top-0 h-0.5 rounded-full bg-gradient-to-r from-[#00D9FF] to-[#EC4899]" }),
-							/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: `h-5 w-5 ${active ? "text-[#00D9FF]" : ""}` }),
+							active && /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "absolute inset-x-4 top-0 h-0.5 rounded-full bg-[#EC4899]" }),
+							/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-5 w-5" }),
 							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "truncate",
 								children: t.label
@@ -105535,20 +106892,21 @@ function DocumentsView({ documents, projects, onRefresh, onAskDocument, onCompar
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:gap-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-3",
+				className: "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: onOpenMobileMenu,
-					className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+					"aria-label": "Open menu",
+					className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 					children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-display text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap",
+					className: "min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 					children: "Documents & Knowledge Base"
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-2",
+				className: "flex shrink-0 items-center gap-2",
 				children: [
 					projects.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 						value: uploadProjectId,
@@ -105979,19 +107337,20 @@ function ImagesView({ onOpenMobileMenu, onStartSvgPrompt }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-2",
+				className: "flex min-w-0 flex-1 items-center gap-2",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						onClick: onOpenMobileMenu,
-						className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+						"aria-label": "Open menu",
+						className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 						children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 text-cyan-400" }),
+					/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 shrink-0 text-cyan-400" }),
 					/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-						className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+						className: "min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 						children: "Creative Studio"
 					})
 				]
@@ -105999,12 +107358,22 @@ function ImagesView({ onOpenMobileMenu, onStartSvgPrompt }) {
 				type: "button",
 				onClick: handleExportZip,
 				disabled: exportingZip,
-				className: "inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50",
-				children: [exportingZip ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-					"Export ZIP (",
-					items.length,
-					")"
-				] })]
+				className: "inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50 sm:px-3",
+				children: [
+					exportingZip ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-3.5 w-3.5" }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+						className: "hidden sm:inline",
+						children: [
+							"Export ZIP (",
+							items.length,
+							")"
+						]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "sm:hidden",
+						children: "ZIP"
+					})
+				]
 			})]
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 			className: "flex-1 overflow-y-auto px-4 py-6",
@@ -106303,25 +107672,29 @@ function InstallView({ isAuthenticated = false, onBack, onOpenMobileMenu }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full w-full flex-col bg-[#131416] text-white",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 pt-safe",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 pt-safe sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-2",
+				className: "flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2",
 				children: [
 					onOpenMobileMenu && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						onClick: onOpenMobileMenu,
-						className: "flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/5 hover:text-white md:hidden",
+						className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/5 hover:text-white lg:hidden",
 						"aria-label": "Open menu",
 						children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 					}),
 					onBack && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: onBack,
-						className: "inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-zinc-400 hover:bg-white/5 hover:text-white transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: isAuthenticated ? "Back to Workspace" : "Back to Sign In" })]
+						className: "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-zinc-400 hover:bg-white/5 hover:text-white transition-colors",
+						"aria-label": isAuthenticated ? "Back to Workspace" : "Back to Sign In",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "hidden sm:inline",
+							children: isAuthenticated ? "Back to Workspace" : "Back to Sign In"
+						})]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-						className: "font-display text-sm font-semibold text-white",
+						className: "min-w-0 truncate font-display text-sm font-semibold text-white",
 						children: "Install Vektor AI"
 					})
 				]
@@ -106623,26 +107996,37 @@ function MemoryView({ memories, preferences, onRefresh, onUpdatePreference, onOp
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-3",
+				className: "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: onOpenMobileMenu,
-					className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+					"aria-label": "Open menu",
+					className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 					children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+					className: "min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 					children: "Long-Term Memory"
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
-				className: "flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Use memory in chats" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-					type: "checkbox",
-					checked: preferences.memoryEnabled,
-					onChange: (e) => onUpdatePreference({ memoryEnabled: e.target.checked }),
-					className: "h-4 w-4 accent-[var(--accent)]"
-				})]
+				className: "flex shrink-0 cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)] whitespace-nowrap",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "hidden sm:inline",
+						children: "Use memory in chats"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "sm:hidden",
+						children: "Active"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+						type: "checkbox",
+						checked: preferences.memoryEnabled,
+						onChange: (e) => onUpdatePreference({ memoryEnabled: e.target.checked }),
+						className: "h-4 w-4 accent-[var(--accent)]"
+					})
+				]
 			})]
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 			className: "flex-1 overflow-y-auto px-4 py-6",
@@ -106986,14 +108370,15 @@ function ProjectsView({ projects, onRefresh, onStartProjectChat, onOpenMobileMen
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3 sm:gap-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
 				onClick: onOpenMobileMenu,
-				className: "mr-3 flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+				"aria-label": "Open menu",
+				className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 				children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-				className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+				className: "min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 				children: "Projects"
 			})]
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -107214,14 +108599,15 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center gap-2.5 border-b border-[var(--border-subtle)] px-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 				type: "button",
 				onClick: onOpenMobileMenu,
-				className: "mr-3 flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+				"aria-label": "Open menu",
+				className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 				children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 			}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-				className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+				className: "truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 				children: "Settings"
 			})]
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -107237,7 +108623,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-4 space-y-4",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center justify-between",
+								className: "flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 									className: "text-sm text-[var(--text-primary)]",
 									children: "Theme"
@@ -107245,7 +108631,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 									className: "text-xs text-[var(--text-muted)]",
 									children: "Switch between dark and light workspace surfaces"
 								})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1",
+									className: "flex shrink-0 items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
 										onClick: () => onUpdatePreference({ theme: "dark" }),
@@ -107259,7 +108645,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 									})]
 								})]
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center justify-between",
+								className: "flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 									className: "text-sm text-[var(--text-primary)]",
 									children: "Accent color"
@@ -107267,7 +108653,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 									className: "text-xs text-[var(--text-muted)]",
 									children: "Customize your personal highlight color"
 								})] }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "flex items-center gap-2",
+									className: "flex flex-wrap items-center gap-2",
 									children: ACCENT_PRESETS.map((hex) => {
 										const active = (preferences.accentColor ?? config.accentColor).toLowerCase() === hex.toLowerCase();
 										return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -107291,7 +108677,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 							className: "mt-4 space-y-4",
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center justify-between gap-4",
+									className: "flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 										className: "text-sm text-[var(--text-primary)]",
 										children: "Default model"
@@ -107301,7 +108687,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 									})] }), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
 										value: preferences.defaultModel,
 										onChange: (e) => onUpdatePreference({ defaultModel: e.target.value }),
-										className: "rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none",
+										className: "w-full rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:w-auto",
 										children: config.models.map((m) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
 											value: m.id,
 											children: m.label
@@ -107309,7 +108695,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 									})]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center justify-between gap-4",
+									className: "flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 										className: "text-sm text-[var(--text-primary)]",
 										children: "Reasoning mode"
@@ -107319,7 +108705,7 @@ function SettingsView({ config, user, preferences, onUpdatePreference, onAccount
 									})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 										value: preferences.defaultMode,
 										onChange: (e) => onUpdatePreference({ defaultMode: e.target.value }),
-										className: "rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none",
+										className: "w-full rounded-lg bg-[var(--bg-input)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:w-auto",
 										children: [
 											/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 												value: "instant",
@@ -108413,20 +109799,21 @@ function TasksView({ onOpenMobileMenu, onRunInChat, onToast }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-			className: "flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4",
+			className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "flex items-center gap-3",
+				className: "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: onOpenMobileMenu,
-					className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+					"aria-label": "Open menu",
+					className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 					children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+					className: "min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 					children: "Tasks & Reminders"
 				})]
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-				className: "text-xs text-[var(--text-muted)] tabular-nums",
+				className: "shrink-0 text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap",
 				children: [tasks.filter((t) => t.status === "active").length, " active"]
 			})]
 		}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -108842,25 +110229,26 @@ function VoiceView({ preferences, onUpdatePreference, onOpenMobileMenu, onToast 
 		className: "flex h-full flex-col bg-[var(--bg-main)]",
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-				className: "flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4",
+				className: "flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-3",
+					className: "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 						type: "button",
 						onClick: onOpenMobileMenu,
-						className: "flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden",
+						"aria-label": "Open menu",
+						className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden",
 						children: /* @__PURE__ */ import_jsx_runtime.jsx(Menu, { className: "h-5 w-5" })
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-						className: "font-display text-sm font-semibold text-[var(--text-primary)]",
+						className: "min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]",
 						children: "Voice Assistant"
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-2",
+					className: "flex shrink-0 items-center gap-1.5 sm:gap-2",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
 						value: language,
 						onChange: (e) => setLanguage(e.target.value),
 						"aria-label": "Voice language",
-						className: "rounded-lg bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none",
+						className: "h-8 max-w-[92px] rounded-lg bg-[var(--bg-input)] px-2 text-xs text-[var(--text-primary)] focus:outline-none sm:max-w-none sm:px-2.5",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
 							value: "en-US",
 							children: "English"
@@ -109087,6 +110475,16 @@ function App() {
 		initNativeKeyboardListeners((h) => setKeyboardHeight(h)).then((fn) => {
 			cleanupKb = fn;
 		});
+		const vv = typeof window !== "undefined" ? window.visualViewport : null;
+		const onViewportResize = () => {
+			if (!vv) return;
+			const delta = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+			setKeyboardHeight(delta > 120 ? delta : 0);
+		};
+		if (vv) {
+			vv.addEventListener("resize", onViewportResize);
+			vv.addEventListener("scroll", onViewportResize);
+		}
 		initNativeBackButton(() => {
 			if (backStateRef.current.mobileMenuOpen) {
 				setMobileMenuOpen(false);
@@ -109104,6 +110502,10 @@ function App() {
 			cleanupNet?.();
 			cleanupKb?.();
 			cleanupBack?.();
+			if (vv) {
+				vv.removeEventListener("resize", onViewportResize);
+				vv.removeEventListener("scroll", onViewportResize);
+			}
 		};
 	}, []);
 	const loadConfig = import_react.useCallback(async () => {
@@ -109742,7 +111144,7 @@ function App() {
 	const isChatView = view === "chat" || view === "developer" || view === "research";
 	const assistantType = view === "developer" ? "developer" : view === "research" ? "research" : "assistant";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "flex h-full w-full overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)] pt-safe pl-safe pr-safe",
+		className: "flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)] pt-safe pl-safe pr-safe",
 		style: keyboardHeight > 0 ? { paddingBottom: `${keyboardHeight}px` } : void 0,
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsx(Sidebar, {

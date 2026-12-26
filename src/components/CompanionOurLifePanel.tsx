@@ -312,7 +312,7 @@ export function CompanionOurLifePanel({
               <Heart className="h-4 w-4" />
               1. Our Marriage &amp; Relationship
             </h3>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {REL_OPTIONS.map((opt) => {
                 const active = draft.relationshipStatus === opt.id;
                 return (
@@ -331,7 +331,7 @@ export function CompanionOurLifePanel({
                 );
               })}
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               <label className="space-y-1">
                 <span className="text-[#94A3B8]">Wedding Date</span>
                 <input

@@ -20,6 +20,7 @@ import {
   analyzeConversationRepetition,
   buildAntiRepetitionPromptBlock,
 } from './companion-intelligence.ts';
+import { getActiveCompanionWorld } from './companion-worlds.ts';
 import { getCachedWeatherSnapshot, getWeatherForLocation } from './location-weather.ts';
 
 export interface VoiceSessionRecord {
@@ -150,10 +151,11 @@ async function buildVoiceSystemContext(params: {
 
   if (params.mode === 'companion') {
     const profile = await getOrCreateCompanionProfile(params.userId);
-    const [famRows, charMems, prefRows] = await Promise.all([
+    const [famRows, charMems, prefRows, activeWorld] = await Promise.all([
       getCompanionFamilyProfilesRaw(profile.id, params.userId),
       getCompanionCharacterMemories(profile.id, params.userId),
       getCompanionPreferences(profile.id, params.userId),
+      getActiveCompanionWorld(params.userId, profile.id),
     ]);
     const prefsMap: Record<string, string> = {};
     for (const r of prefRows) prefsMap[r.preferenceKey] = r.preferenceValue;
@@ -190,23 +192,17 @@ async function buildVoiceSystemContext(params: {
       analyzeConversationRepetition(recentMsgsOrdered, '')
     );
 
+    const voiceCompanionLang: 'ta' | 'tanglish' =
+      params.language === 'ta-IN' || voicePrefs.voiceLanguage === 'ta-IN' || profile.preferredLanguage === 'ta'
+        ? 'ta'
+        : 'tanglish';
+
     const basePrompt = buildCompanionSystemPrompt({
       profile,
       familyMembers: famRows,
       characterMemories: charMems.filter((m) => m.isActive),
       extraPreferences: prefRows,
-      languageOverride:
-        params.language === 'ta-IN'
-          ? 'ta'
-          : params.language === 'en-US'
-            ? 'en'
-            : params.language === 'tanglish'
-              ? 'tanglish'
-              : voicePrefs.voiceLanguage === 'ta-IN'
-                ? 'ta'
-                : voicePrefs.voiceLanguage === 'en-US'
-                  ? 'en'
-                  : profile.preferredLanguage,
+      languageOverride: voiceCompanionLang,
       detectedLanguage: 'ta-en',
       userMemoryBlock,
       userPromptIsPoetry: false,
@@ -220,23 +216,35 @@ async function buildVoiceSystemContext(params: {
       weatherSnapshot: weather,
       voiceCallMode: true,
       antiRepetitionBlock,
+      activeWorld,
     });
 
     const presetHint = params.personalityPreset
       ? `\nVOICE PERSONALITY PRESET: Speak with a ${params.personalityPreset} delivery and natural cadence.`
       : '';
 
+    const voiceBehaviorRule =
+      `LIVE VOICE CALL RULE (ENGINE 6.0 — STRICT): Speak as ${profile.companionName} (age ${profile.characterAge}) in Tamil or Tanglish ONLY (never pure English). Keep every normal reply SHORT — 1 warm spoken sentence (3 to 15 words). Do NOT speak stage directions, asterisks, italic narration, English descriptions, or emojis aloud. Respond directly and affectionately to kisses, hugs, and sweet requests with zero unnecessary teasing or complaints. Keep all World, Our Life, family, and saved relationship memories intact.`;
+
     const fullSystem = [
       basePrompt,
+      voiceBehaviorRule,
       presetHint,
       recentChatContext ? `RECENT CHAT CONTEXT (continue smoothly):\n${recentChatContext}` : '',
     ]
       .filter(Boolean)
       .join('\n\n');
 
+    const maleVoices = new Set(['Puck', 'Charon', 'Fenrir']);
+    const isFemaleCompanion = /female|woman|girl/i.test(profile.gender || 'Female') && voicePrefs.voiceGender !== 'male';
+    const safeVoice =
+      isFemaleCompanion && (!profile.voiceId || maleVoices.has(profile.voiceId))
+        ? 'Kore'
+        : profile.voiceId || 'Kore';
+
     return {
       systemInstruction: fullSystem,
-      voiceName: profile.voiceId || 'Kore',
+      voiceName: safeVoice,
       characterName: profile.companionName || 'Companion',
     };
   }

@@ -107,20 +107,21 @@ export function TasksView({ onOpenMobileMenu, onRunInChat, onToast }: TasksViewP
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-main)]">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-        <div className="flex items-center gap-3">
+      <header className="flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
+            aria-label="Open menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+          <h1 className="min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]">
             Tasks & Reminders
           </h1>
         </div>
-        <span className="text-xs text-[var(--text-muted)] tabular-nums">
+        <span className="shrink-0 text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
           {tasks.filter((t) => t.status === 'active').length} active
         </span>
       </header>

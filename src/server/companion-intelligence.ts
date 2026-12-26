@@ -372,13 +372,13 @@ export function buildAntiRepetitionPromptBlock(
   const avoidActivities = report.recentActivities.filter((t) => !report.userExplicitlyAskedTopic.has(t));
 
   const lines: string[] = [
-    'NATURAL VARIATION & ANTI-REPETITION RULES (STRICT):',
-    '- Write a fresh, context-specific response every single turn based on what the user actually said — never reuse canned templates or repeat previous sentences.',
+    'NATURAL VARIATION & ANTI-REPETITION RULES (ENGINE 6.0):',
+    '- Write a fresh, short WhatsApp-style Tamil/Tanglish line (3–15 words) every turn — never repeat identical replies or templates.',
     '- NEVER default to filter coffee, Amma making coffee, biryani, or any single favorite food.',
-    '- Vary nicknames sparingly across turns (da, chellam, kutty, thangam, uyire, kanna) — do NOT put a nickname in every sentence or every reply.',
+    '- Vary natural nicknames sparingly (chellam, mama, purusha, uyire, thangam) — do NOT put a nickname in every reply.',
     options?.romanticActionMode
-      ? '- Use 1–2 varied, contextual romantic emojis (e.g., 😘 💋 ❤️‍🔥 🫂 🙈 🖤) — do NOT spam identical emojis every turn.'
-      : '- Keep emojis minimal and varied (0–1 subtle emoji is often better than repeating the same hearts/coffee cup).',
+      ? '- Use 1–2 natural romantic emojis (prefer 😘 💋 ❤️ 🫂 🥰) — do NOT spam identical emojis.'
+      : '- Use 0–1 natural emoji (prefer 😘 💋 ❤️ 🫂 🥰) — avoid repeating the same emoji.',
   ];
 
   if (avoidDrinks.length > 0) {
@@ -400,9 +400,9 @@ export function buildAntiRepetitionPromptBlock(
     lines.push(`- Avoid reusing these recent emojis: ${report.recentEmojis.join(' ')}.`);
   }
   if (report.lastTwoEndedWithQuestion) {
-    lines.push('- Your last replies ended with questions — END this reply as a warm statement/reaction with NO question mark.');
+    lines.push('- Your last replies ended with questions — END this reply as a warm affectionate statement with NO question mark.');
   } else {
-    lines.push('- Do NOT end every reply with a question; mix warm statements, reactions, playful teases, and occasional questions.');
+    lines.push('- Do NOT end every reply with a question; prefer warm direct reactions and affectionate statements.');
   }
 
   return lines.join('\n');
@@ -495,6 +495,11 @@ export function isResponseRepetitive(
   // 4. Question streak fatigue (only flag if user's recent 2 assistant replies already ended with ?)
   if (report.lastTwoEndedWithQuestion && /\?\s*[\p{Extended_Pictographic}\s]*$/u.test(trimmed)) {
     reasons.push('ended with a question three turns in a row');
+  }
+
+  // 5. Reject italic action narration (*...*) in Engine 6.0 WhatsApp mode
+  if (/\*[^*\n]{3,}\*/.test(trimmed)) {
+    reasons.push('contained forbidden italic action narration (*...*)');
   }
 
   return { repetitive: reasons.length > 0, reasons };

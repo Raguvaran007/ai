@@ -399,6 +399,24 @@ export async function pickContextualLibraryMedia(params: {
 
     // Fine-grained folder/context preference for real multi-folder libraries
     const isWeddingNight = /\bwedding\s*night\b/.test(haystack);
+    const isRomanceGifFolder = /gifs\/romance\b|romance\/animation/.test(haystack);
+    const isHoneymoonGifFolder = /gifs\/honeymoon\b|honeymoon\/animation/.test(haystack);
+    const isFamilyFolder = /gifs\/family\b|videos\/family\b|\/family\//.test(haystack);
+    const wantsRomanticAction =
+      prefTags.includes('kiss') ||
+      prefTags.includes('flying_kiss') ||
+      prefTags.includes('hug') ||
+      prefTags.includes('cuddle') ||
+      prefTags.includes('romance');
+
+    if (wantsRomanticAction && isFamilyFolder) {
+      relevanceScore -= 30;
+    }
+    if (wantsRomanticAction && row.mimeType === 'image/gif' && !isFamilyFolder) {
+      if (isRomanceGifFolder) relevanceScore += 10;
+      else if (isHoneymoonGifFolder) relevanceScore += 7;
+      else if (isWeddingNight && !prefTags.includes('marriage')) relevanceScore += 2;
+    }
     if (prefTags.includes('marriage') && !/\bnight\b/.test(q)) {
       if (isWeddingNight) relevanceScore -= 6;
       else if (/\bwedding\b|\bmarriage\b/.test(haystack)) relevanceScore += 6;
@@ -424,13 +442,13 @@ export async function pickContextualLibraryMedia(params: {
 
     // Keep children's/family media out of purely romantic requests
     if (
-      prefCats &&
-      (prefCats.has('romantic') || prefCats.has('mature_romantic')) &&
+      (wantsRomanticAction ||
+        (prefCats && (prefCats.has('romantic') || prefCats.has('mature_romantic')))) &&
       row.category === 'family_photos' &&
       !rowTagSet.has('marriage') &&
       !rowTagSet.has('wedding')
     ) {
-      relevanceScore -= 15;
+      relevanceScore -= 25;
     }
 
     // Anti-repeat rotation: strongly prefer unseen media when alternatives exist

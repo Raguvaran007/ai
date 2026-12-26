@@ -178,17 +178,18 @@ export function ImagesView({ onOpenMobileMenu, onStartSvgPrompt }: ImagesViewPro
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-main)]">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-        <div className="flex items-center gap-2">
+      <header className="flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
+            aria-label="Open menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <Sparkles className="h-4 w-4 text-cyan-400" />
-          <h1 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+          <Sparkles className="h-4 w-4 shrink-0 text-cyan-400" />
+          <h1 className="min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]">
             Creative Studio
           </h1>
         </div>
@@ -197,10 +198,11 @@ export function ImagesView({ onOpenMobileMenu, onStartSvgPrompt }: ImagesViewPro
             type="button"
             onClick={handleExportZip}
             disabled={exportingZip}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50 sm:px-3"
           >
             {exportingZip ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Archive className="h-3.5 w-3.5" />}
-            <span>Export ZIP ({items.length})</span>
+            <span className="hidden sm:inline">Export ZIP ({items.length})</span>
+            <span className="sm:hidden">ZIP</span>
           </button>
         )}
       </header>

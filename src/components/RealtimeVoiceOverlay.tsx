@@ -1383,7 +1383,7 @@ export function RealtimeVoiceOverlay({
       {/* Center Stage: Companion Avatar + Edge Lighting + Voice Orb + Live Status + Timer + Captions */}
       <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4">
         <div
-          className="relative flex h-[240px] w-[240px] cursor-pointer items-center justify-center"
+          className="relative flex h-[min(240px,62vw)] w-[min(240px,62vw)] cursor-pointer items-center justify-center"
           onClick={() => {
             if (voiceState === 'speaking' && voiceSettings.voiceInterruptible !== false) {
               clearAudioQueue();
@@ -1393,7 +1393,7 @@ export function RealtimeVoiceOverlay({
             }
           }}
         >
-          <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-[240px] w-[240px]" />
+          <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
           {isCompanion && (
             <div
               className={`relative z-10 rounded-full p-1 transition-all duration-300 ${

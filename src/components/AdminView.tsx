@@ -453,16 +453,17 @@ export function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }: AdminV
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-main)]">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-        <div className="flex items-center gap-3">
+      <header className="flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
+            aria-label="Open menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+          <h1 className="truncate font-display text-sm font-semibold text-[var(--text-primary)]">
             Admin Dashboard
           </h1>
         </div>
@@ -479,7 +480,7 @@ export function AdminView({ onConfigUpdated, onOpenMobileMenu, onToast }: AdminV
       <div className="flex-1 overflow-y-auto px-4 py-6">
         <div className="mx-auto max-w-5xl space-y-6">
           {/* Segmented tabs */}
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[var(--bg-input)] p-1 w-fit">
+          <div className="flex w-full max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-lg bg-[var(--bg-input)] p-1 sm:w-fit">
             {(
               [
                 ['overview', 'Overview'],

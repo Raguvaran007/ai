@@ -201,25 +201,26 @@ export function VoiceView({
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-main)]">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-        <div className="flex items-center gap-3">
+      <header className="flex h-[56px] min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] md:hidden"
+            aria-label="Open menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+          <h1 className="min-w-0 truncate font-display text-sm font-semibold text-[var(--text-primary)]">
             Voice Assistant
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value as 'en-US' | 'ta-IN')}
             aria-label="Voice language"
-            className="rounded-lg bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
+            className="h-8 max-w-[92px] rounded-lg bg-[var(--bg-input)] px-2 text-xs text-[var(--text-primary)] focus:outline-none sm:max-w-none sm:px-2.5"
           >
             <option value="en-US">English</option>
             <option value="ta-IN">Tamil</option>

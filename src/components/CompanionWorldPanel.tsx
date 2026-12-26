@@ -604,7 +604,7 @@ export function CompanionWorldPanel({
 
                 <label className="space-y-1 sm:col-span-2">
                   <span className="text-[#94A3B8]">Relationship Stage (Authoritative — No Locks)</span>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                     {(['friend', 'dating', 'engaged', 'married'] as WorldRelationshipStatus[]).map((st) => {
                       const active = form.relationshipStatus === st;
                       return (

@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   ExternalLink,
-  FileText,
   Heart,
   Loader2,
-  Maximize2,
   Music2,
   Pause,
   Play,
@@ -33,7 +32,7 @@ import { CompanionAvatar } from './CompanionAvatar.tsx';
 
 /**
  * Fetches a private owner-only media item using Firebase Bearer auth and returns an object URL.
- * Ensures images & audio work seamlessly on both Web and Capacitor Android.
+ * Ensures images, animated GIFs, videos, & audio work seamlessly on both Web and Capacitor Android.
  */
 export function usePrivateMediaUrl(fileUrl: string | null | undefined) {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -125,13 +124,25 @@ export function usePrivateMediaUrl(fileUrl: string | null | undefined) {
   return { blobUrl, blob, error, loading, retry };
 }
 
-const WAVE_BARS = [28, 52, 76, 40, 88, 62, 34, 70, 94, 48, 66, 82, 36, 58, 90, 44, 72, 32, 60, 46, 80, 54, 38, 64];
+const WAVE_BARS = [26, 48, 72, 38, 86, 60, 32, 74, 92, 46, 68, 82, 36, 58, 88, 44, 70, 30, 62, 46, 78, 52, 38, 64];
 
 function fmtTime(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '0:00';
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function getMediaFileExtension(mimeType: string, mediaType: CompanionGalleryItem['mediaType']): string {
+  const m = (mimeType || '').toLowerCase();
+  if (m.includes('gif')) return 'gif';
+  if (m.includes('png')) return 'png';
+  if (m.includes('webp')) return 'webp';
+  if (m.includes('webm')) return 'webm';
+  if (m.includes('quicktime') || m.includes('mov')) return 'mov';
+  if (m.includes('mp4')) return 'mp4';
+  if (mediaType === 'video') return 'mp4';
+  return 'jpg';
 }
 
 export function ReadAloudButton({
@@ -173,19 +184,21 @@ export function ReadAloudButton({
     <button
       type="button"
       onClick={toggle}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
         speaking
-          ? 'border-[#F472B6] bg-[#F472B6]/20 text-[#F472B6]'
-          : 'border-white/10 bg-[#1e1b24] text-white/90 hover:border-[#F472B6]/50 hover:text-[#F472B6]'
+          ? 'bg-[#EC4899]/25 text-[#F9A8D4]'
+          : 'bg-white/10 text-[#F1F5F9] hover:bg-white/15'
       }`}
-      title="Browser Read Aloud (fallback when downloadable audio is unavailable)"
     >
       {speaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-      <span>{speaking ? 'Stop Reading' : label}</span>
+      <span>{speaking ? 'Stop' : label}</span>
     </button>
   );
 }
 
+/**
+ * WhatsApp-style Voice Note bubble with compact waveform, duration, speed toggle, and real audio playback.
+ */
 export function CompanionAudioBubble({
   item,
   autoPlay = false,
@@ -194,6 +207,7 @@ export function CompanionAudioBubble({
   timestamp,
   defaultSpeed = 1,
   defaultPitch = 1,
+  isUser = false,
   onPlayed,
   onToast,
 }: {
@@ -204,12 +218,13 @@ export function CompanionAudioBubble({
   timestamp?: string;
   defaultSpeed?: number;
   defaultPitch?: number;
+  isUser?: boolean;
   onPlayed?: (itemId: number) => void;
   onToast?: (msg: string, kind?: 'info' | 'error') => void;
 }) {
   const playerId = useId();
   const isPrivateFile = Boolean(item.fileUrl && item.fileUrl.startsWith('/api/'));
-  const { blobUrl, blob, error } = usePrivateMediaUrl(isPrivateFile ? item.fileUrl : null);
+  const { blobUrl, error } = usePrivateMediaUrl(isPrivateFile ? item.fileUrl : null);
   const effectiveSrc = isPrivateFile ? blobUrl : item.externalUrl || null;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playedLoggedRef = useRef(false);
@@ -219,22 +234,13 @@ export function CompanionAudioBubble({
   const [duration, setDuration] = useState(item.durationSec || 0);
   const [currentTime, setCurrentTime] = useState(0);
   const [speed, setSpeed] = useState(defaultSpeed || 1);
-  const [volume, setVolume] = useState(1);
-  const [muted, setMuted] = useState(false);
   const [mediaError, setMediaError] = useState(false);
-  const [showTranscript, setShowTranscript] = useState(false);
 
   useEffect(() => {
     if (audioRef.current) {
       applyVoiceTuning(audioRef.current, speed, defaultPitch);
     }
   }, [speed, defaultPitch, effectiveSrc]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = muted ? 0 : volume;
-    }
-  }, [volume, muted, effectiveSrc]);
 
   useEffect(() => {
     return () => {
@@ -248,7 +254,6 @@ export function CompanionAudioBubble({
       setPlaying(false);
     });
     applyVoiceTuning(el, speed, defaultPitch);
-    el.volume = muted ? 0 : volume;
     el.play()
       .then(() => {
         setPlaying(true);
@@ -283,15 +288,6 @@ export function CompanionAudioBubble({
     }
   };
 
-  const replay = () => {
-    const el = audioRef.current;
-    if (!el) return;
-    el.currentTime = 0;
-    setCurrentTime(0);
-    setProgress(0);
-    startPlayback(el);
-  };
-
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = audioRef.current;
     if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return;
@@ -303,60 +299,30 @@ export function CompanionAudioBubble({
   };
 
   const cycleSpeed = () => {
-    const steps = [0.75, 1, 1.25, 1.5, 2];
+    const steps = [1, 1.25, 1.5, 2];
     const idx = steps.findIndex((s) => Math.abs(s - speed) < 0.05);
-    const next = steps[(idx + 1) % steps.length];
-    setSpeed(next);
-  };
-
-  const handleSave = async (share: boolean) => {
-    if (!blob) return;
-    const m = item.mimeType.toLowerCase();
-    const ext =
-      m.includes('mp3') || m.includes('mpeg')
-        ? 'mp3'
-        : m.includes('ogg')
-          ? 'ogg'
-          : m.includes('webm')
-            ? 'webm'
-            : m.includes('aac')
-              ? 'aac'
-              : m.includes('mp4') || m.includes('m4a')
-                ? 'm4a'
-                : m.includes('flac')
-                  ? 'flac'
-                  : 'wav';
-    try {
-      await saveAndShareBlob({
-        blob,
-        filename: `${item.title.replace(/\s+/g, '_')}.${ext}`,
-        title: item.title,
-        share,
-      });
-      onToast?.(share ? 'Opened share sheet.' : 'Saved audio file.');
-    } catch {
-      onToast?.('Could not save audio file.', 'error');
-    }
+    setSpeed(steps[(idx + 1) % steps.length]);
   };
 
   if (error || mediaError || !effectiveSrc) {
     if (isPrivateFile && !error && !mediaError) {
       return (
-        <div className="w-full max-w-sm rounded-2xl border border-[#F472B6]/15 bg-[#1e1b24] px-3.5 py-2.5 text-xs text-[#A1A1AA]">
-          Loading audio note…
+        <div className="flex w-[220px] items-center gap-2 py-1 text-[11px] text-[#CBD5E1]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#EC4899]" />
+          <span>Loading voice note…</span>
         </div>
       );
     }
     return (
-      <div className="w-full max-w-sm space-y-2 rounded-xl border border-pink-500/20 bg-[#1e1b24] px-3 py-2.5 text-xs text-[#A1A1AA]">
-        <p>Audio message could not be played on this device.</p>
+      <div className="w-[220px] space-y-1.5 py-1 text-[11px] text-[#CBD5E1]">
+        <p>Voice note unavailable.</p>
         {item.caption && (
           <ReadAloudButton
             text={item.caption}
             lang={/[\u0B80-\u0BFF]/.test(item.caption) ? 'ta' : 'en'}
             speed={defaultSpeed}
             pitch={defaultPitch}
-            label="Read Aloud (Fallback)"
+            label="Play"
           />
         )}
       </div>
@@ -369,7 +335,7 @@ export function CompanionAudioBubble({
     : '';
 
   return (
-    <div className="w-full max-w-sm rounded-2xl border border-[#F472B6]/25 bg-[#1e1b24] p-3">
+    <div className="w-[220px] sm:w-[250px] py-0.5">
       <audio
         ref={audioRef}
         src={effectiveSrc}
@@ -387,7 +353,8 @@ export function CompanionAudioBubble({
         }}
         onEnded={() => {
           setPlaying(false);
-          setProgress(100);
+          setProgress(0);
+          setCurrentTime(0);
           releaseAudioPlayback(`audio-${playerId}`);
         }}
         onError={() => {
@@ -397,8 +364,8 @@ export function CompanionAudioBubble({
         }}
       />
 
-      <div className="flex items-center gap-2.5">
-        {companionAvatarUrl && (
+      <div className="flex items-center gap-2">
+        {!isUser && companionAvatarUrl && (
           <div className="shrink-0">
             <CompanionAvatar
               avatarUrl={companionAvatarUrl}
@@ -411,13 +378,15 @@ export function CompanionAudioBubble({
         <button
           type="button"
           onClick={togglePlay}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DB2777] text-white hover:opacity-90"
-          title={playing ? 'Pause' : 'Play voice message'}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95 ${
+            isUser ? 'bg-[#00D9FF]/85 text-[#071018]' : 'bg-[#EC4899]'
+          }`}
+          aria-label={playing ? 'Pause voice message' : 'Play voice message'}
         >
           {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
         </button>
 
-        <div className="flex flex-1 flex-col gap-1 min-w-0">
+        <div className="min-w-0 flex-1 space-y-1">
           <div
             role="slider"
             aria-label="Audio progress"
@@ -425,106 +394,46 @@ export function CompanionAudioBubble({
             aria-valuemax={Math.round(duration)}
             aria-valuenow={Math.round(currentTime)}
             onClick={handleSeek}
-            className="flex h-7 cursor-pointer items-center gap-[2px]"
+            className="flex h-6 cursor-pointer items-center gap-[2px]"
           >
             {WAVE_BARS.map((h, i) => {
               const filled = (i / WAVE_BARS.length) * 100 <= progress;
               return (
                 <div
                   key={i}
-                  style={{ height: `${Math.max(18, h)}%` }}
+                  style={{ height: `${Math.max(20, h)}%` }}
                   className={`flex-1 rounded-full transition-colors ${
-                    filled ? 'bg-[#F472B6]' : 'bg-white/20'
+                    filled
+                      ? isUser
+                        ? 'bg-[#00D9FF]'
+                        : 'bg-[#EC4899]'
+                      : 'bg-white/25'
                   }`}
                 />
               );
             })}
           </div>
-          <div className="flex items-center justify-between text-[10px] text-[#A1A1AA] tabular-nums">
-            <span>{fmtTime(currentTime)} / {fmtTime(duration)}</span>
-            <span className="truncate pl-2">
-              {item.source === 'song' ? 'Original Song' : 'Voice Note'}
-              {formattedTime ? ` · ${formattedTime}` : ''}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-[10px] text-[#CBD5E1]/80 tabular-nums">
+            <div className="flex items-center gap-1.5">
+              <span>{playing || currentTime > 0 ? fmtTime(currentTime) : fmtTime(duration)}</span>
+              <button
+                type="button"
+                onClick={cycleSpeed}
+                className="rounded bg-white/10 px-1 py-px text-[9px] font-semibold text-white hover:bg-white/20"
+              >
+                {speed}x
+              </button>
+            </div>
+            {formattedTime && <span>{formattedTime}</span>}
           </div>
         </div>
       </div>
-
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2 text-[10px] text-[#A1A1AA]">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={replay} className="hover:text-white" title="Replay">
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={cycleSpeed}
-            className="rounded bg-white/10 px-1.5 py-0.5 font-medium text-white hover:bg-white/20"
-            title="Playback speed"
-          >
-            {speed}x
-          </button>
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            className="hover:text-white"
-            title={muted ? 'Unmute' : 'Mute'}
-          >
-            {muted || volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={muted ? 0 : volume}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setVolume(v);
-              setMuted(v === 0);
-            }}
-            aria-label="Volume"
-            className="h-1 w-14 accent-[#F472B6] cursor-pointer"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          {(item.prompt || item.caption) && (
-            <button
-              type="button"
-              onClick={() => setShowTranscript((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
-                showTranscript ? 'bg-[#F472B6]/20 text-[#F472B6]' : 'hover:bg-white/10 hover:text-white'
-              }`}
-              title="Show transcript"
-            >
-              <FileText className="h-3 w-3" />
-              <span>Transcript</span>
-            </button>
-          )}
-          {blob && (item.source === 'tts' || item.source === 'song' || item.source === 'uploaded') && (
-            <>
-              <button type="button" onClick={() => handleSave(false)} className="hover:text-[#F472B6]" title="Download">
-                <Download className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={() => handleSave(true)} className="hover:text-[#F472B6]" title="Share">
-                <Share2 className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {showTranscript && (item.prompt || item.caption) && (
-        <div className="mt-2 rounded-xl border border-white/10 bg-[#141419]/80 px-2.5 py-2 text-[11px] leading-relaxed text-white/85 whitespace-pre-wrap">
-          {item.prompt || item.caption}
-        </div>
-      )}
     </div>
   );
 }
 
 /**
- * Authorized Song Card & Inline Preview Player.
- * Plays official 30s catalog preview (never downloads copyrighted full tracks).
+ * Authorized Song Card & Inline Preview Player (30s official preview).
  */
 export function CompanionSongCard({
   song,
@@ -545,19 +454,11 @@ export function CompanionSongCard({
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(song.previewUrl ? 30 : song.durationSec || 0);
   const [currentTime, setCurrentTime] = useState(0);
-  const [volume, setVolume] = useState(0.9);
-  const [muted, setMuted] = useState(false);
   const [localFav, setLocalFav] = useState(Boolean(song.isFavorite));
 
   useEffect(() => {
     setLocalFav(Boolean(song.isFavorite));
   }, [song.isFavorite]);
-
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = muted ? 0 : volume;
-    }
-  }, [volume, muted]);
 
   useEffect(() => {
     return () => {
@@ -572,7 +473,6 @@ export function CompanionSongCard({
       el.pause();
       setPlaying(false);
     });
-    el.volume = muted ? 0 : volume;
     el.play()
       .then(() => {
         setPlaying(true);
@@ -600,15 +500,6 @@ export function CompanionSongCard({
     } else {
       startPlayback();
     }
-  };
-
-  const replay = () => {
-    const el = audioRef.current;
-    if (!el || !song.previewUrl) return;
-    el.currentTime = 0;
-    setCurrentTime(0);
-    setProgress(0);
-    startPlayback();
   };
 
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -645,7 +536,7 @@ export function CompanionSongCard({
         });
         if (res.ok) {
           setLocalFav(true);
-          onToast?.('Saved to Favorite Songs in Gallery.');
+          onToast?.('Saved to Favorite Songs.');
         }
       }
     } catch {
@@ -653,23 +544,8 @@ export function CompanionSongCard({
     }
   };
 
-  const handleShare = async () => {
-    const shareText = `${song.title} — ${song.artist} (${song.album})`;
-    const shareUrl = song.appleMusicUrl || song.spotifyUrl || song.youtubeUrl;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: song.title, text: shareText, url: shareUrl });
-      } else {
-        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-        onToast?.('Song link copied to clipboard.');
-      }
-    } catch {
-      // user dismissed share
-    }
-  };
-
   return (
-    <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#F472B6]/25 bg-[#1a1822]">
+    <div className="w-[235px] sm:w-[290px] overflow-hidden rounded-xl bg-black/25">
       {song.previewUrl && (
         <audio
           ref={audioRef}
@@ -693,224 +569,187 @@ export function CompanionSongCard({
         />
       )}
 
-      <div className="flex items-start gap-3 p-3">
-        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#29262F]">
+      <div className="flex items-center gap-2.5 p-2">
+        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#0B192B]">
           {song.artworkUrl ? (
-            <img src={song.artworkUrl} alt={song.title} className="h-full w-full object-cover" />
+            <img src={song.artworkUrl} alt={song.title} loading="lazy" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-[#F472B6]">
-              <Music2 className="h-6 w-6" />
+            <div className="flex h-full w-full items-center justify-center text-[#EC4899]">
+              <Music2 className="h-5 w-5" />
             </div>
           )}
           {song.previewUrl && (
             <button
               type="button"
               onClick={togglePlay}
-              className="absolute inset-0 flex items-center justify-center bg-black/40 text-white transition-opacity hover:bg-black/55"
-              title={playing ? 'Pause preview' : 'Play 30s preview'}
+              className="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
+              aria-label={playing ? 'Pause preview' : 'Play preview'}
             >
-              {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+              {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
             </button>
           )}
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-1">
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-white">{song.title}</p>
-              <p className="truncate text-[11px] text-[#F472B6]">{song.artist}</p>
-              <p className="truncate text-[10px] text-[#A1A1AA]">
-                {song.album}
-                {song.releaseYear ? ` · ${song.releaseYear}` : ''}
-                {song.musicDirector ? ` · Music: ${song.musicDirector}` : ''}
-              </p>
+              <p className="truncate text-xs font-semibold text-[#F1F5F9]">{song.title}</p>
+              <p className="truncate text-[10px] text-[#F9A8D4]">{song.artist}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={handleFavoriteClick}
-                className={`rounded-lg p-1.5 hover:bg-white/10 ${localFav ? 'text-[#F472B6]' : 'text-[#A1A1AA]'}`}
-                title="Favorite song"
-              >
-                <Heart className={`h-3.5 w-3.5 ${localFav ? 'fill-current' : ''}`} />
-              </button>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="rounded-lg p-1.5 text-[#A1A1AA] hover:bg-white/10 hover:text-white"
-                title="Share song link"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleFavoriteClick}
+              className={`shrink-0 rounded p-1 ${localFav ? 'text-[#EC4899]' : 'text-[#94A3B8] hover:text-white'}`}
+              aria-label="Favorite song"
+            >
+              <Heart className={`h-3.5 w-3.5 ${localFav ? 'fill-current' : ''}`} />
+            </button>
           </div>
-
           {song.previewUrl && (
-            <div className="mt-2 space-y-1">
+            <div className="mt-1.5 flex items-center gap-2">
               <div
                 role="slider"
-                aria-label="Song preview progress"
+                aria-label="Song progress"
                 onClick={handleSeek}
-                className="h-1.5 w-full cursor-pointer overflow-hidden rounded-full bg-white/15"
+                className="h-1 flex-1 cursor-pointer overflow-hidden rounded-full bg-white/15"
               >
-                <div
-                  style={{ width: `${progress}%` }}
-                  className="h-full rounded-full bg-[#F472B6] transition-all duration-100"
-                />
+                <div style={{ width: `${progress}%` }} className="h-full rounded-full bg-[#EC4899]" />
               </div>
-              <div className="flex items-center justify-between gap-2 text-[10px] text-[#A1A1AA] tabular-nums">
-                <div className="flex items-center gap-2">
-                  <span>{fmtTime(currentTime)} / {fmtTime(duration)}</span>
-                  <button type="button" onClick={replay} className="hover:text-white" title="Replay">
-                    <RotateCcw className="h-3 w-3" />
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setMuted((m) => !m)}
-                    className="hover:text-white"
-                    title={muted ? 'Unmute' : 'Mute'}
-                  >
-                    {muted || volume === 0 ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
-                  </button>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={muted ? 0 : volume}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setVolume(v);
-                      setMuted(v === 0);
-                    }}
-                    aria-label="Song volume"
-                    className="h-1 w-14 accent-[#F472B6] cursor-pointer"
-                  />
-                </div>
-              </div>
+              <span className="text-[9px] text-[#CBD5E1]/80 tabular-nums">{fmtTime(currentTime)}</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Authorized full-song external playback links */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#141419]/70 px-3 py-2 text-[10px]">
-        <span className="text-[#A1A1AA]">
-          {song.previewUrl ? '30s official preview' : 'Open full song'}
-          {song.mood ? ` · ${song.mood.replace('_', ' ')}` : ''}
-        </span>
-        <div className="flex items-center gap-2">
-          <a
-            href={song.youtubeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-white/90 hover:text-[#F472B6]"
-          >
-            <span>YouTube</span>
-            <ExternalLink className="h-2.5 w-2.5" />
-          </a>
-          <a
-            href={song.spotifyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-white/90 hover:text-[#F472B6]"
-          >
-            <span>Spotify</span>
-            <ExternalLink className="h-2.5 w-2.5" />
-          </a>
-          {song.appleMusicUrl && (
-            <a
-              href={song.appleMusicUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-white/90 hover:text-[#F472B6]"
-            >
-              <span>Apple</span>
-              <ExternalLink className="h-2.5 w-2.5" />
-            </a>
-          )}
-        </div>
+      <div className="flex items-center justify-end gap-3 border-t border-white/10 px-2.5 py-1.5 text-[10px]">
+        <a href={song.youtubeUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#CBD5E1] hover:text-[#EC4899]">
+          <span>YouTube</span><ExternalLink className="h-2.5 w-2.5" />
+        </a>
+        <a href={song.spotifyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#CBD5E1] hover:text-[#EC4899]">
+          <span>Spotify</span><ExternalLink className="h-2.5 w-2.5" />
+        </a>
       </div>
     </div>
   );
 }
 
+/**
+ * Fullscreen WhatsApp-style Media Lightbox supporting:
+ * - Native video controls inside the player only
+ * - Pinch-to-zoom & double-tap zoom for photos/GIFs
+ * - Swipe left/right between album photos
+ * - Save, Share, Favorite, and Edit
+ */
 export function CompanionImageLightbox({
   item,
+  albumItems,
   onClose,
   onToggleFavorite,
   onItemCreated,
   onToast,
 }: {
   item: CompanionGalleryItem;
+  albumItems?: CompanionGalleryItem[];
   onClose: () => void;
   onToggleFavorite?: (item: CompanionGalleryItem) => void;
   onItemCreated?: (item: CompanionGalleryItem) => void;
   onToast?: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
+  const list = albumItems && albumItems.length > 0 ? albumItems : [item];
+  const initialIndex = Math.max(0, list.findIndex((x) => x.id === item.id));
+  const [index, setIndex] = useState(initialIndex);
+  const current = list[index] || item;
+
+  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(current.fileUrl);
   const [scale, setScale] = useState(1);
-  const [localFav, setLocalFav] = useState(Boolean(item.isFavorite));
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [localFav, setLocalFav] = useState(Boolean(current.isFavorite));
   const [editOpen, setEditOpen] = useState(false);
   const [editPrompt, setEditPrompt] = useState('');
   const [regenBusy, setRegenBusy] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+
+  const pinchRef = useRef<{ dist: number; scale: number } | null>(null);
+  const swipeRef = useRef<{ x: number; y: number } | null>(null);
+  const lastTapRef = useRef<number>(0);
 
   useEffect(() => {
-    setLocalFav(Boolean(item.isFavorite));
+    setIndex(Math.max(0, list.findIndex((x) => x.id === item.id)));
+  }, [item.id, list.length]);
+
+  useEffect(() => {
+    setLocalFav(Boolean(current.isFavorite));
     setScale(1);
-    setActionError(null);
-  }, [item.id, item.isFavorite]);
+    setOffset({ x: 0, y: 0 });
+  }, [current.id, current.isFavorite]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight' && index < list.length - 1) setIndex((i) => i + 1);
+      if (e.key === 'ArrowLeft' && index > 0) setIndex((i) => i - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [index, list.length, onClose]);
+
+  const isVideo = current.mediaType === 'video' || (current.mimeType || '').startsWith('video/');
+  const isGif = (current.mimeType || '').toLowerCase() === 'image/gif';
 
   const handleToggleFav = async () => {
     if (onToggleFavorite) {
-      onToggleFavorite(item);
+      onToggleFavorite(current);
       setLocalFav((v) => !v);
       return;
     }
     const next = !localFav;
     try {
-      const res = await authFetch(`/api/companion/gallery/${item.id}`, {
+      const res = await authFetch(`/api/companion/gallery/${current.id}`, {
         method: 'PUT',
         body: JSON.stringify({ isFavorite: next }),
       });
       if (!res.ok) throw new Error('Update failed');
       setLocalFav(next);
-      onToast?.(next ? 'Saved to Favorite Photos.' : 'Removed from favorites.');
+      onToast?.(next ? 'Saved to favorites.' : 'Removed from favorites.');
     } catch {
       onToast?.('Could not update favorite.', 'error');
+    }
+  };
+
+  const handleSave = async (share: boolean) => {
+    if (!blob) return;
+    const ext = getMediaFileExtension(current.mimeType, current.mediaType);
+    try {
+      await saveAndShareBlob({
+        blob,
+        filename: `nila_media_${current.id}.${ext}`,
+        title: current.caption || 'Shared media',
+        share,
+      });
+      onToast?.(share ? 'Opened share sheet.' : isVideo ? 'Video saved.' : 'Photo saved.');
+    } catch {
+      onToast?.('Could not save file.', 'error');
     }
   };
 
   const handleRegenerate = async () => {
     if (regenBusy || editBusy) return;
     setRegenBusy(true);
-    setActionError(null);
     try {
       const res = await authFetch('/api/companion/gallery/generate', {
         method: 'POST',
         body: JSON.stringify({
-          prompt: item.prompt || item.caption || item.title,
-          title: `${item.title.replace(/\s+\(v\d+\)$/, '')} (Regenerated)`,
-          category: item.category || 'portraits',
+          prompt: current.prompt || current.caption || current.title,
+          title: `${current.title.replace(/\s+\(v\d+\)$/, '')} (Regenerated)`,
+          category: current.category || 'portraits',
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.item) {
-        const msg = 'Image generation is currently unavailable.';
-        setActionError(msg);
-        onToast?.(msg, 'error');
-        return;
-      }
-      onToast?.('New photo generated and saved to Private Gallery.');
+      if (!res.ok || !data.item) throw new Error('Unavailable');
+      onToast?.('New photo saved to Gallery.');
       onItemCreated?.(data.item);
     } catch {
-      const msg = 'Image generation is currently unavailable.';
-      setActionError(msg);
-      onToast?.(msg, 'error');
+      onToast?.('Image generation is currently unavailable.', 'error');
     } finally {
       setRegenBusy(false);
     }
@@ -920,88 +759,119 @@ export function CompanionImageLightbox({
     e.preventDefault();
     if (!editPrompt.trim() || editBusy || regenBusy) return;
     setEditBusy(true);
-    setActionError(null);
     try {
-      const res = await authFetch(`/api/companion/gallery/${item.id}/edit`, {
+      const res = await authFetch(`/api/companion/gallery/${current.id}/edit`, {
         method: 'POST',
         body: JSON.stringify({ instruction: editPrompt.trim() }),
       });
       const data = await res.json();
-      if (!res.ok || !data.item) {
-        const msg = 'Image generation is currently unavailable.';
-        setActionError(msg);
-        onToast?.(msg, 'error');
-        return;
-      }
+      if (!res.ok || !data.item) throw new Error('Unavailable');
       setEditPrompt('');
       setEditOpen(false);
-      onToast?.('Edited photo saved to Private Gallery.');
+      onToast?.('Edited photo saved to Gallery.');
       onItemCreated?.(data.item);
     } catch {
-      const msg = 'Image generation is currently unavailable.';
-      setActionError(msg);
-      onToast?.(msg, 'error');
+      onToast?.('Image generation is currently unavailable.', 'error');
     } finally {
       setEditBusy(false);
     }
   };
 
-  const handleSave = async (share: boolean) => {
-    if (!blob) return;
-    const ext = getMediaFileExtension(item.mimeType, item.mediaType);
-    try {
-      await saveAndShareBlob({
-        blob,
-        filename: `${item.title.replace(/\s+/g, '_')}.${ext}`,
-        title: item.title,
-        share,
-      });
-      onToast?.(share ? 'Opened share sheet.' : item.mediaType === 'video' ? 'Video saved.' : 'Image saved.');
-    } catch {
-      onToast?.('Could not save file.', 'error');
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isVideo) return;
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchRef.current = { dist: Math.hypot(dx, dy), scale };
+      swipeRef.current = null;
+    } else if (e.touches.length === 1) {
+      const now = Date.now();
+      if (now - lastTapRef.current < 260) {
+        setScale((s) => (s > 1 ? 1 : 2.2));
+        setOffset({ x: 0, y: 0 });
+      }
+      lastTapRef.current = now;
+      swipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }
   };
 
-  const isVideo = item.mediaType === 'video' || item.mimeType.startsWith('video/');
-  const isGif = item.mimeType === 'image/gif';
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isVideo) return;
+    if (e.touches.length === 2 && pinchRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const ratio = Math.hypot(dx, dy) / Math.max(1, pinchRef.current.dist);
+      setScale(Math.min(4, Math.max(1, Number((pinchRef.current.scale * ratio).toFixed(2)))));
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    pinchRef.current = null;
+    if (swipeRef.current && scale <= 1.05 && list.length > 1 && e.changedTouches.length === 1) {
+      const dx = e.changedTouches[0].clientX - swipeRef.current.x;
+      const dy = e.changedTouches[0].clientY - swipeRef.current.y;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0 && index < list.length - 1) setIndex((i) => i + 1);
+        else if (dx > 0 && index > 0) setIndex((i) => i - 1);
+      }
+    }
+    swipeRef.current = null;
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 pt-safe pb-safe"
+      className="fixed inset-0 z-50 flex flex-col bg-black pt-safe pb-safe"
       onClick={onClose}
     >
       <div
-        className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 text-white"
+        className="flex shrink-0 items-center justify-between gap-2 bg-gradient-to-b from-black/85 to-transparent px-3 py-3 text-white sm:px-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-semibold">{item.title}</p>
-            <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#F472B6]/15 px-2 py-0.5 text-[10px] font-medium text-[#F472B6] sm:inline-flex">
-              <Check className="h-2.5 w-2.5" />
-              Saved in Gallery
-            </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+            aria-label="Close viewer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">
+              {list.length > 1 ? `${index + 1} of ${list.length}` : isVideo ? 'Video' : 'Photo'}
+            </p>
+            <p className="truncate text-[11px] text-white/65 tabular-nums">
+              {current.createdAt
+                ? new Date(current.createdAt).toLocaleString([], {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : ''}
+            </p>
           </div>
-          <p className="truncate text-[11px] text-[#A1A1AA]">
-            {item.isFictional ? 'Fictional / AI-generated' : item.attribution || item.provider}
-          </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+
+        <div className="flex shrink-0 items-center gap-1">
           {!isVideo && (
             <>
               <button
                 type="button"
-                onClick={() => setScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))))}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-                title="Zoom out"
+                onClick={() => {
+                  setScale((s) => Math.max(1, Number((s - 0.5).toFixed(1))));
+                  if (scale <= 1.5) setOffset({ x: 0, y: 0 });
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"
+                aria-label="Zoom out"
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
               <button
                 type="button"
-                onClick={() => setScale((s) => Math.min(3.5, Number((s + 0.5).toFixed(1))))}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-                title="Zoom in"
+                onClick={() => setScale((s) => Math.min(4, Number((s + 0.5).toFixed(1))))}
+                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"
+                aria-label="Zoom in"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
@@ -1010,29 +880,29 @@ export function CompanionImageLightbox({
           <button
             type="button"
             onClick={handleToggleFav}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            title={localFav ? 'Remove from favorites' : 'Save to favorites'}
+            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"
+            aria-label={localFav ? 'Remove favorite' : 'Favorite'}
           >
-            <Heart className={`h-4 w-4 ${localFav ? 'fill-[#F472B6] text-[#F472B6]' : ''}`} />
+            <Heart className={`h-4 w-4 ${localFav ? 'fill-[#EC4899] text-[#EC4899]' : ''}`} />
           </button>
-          {item.isFictional && !isVideo && !isGif && (
+          {current.isFictional && !isVideo && !isGif && (
             <>
               <button
                 type="button"
                 onClick={handleRegenerate}
                 disabled={regenBusy || editBusy}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40"
-                title="Regenerate photo"
+                className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 disabled:opacity-40"
+                aria-label="Regenerate photo"
               >
                 {regenBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               </button>
               <button
                 type="button"
                 onClick={() => setEditOpen((v) => !v)}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                  editOpen ? 'bg-[#DB2777] text-white' : 'bg-white/10 hover:bg-white/20'
+                className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-full ${
+                  editOpen ? 'bg-[#EC4899] text-white' : 'hover:bg-white/10'
                 }`}
-                title="Edit image"
+                aria-label="Edit photo"
               >
                 <Wand2 className="h-4 w-4" />
               </button>
@@ -1041,34 +911,40 @@ export function CompanionImageLightbox({
           <button
             type="button"
             onClick={() => handleSave(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            title="Download"
+            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"
+            aria-label="Save"
           >
             <Download className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={() => handleSave(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
-            title="Share"
+            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10"
+            aria-label="Share"
           >
             <Share2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25"
-            title="Close"
-          >
-            <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
       <div
-        className="flex flex-1 items-center justify-center overflow-auto p-4 touch-pinch-zoom"
+        className="relative flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-4"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >
+        {list.length > 1 && index > 0 && (
+          <button
+            type="button"
+            onClick={() => setIndex((i) => i - 1)}
+            className="absolute left-3 z-10 hidden sm:flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/80"
+            aria-label="Previous photo"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+
         {blobUrl ? (
           isVideo ? (
             <video
@@ -1077,105 +953,113 @@ export function CompanionImageLightbox({
               playsInline
               autoPlay
               loop
-              className="max-h-full max-w-full rounded-xl bg-black object-contain"
+              className="max-h-full max-w-full rounded-lg bg-black object-contain"
             />
           ) : (
             <img
               src={blobUrl}
-              alt={item.title}
-              style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
-              className="max-h-full max-w-full rounded-xl object-contain transition-transform duration-150"
+              alt={current.caption || 'Shared photo'}
+              draggable={false}
+              style={{
+                transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+                transformOrigin: 'center center',
+              }}
+              className="max-h-full max-w-full select-none object-contain transition-transform duration-150"
             />
           )
         ) : error ? (
-          <div className="flex flex-col items-center gap-2 text-xs text-[#A1A1AA]">
-            <p>Media file is currently unavailable.</p>
+          <div className="flex flex-col items-center gap-2 text-xs text-white/75">
+            <p>Media could not be loaded.</p>
             <button
               type="button"
               onClick={retry}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/20"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/25"
             >
-              <RefreshCw className="h-3 w-3" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span>Retry</span>
             </button>
           </div>
         ) : (
-          <p className="text-xs text-[#A1A1AA]">Loading full-size preview…</p>
+          <Loader2 className="h-6 w-6 animate-spin text-white/70" />
+        )}
+
+        {list.length > 1 && index < list.length - 1 && (
+          <button
+            type="button"
+            onClick={() => setIndex((i) => i + 1)}
+            className="absolute right-3 z-10 hidden sm:flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/80"
+            aria-label="Next photo"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
         )}
       </div>
+
+      {list.length > 1 && (
+        <div className="flex shrink-0 items-center justify-center gap-1.5 py-2" onClick={(e) => e.stopPropagation()}>
+          {list.map((it, idx) => (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => setIndex(idx)}
+              className={`h-1.5 rounded-full transition-all ${idx === index ? 'w-5 bg-[#EC4899]' : 'w-1.5 bg-white/35'}`}
+              aria-label={`View item ${idx + 1}`}
+            />
+          ))}
+        </div>
+      )}
 
       {editOpen && (
         <form
           onSubmit={handleEditSubmit}
           onClick={(e) => e.stopPropagation()}
-          className="shrink-0 border-t border-white/10 bg-[#1e1b24] px-4 py-3"
+          className="shrink-0 border-t border-white/10 bg-[#0B192B] px-4 py-3"
         >
           <div className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={editPrompt}
               onChange={(e) => setEditPrompt(e.target.value)}
-              placeholder="Describe the edit (e.g., warmer sunset lighting, beach background, soft saree)…"
-              className="flex-1 rounded-lg border border-white/15 bg-[#29262F] px-3 py-2 text-xs text-white placeholder:text-[#A1A1AA] focus:border-[#F472B6] focus:outline-none"
+              placeholder="Describe the edit…"
+              className="flex-1 rounded-full bg-[#142C45] px-4 py-2 text-xs text-white placeholder:text-[#94A3B8] focus:outline-none"
             />
             <button
               type="submit"
               disabled={!editPrompt.trim() || editBusy}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#DB2777] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#EC4899] px-4 py-2 text-xs font-medium text-white disabled:opacity-40 whitespace-nowrap"
             >
               {editBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-              <span>{editBusy ? 'Editing…' : 'Apply Edit'}</span>
+              <span>Apply Edit</span>
             </button>
           </div>
-          {actionError && <p className="mx-auto mt-2 max-w-2xl text-[11px] text-amber-300">{actionError}</p>}
         </form>
       )}
     </div>
   );
 }
 
-function getMediaFileExtension(mimeType: string, mediaType: CompanionGalleryItem['mediaType']): string {
-  const m = (mimeType || '').toLowerCase();
-  if (m.includes('gif')) return 'gif';
-  if (m.includes('png')) return 'png';
-  if (m.includes('webp')) return 'webp';
-  if (m.includes('webm')) return 'webm';
-  if (m.includes('quicktime') || m.includes('mov')) return 'mov';
-  if (m.includes('mp4')) return 'mp4';
-  if (mediaType === 'video') return 'mp4';
-  return 'jpg';
-}
-
+/**
+ * Clean WhatsApp-style image/GIF thumbnail:
+ * - Zero filenames, zero source tags, zero overlay buttons
+ * - Preserves original aspect ratio without cropping
+ * - Animated GIFs play directly inline
+ */
 function ImageTile({
   item,
+  compactGrid,
+  timestampLabel,
+  showOverlayTime,
+  extraCount,
   onOpen,
-  onToggleFavorite,
-  onToast,
 }: {
   item: CompanionGalleryItem;
+  compactGrid?: boolean;
+  timestampLabel?: string;
+  showOverlayTime?: boolean;
+  extraCount?: number;
   onOpen: (item: CompanionGalleryItem) => void;
-  onToggleFavorite: (item: CompanionGalleryItem) => void;
-  onToast?: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
-  const isGif = (item.mimeType || '').toLowerCase() === 'image/gif';
-
-  const handleQuickDownload = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!blob) return;
-    const ext = getMediaFileExtension(item.mimeType, item.mediaType);
-    try {
-      await saveAndShareBlob({
-        blob,
-        filename: `${item.title.replace(/\s+/g, '_')}.${ext}`,
-        title: item.title,
-        share: false,
-      });
-      onToast?.(isGif ? 'GIF saved.' : 'Image saved.');
-    } catch {
-      onToast?.('Could not save image.', 'error');
-    }
-  };
+  const { blobUrl, error, loading, retry } = usePrivateMediaUrl(item.fileUrl);
 
   return (
     <div
@@ -1185,171 +1069,127 @@ function ImageTile({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onOpen(item);
       }}
-      className="group relative cursor-pointer overflow-hidden rounded-xl border border-[#F472B6]/15 bg-[#1e1b24] text-left"
+      className="relative cursor-pointer overflow-hidden rounded-xl bg-black/35"
     >
       {blobUrl ? (
-        <div className="flex w-full items-center justify-center bg-black/50">
-          <img
-            src={blobUrl}
-            alt={item.title}
-            className="h-auto max-h-[26rem] w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
-          />
-        </div>
-      ) : (
-        <div className="flex h-44 w-full flex-col items-center justify-center gap-2 px-3 text-center text-[11px] text-[#A1A1AA]">
-          <span>{error ? 'Unavailable' : 'Loading…'}</span>
-          {error && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                retry();
-              }}
-              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/20"
-            >
-              <RefreshCw className="h-2.5 w-2.5" />
-              <span>Retry</span>
-            </button>
-          )}
-        </div>
-      )}
-      {isGif && (
-        <span className="absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[#F472B6] backdrop-blur-sm">
-          GIF
-        </span>
-      )}
-      <div className="absolute right-2 top-2 flex items-center gap-1 opacity-90 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFavorite(item);
-          }}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm hover:bg-black/85"
-          title={item.isFavorite ? 'Remove favorite' : 'Favorite'}
-        >
-          <Heart className={`h-3.5 w-3.5 ${item.isFavorite ? 'fill-[#F472B6] text-[#F472B6]' : ''}`} />
-        </button>
-        {blob && (
+        <img
+          src={blobUrl}
+          alt={item.caption || 'Shared photo'}
+          loading="lazy"
+          className={
+            compactGrid
+              ? 'h-28 w-full object-cover'
+              : 'block h-auto max-h-[290px] w-full max-w-[220px] sm:max-w-[260px] object-contain'
+          }
+        />
+      ) : error ? (
+        <div className="flex h-36 w-[200px] max-w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[11px] text-[#94A3B8]">
+          <span>Tap to retry</span>
           <button
             type="button"
-            onClick={handleQuickDownload}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm hover:bg-black/85"
-            title={isGif ? 'Download GIF' : 'Download photo'}
+            onClick={(e) => {
+              e.stopPropagation();
+              retry();
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white"
           >
-            <Download className="h-3.5 w-3.5" />
+            <RefreshCw className="h-2.5 w-2.5" />
+            <span>Retry</span>
           </button>
-        )}
-      </div>
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pb-2 pt-5">
-        <p className="truncate text-[11px] font-medium text-white">{item.title}</p>
-        <p className="truncate text-[9px] text-white/75">
-          {item.attribution ||
-            (isGif
-              ? 'Animated GIF · Saved in Private Gallery'
-              : item.isFictional
-                ? 'Saved in Private Gallery · Tap for edit & actions'
-                : item.provider)}
-        </p>
-      </div>
+        </div>
+      ) : (
+        <div className="flex h-36 w-[200px] max-w-full items-center justify-center bg-white/5">
+          {loading && <Loader2 className="h-4 w-4 animate-spin text-[#CBD5E1]/60" />}
+        </div>
+      )}
+
+      {extraCount && extraCount > 0 ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-lg font-semibold text-white">
+          +{extraCount}
+        </div>
+      ) : null}
+
+      {showOverlayTime && timestampLabel && blobUrl && !extraCount && (
+        <span className="pointer-events-none absolute right-2 bottom-1.5 rounded-full bg-black/55 px-1.5 py-px text-[10px] text-white/95 tabular-nums backdrop-blur-[2px]">
+          {timestampLabel}
+        </span>
+      )}
     </div>
   );
 }
 
+/**
+ * Clean WhatsApp-style video thumbnail:
+ * - Centered play button, duration at bottom-left, timestamp at bottom-right
+ * - Zero filenames, zero VIDEO badge, no inline controls (controls open inside fullscreen player!)
+ */
 function VideoTile({
   item,
+  timestampLabel,
+  showOverlayTime,
   onOpen,
-  onToggleFavorite,
-  onToast,
 }: {
   item: CompanionGalleryItem;
+  timestampLabel?: string;
+  showOverlayTime?: boolean;
   onOpen: (item: CompanionGalleryItem) => void;
-  onToggleFavorite: (item: CompanionGalleryItem) => void;
-  onToast?: (msg: string, kind?: 'info' | 'error') => void;
 }) {
-  const { blobUrl, blob, error, retry } = usePrivateMediaUrl(item.fileUrl);
-
-  const handleQuickDownload = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!blob) return;
-    const ext = getMediaFileExtension(item.mimeType, 'video');
-    try {
-      await saveAndShareBlob({
-        blob,
-        filename: `${item.title.replace(/\s+/g, '_')}.${ext}`,
-        title: item.title,
-        share: false,
-      });
-      onToast?.('Video saved.');
-    } catch {
-      onToast?.('Could not save video.', 'error');
-    }
-  };
+  const { blobUrl, error, loading, retry } = usePrivateMediaUrl(item.fileUrl);
+  const [detectedDuration, setDetectedDuration] = useState<number>(item.durationSec || 0);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#F472B6]/20 bg-[#1e1b24]">
-      <div className="relative bg-black">
-        {blobUrl ? (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(item)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') onOpen(item);
+      }}
+      className="relative cursor-pointer overflow-hidden rounded-xl bg-black"
+    >
+      {blobUrl ? (
+        <>
           <video
             src={blobUrl}
-            controls
+            muted
             playsInline
             preload="metadata"
-            className="mx-auto h-auto max-h-[26rem] w-auto max-w-full bg-black object-contain"
+            onLoadedMetadata={(e) => {
+              const d = e.currentTarget.duration;
+              if (Number.isFinite(d) && d > 0) setDetectedDuration(d);
+            }}
+            className="block h-auto max-h-[290px] w-full max-w-[220px] sm:max-w-[260px] bg-black object-contain"
           />
-        ) : (
-          <div className="flex h-44 w-full flex-col items-center justify-center gap-2 px-3 text-center text-[11px] text-[#A1A1AA]">
-            <span>{error ? 'Video unavailable' : 'Loading video…'}</span>
-            {error && (
-              <button
-                type="button"
-                onClick={retry}
-                className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/20"
-              >
-                <RefreshCw className="h-2.5 w-2.5" />
-                <span>Retry</span>
-              </button>
-            )}
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm">
+              <Play className="ml-0.5 h-5 w-5 fill-current" />
+            </div>
           </div>
-        )}
-        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[#F472B6] backdrop-blur-sm">
-          VIDEO
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-2 px-2.5 py-2">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-white">{item.title}</p>
-          <p className="truncate text-[9px] text-[#A1A1AA]">Saved video · Tap fullscreen to expand</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/75 via-black/30 to-transparent px-2.5 pb-1.5 pt-5 text-[10px] text-white/95 tabular-nums">
+            <span>{detectedDuration > 0 ? fmtTime(detectedDuration) : ''}</span>
+            {showOverlayTime && timestampLabel ? <span>{timestampLabel}</span> : <span />}
+          </div>
+        </>
+      ) : error ? (
+        <div className="flex h-36 w-[200px] max-w-full flex-col items-center justify-center gap-1.5 px-3 text-center text-[11px] text-[#94A3B8]">
+          <span>Video unavailable</span>
           <button
             type="button"
-            onClick={() => onToggleFavorite(item)}
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
-            title={item.isFavorite ? 'Remove favorite' : 'Favorite'}
+            onClick={(e) => {
+              e.stopPropagation();
+              retry();
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] text-white"
           >
-            <Heart className={`h-3.5 w-3.5 ${item.isFavorite ? 'fill-[#F472B6] text-[#F472B6]' : ''}`} />
+            <RefreshCw className="h-2.5 w-2.5" />
+            <span>Retry</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onOpen(item)}
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
-            title="Fullscreen preview"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </button>
-          {blob && (
-            <button
-              type="button"
-              onClick={handleQuickDownload}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
-              title="Download video"
-            >
-              <Download className="h-3.5 w-3.5" />
-            </button>
-          )}
         </div>
-      </div>
+      ) : (
+        <div className="flex h-36 w-[200px] max-w-full items-center justify-center bg-black/70">
+          {loading && <Loader2 className="h-4 w-4 animate-spin text-white/60" />}
+        </div>
+      )}
     </div>
   );
 }
@@ -1357,12 +1197,13 @@ function VideoTile({
 export function CompanionMediaMessage({
   items,
   songs,
-  note,
   fallbackReadAloudText,
   autoPlayVoice,
   companionAvatarUrl,
   companionName,
   timestamp,
+  hasCaption = false,
+  isUser = false,
   voiceSpeed = 1,
   voicePitch = 1,
   voiceLanguage = 'en',
@@ -1376,6 +1217,8 @@ export function CompanionMediaMessage({
   companionAvatarUrl?: string;
   companionName?: string;
   timestamp?: string;
+  hasCaption?: boolean;
+  isUser?: boolean;
   voiceSpeed?: number;
   voicePitch?: number;
   voiceLanguage?: string;
@@ -1398,7 +1241,7 @@ export function CompanionMediaMessage({
       if (!res.ok) throw new Error('Update failed');
       setLocalItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, isFavorite: next } : it)));
       setPreviewItem((cur) => (cur && cur.id === target.id ? { ...cur, isFavorite: next } : cur));
-      onToast?.(next ? 'Saved to Favorite Photos.' : 'Removed from favorites.');
+      onToast?.(next ? 'Saved to favorites.' : 'Removed from favorites.');
     } catch {
       onToast?.('Could not update favorite.', 'error');
     }
@@ -1419,35 +1262,50 @@ export function CompanionMediaMessage({
           .filter((i) => i.source === 'shared_song' && i.songMeta)
           .map((i) => i.songMeta!);
 
+  const visualAlbum = [...images, ...videos];
+  const visibleImages = images.slice(0, 4);
+  const overflowCount = Math.max(0, images.length - 4);
+  const timeLabel = timestamp
+    ? new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : '';
+  const showOverlayTimeOnMedia = !hasCaption && audios.length === 0 && sharedSongs.length === 0;
+
   return (
-    <div className="mt-2.5 space-y-2.5">
-      {images.length > 0 && (
-        <div className={`grid gap-2 ${images.length === 1 ? 'grid-cols-1 max-w-sm' : 'grid-cols-2 sm:grid-cols-3'}`}>
-          {images.map((item) => (
+    <div className="space-y-1.5">
+      {images.length === 1 && (
+        <ImageTile
+          item={images[0]}
+          timestampLabel={timeLabel}
+          showOverlayTime={showOverlayTimeOnMedia && videos.length === 0}
+          onOpen={setPreviewItem}
+        />
+      )}
+
+      {images.length > 1 && (
+        <div className="grid w-[220px] sm:w-[260px] grid-cols-2 gap-1 overflow-hidden rounded-xl">
+          {visibleImages.map((item, idx) => (
             <ImageTile
               key={item.id}
               item={item}
+              compactGrid
+              extraCount={idx === 3 && overflowCount > 0 ? overflowCount : undefined}
+              timestampLabel={timeLabel}
+              showOverlayTime={showOverlayTimeOnMedia && videos.length === 0 && idx === visibleImages.length - 1}
               onOpen={setPreviewItem}
-              onToggleFavorite={handleToggleFavorite}
-              onToast={onToast}
             />
           ))}
         </div>
       )}
 
-      {videos.length > 0 && (
-        <div className="space-y-2 max-w-md">
-          {videos.map((item) => (
-            <VideoTile
-              key={item.id}
-              item={item}
-              onOpen={setPreviewItem}
-              onToggleFavorite={handleToggleFavorite}
-              onToast={onToast}
-            />
-          ))}
-        </div>
-      )}
+      {videos.map((item, idx) => (
+        <VideoTile
+          key={item.id}
+          item={item}
+          timestampLabel={timeLabel}
+          showOverlayTime={showOverlayTimeOnMedia && idx === videos.length - 1}
+          onOpen={setPreviewItem}
+        />
+      ))}
 
       {audios.map((item) => (
         <CompanionAudioBubble
@@ -1457,6 +1315,7 @@ export function CompanionMediaMessage({
           companionAvatarUrl={companionAvatarUrl}
           companionName={companionName}
           timestamp={timestamp}
+          isUser={isUser}
           defaultSpeed={voiceSpeed}
           defaultPitch={voicePitch}
           onToast={onToast}
@@ -1464,7 +1323,7 @@ export function CompanionMediaMessage({
       ))}
 
       {sharedSongs.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {sharedSongs.map((s) => (
             <CompanionSongCard key={s.id} song={s} onToast={onToast} />
           ))}
@@ -1478,16 +1337,15 @@ export function CompanionMediaMessage({
             lang={voiceLanguage === 'ta-IN' || voiceLanguage === 'ta' ? 'ta' : 'en'}
             speed={voiceSpeed}
             pitch={voicePitch}
-            label="Read Aloud"
+            label="Play"
           />
         </div>
       )}
 
-      {note && <p className="text-[10px] text-[#A1A1AA]">{note}</p>}
-
       {previewItem && (
         <CompanionImageLightbox
           item={previewItem}
+          albumItems={visualAlbum.length > 1 ? visualAlbum : undefined}
           onClose={() => setPreviewItem(null)}
           onToggleFavorite={handleToggleFavorite}
           onItemCreated={handleItemCreated}

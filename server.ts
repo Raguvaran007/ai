@@ -167,6 +167,10 @@ import {
   saveSharedSongToGallery,
   searchAndSaveNaturePhotos,
   searchAuthorizedSongs,
+  deleteRawCompanionBlob,
+  detectMediaMimeFromBytes,
+  readRawCompanionBlob,
+  saveRawCompanionBlob,
   updateCompanionGalleryItem,
 } from './src/server/companion-media.ts';
 import { ALLOWED_EXTENSIONS, extractDocumentText, getExtension, splitIntoChunks } from './src/server/documents.ts';
@@ -1666,6 +1670,56 @@ app.delete('/api/messages/:id', requireAuth, async (req: AuthRequest, res: Respo
   }
 });
 
+app.post('/api/messages/bulk-delete', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { ids } = z
+      .object({ ids: z.array(z.number().int().positive()).min(1).max(200) })
+      .parse(req.body ?? {});
+    const deleted = await db
+      .delete(messages)
+      .where(and(eq(messages.userId, req.dbUser!.id), inArray(messages.id, ids)))
+      .returning({ id: messages.id });
+    res.json({ deletedCount: deleted.length, deletedIds: deleted.map((d) => d.id) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to delete messages.' });
+  }
+});
+
+app.patch('/api/messages/:id/reaction', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const msgId = Number(req.params.id);
+    if (!Number.isInteger(msgId) || msgId <= 0) {
+      res.status(400).json({ error: 'Invalid message ID.' });
+      return;
+    }
+    const { reaction } = z
+      .object({ reaction: z.string().max(16).nullable() })
+      .parse(req.body ?? {});
+    const [existing] = await db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.id, msgId), eq(messages.userId, req.dbUser!.id)))
+      .limit(1);
+    if (!existing) {
+      res.status(404).json({ error: 'Message not found.' });
+      return;
+    }
+    const currentMeta =
+      existing.attachmentMetaJson && typeof existing.attachmentMetaJson === 'object'
+        ? (existing.attachmentMetaJson as Record<string, unknown>)
+        : {};
+    const nextMeta = { ...currentMeta, reaction: reaction || null };
+    const [updated] = await db
+      .update(messages)
+      .set({ attachmentMetaJson: nextMeta })
+      .where(and(eq(messages.id, msgId), eq(messages.userId, req.dbUser!.id)))
+      .returning();
+    res.json({ message: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save reaction.' });
+  }
+});
+
 // Real-time SSE AI Chat Streaming Endpoint
 const chatStreamSchema = z.object({
   conversationId: z.number().int().optional(),
@@ -2951,6 +3005,274 @@ app.put('/api/companion/preferences', requireAuth, async (req: AuthRequest, res:
     res.json({ preferences });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid preferences payload.' });
+  }
+});
+
+// Persist user-uploaded media message (photo, GIF, video, audio) directly inside companion chat history
+app.post('/api/companion/messages/media', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const body = z
+      .object({
+        conversationId: z.number().int().positive().nullable().optional(),
+        role: z.enum(['user', 'assistant']).optional(),
+        content: z.string().max(4000).optional(),
+        galleryItemId: z.number().int().positive().optional(),
+        mediaType: z.enum(['image', 'video', 'audio']),
+        replyTo: z
+          .object({
+            id: z.number().int(),
+            role: z.enum(['user', 'assistant']),
+            content: z.string().max(240),
+          })
+          .nullable()
+          .optional(),
+      })
+      .parse(req.body ?? {});
+
+    let convId = body.conversationId ?? null;
+    if (convId) {
+      const [conv] = await db
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(and(eq(conversations.id, convId), eq(conversations.userId, req.dbUser!.id)))
+        .limit(1);
+      if (!conv) convId = null;
+    }
+    if (!convId) {
+      const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+      const [createdConv] = await db
+        .insert(conversations)
+        .values({
+          userId: req.dbUser!.id,
+          title: `Chat with ${profile.companionName}`,
+          assistantType: 'companion',
+          mode: 'instant',
+          model: 'helium-companion',
+        })
+        .returning({ id: conversations.id });
+      convId = createdConv.id;
+    }
+
+    let items: unknown[] = [];
+    if (body.galleryItemId) {
+      const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+      const allItems = await listCompanionGallery({
+        userId: req.dbUser!.id,
+        companionId: profile.id,
+      });
+      const match = allItems.find((it) => it.id === body.galleryItemId);
+      if (match) items = [match];
+    }
+
+    const attachmentMeta = {
+      type: 'companion_media',
+      mediaType: body.mediaType,
+      items,
+      ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+    };
+
+    const [saved] = await db
+      .insert(messages)
+      .values({
+        conversationId: convId,
+        userId: req.dbUser!.id,
+        role: body.role || 'user',
+        content: (body.content || '').trim(),
+        status: 'completed',
+        model: 'user-media',
+        mode: 'instant',
+        attachmentMetaJson: attachmentMeta,
+      })
+      .returning();
+
+    await db
+      .update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(conversations.id, convId));
+
+    res.status(201).json({ conversationId: convId, message: saved });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save media message.' });
+  }
+});
+
+// Private Chat Wallpaper ("My Phone Gallery") — preserves original faces & image quality, zero AI/paid APIs
+const wallpaperUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+});
+
+const wallpaperSettingsSchema = z.object({
+  enabled: z.boolean().optional(),
+  scale: z.number().min(1).max(3).optional(),
+  posX: z.number().min(0).max(100).optional(),
+  posY: z.number().min(0).max(100).optional(),
+  blur: z.number().min(0).max(20).optional(),
+  dim: z.number().min(0).max(85).optional(),
+});
+
+function parseWallpaperPrefs(prefsMap: Record<string, string>) {
+  const hasImage = Boolean(prefsMap.chatWallpaperKey);
+  try {
+    const raw = prefsMap.chatWallpaperSettings ? JSON.parse(prefsMap.chatWallpaperSettings) : {};
+    return {
+      enabled: raw.enabled !== false && hasImage,
+      hasImage,
+      scale: Number.isFinite(Number(raw.scale)) ? Math.min(3, Math.max(1, Number(raw.scale))) : 1,
+      posX: Number.isFinite(Number(raw.posX)) ? Math.min(100, Math.max(0, Number(raw.posX))) : 50,
+      posY: Number.isFinite(Number(raw.posY)) ? Math.min(100, Math.max(0, Number(raw.posY))) : 50,
+      blur: Number.isFinite(Number(raw.blur)) ? Math.min(20, Math.max(0, Number(raw.blur))) : 0,
+      dim: Number.isFinite(Number(raw.dim)) ? Math.min(85, Math.max(0, Number(raw.dim))) : 28,
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+    };
+  } catch {
+    return { enabled: hasImage, hasImage, scale: 1, posX: 50, posY: 50, blur: 0, dim: 28 };
+  }
+}
+
+app.get('/api/companion/wallpaper', requireAuth, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const prefsRows = await getCompanionPreferences(profile.id, req.dbUser!.id);
+    const prefsMap: Record<string, string> = {};
+    for (const r of prefsRows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const settings = parseWallpaperPrefs(prefsMap);
+    const v = settings.updatedAt ? encodeURIComponent(settings.updatedAt) : '1';
+    res.json({
+      settings,
+      fileUrl: settings.hasImage ? `/api/companion/wallpaper/file?v=${v}` : null,
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to load chat wallpaper settings.' });
+  }
+});
+
+app.post(
+  '/api/companion/wallpaper/upload',
+  requireAuth,
+  wallpaperUpload.single('file'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const file = req.file;
+      if (!file || !file.buffer || file.buffer.length === 0) {
+        res.status(400).json({ error: 'Please choose an image from your phone gallery.' });
+        return;
+      }
+      const detectedMime = detectMediaMimeFromBytes(file.buffer, file.mimetype || '');
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(detectedMime)) {
+        res.status(400).json({ error: 'Only PNG, JPEG, or WebP photos can be used as wallpaper.' });
+        return;
+      }
+      const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+      const storageKey = `wallpaper_u${req.dbUser!.id}_c${profile.id}`;
+      const ok = await saveRawCompanionBlob(req.dbUser!.id, storageKey, detectedMime, file.buffer);
+      if (!ok) {
+        res.status(400).json({ error: 'Wallpaper image is empty or exceeds the maximum size (15 MB).' });
+        return;
+      }
+      const rawSettings = {
+        enabled: true,
+        scale: Math.min(3, Math.max(1, Number(req.body?.scale) || 1)),
+        posX: Math.min(100, Math.max(0, Number.isFinite(Number(req.body?.posX)) ? Number(req.body.posX) : 50)),
+        posY: Math.min(100, Math.max(0, Number.isFinite(Number(req.body?.posY)) ? Number(req.body.posY) : 50)),
+        blur: Math.min(20, Math.max(0, Number(req.body?.blur) || 0)),
+        dim: Math.min(85, Math.max(0, Number.isFinite(Number(req.body?.dim)) ? Number(req.body.dim) : 28)),
+        updatedAt: new Date().toISOString(),
+      };
+      await upsertCompanionPreferences(profile.id, req.dbUser!.id, {
+        chatWallpaperKey: storageKey,
+        chatWallpaperMime: detectedMime,
+        chatWallpaperSettings: JSON.stringify(rawSettings),
+      });
+      res.status(201).json({
+        settings: { ...rawSettings, hasImage: true },
+        fileUrl: `/api/companion/wallpaper/file?v=${encodeURIComponent(rawSettings.updatedAt)}`,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to save wallpaper.' });
+    }
+  }
+);
+
+app.put('/api/companion/wallpaper/settings', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const patch = wallpaperSettingsSchema.parse(req.body ?? {});
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const prefsRows = await getCompanionPreferences(profile.id, req.dbUser!.id);
+    const prefsMap: Record<string, string> = {};
+    for (const r of prefsRows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const current = parseWallpaperPrefs(prefsMap);
+    const next = {
+      enabled: patch.enabled !== undefined ? patch.enabled : current.enabled,
+      scale: patch.scale ?? current.scale,
+      posX: patch.posX ?? current.posX,
+      posY: patch.posY ?? current.posY,
+      blur: patch.blur ?? current.blur,
+      dim: patch.dim ?? current.dim,
+      updatedAt: new Date().toISOString(),
+    };
+    await upsertCompanionPreferences(profile.id, req.dbUser!.id, {
+      chatWallpaperSettings: JSON.stringify(next),
+    });
+    res.json({
+      settings: { ...next, hasImage: current.hasImage },
+      fileUrl: current.hasImage ? `/api/companion/wallpaper/file?v=${encodeURIComponent(next.updatedAt)}` : null,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update wallpaper settings.' });
+  }
+});
+
+app.get('/api/companion/wallpaper/file', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const prefsRows = await getCompanionPreferences(profile.id, req.dbUser!.id);
+    const prefsMap: Record<string, string> = {};
+    for (const r of prefsRows) prefsMap[r.preferenceKey] = r.preferenceValue;
+    const storageKey = prefsMap.chatWallpaperKey;
+    if (!storageKey) {
+      res.status(404).json({ error: 'No custom wallpaper set.' });
+      return;
+    }
+    const found = await readRawCompanionBlob(req.dbUser!.id, storageKey);
+    if (!found) {
+      res.status(404).json({ error: 'Wallpaper file not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', found.mimeType || prefsMap.chatWallpaperMime || 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(found.bytes);
+  } catch {
+    res.status(500).json({ error: 'Failed to load wallpaper file.' });
+  }
+});
+
+app.delete('/api/companion/wallpaper', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const storageKey = `wallpaper_u${req.dbUser!.id}_c${profile.id}`;
+    await deleteRawCompanionBlob(req.dbUser!.id, storageKey);
+    await upsertCompanionPreferences(profile.id, req.dbUser!.id, {
+      chatWallpaperKey: '',
+      chatWallpaperMime: '',
+      chatWallpaperSettings: JSON.stringify({
+        enabled: false,
+        scale: 1,
+        posX: 50,
+        posY: 50,
+        blur: 0,
+        dim: 28,
+        updatedAt: new Date().toISOString(),
+      }),
+    });
+    res.json({
+      reset: true,
+      settings: { enabled: false, hasImage: false, scale: 1, posX: 50, posY: 50, blur: 0, dim: 28 },
+      fileUrl: null,
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to reset wallpaper.' });
   }
 });
 

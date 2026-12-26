@@ -203,8 +203,8 @@ export function VektorDreamBar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#235475] bg-[#071525] px-3 py-1.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto">
+      <div className="flex w-full min-w-0 items-center justify-between gap-2 border-b border-[#235475] bg-[#071525] px-2.5 py-1.5 sm:px-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar">
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold tracking-wide text-[#00D9FF]">
             <Sparkles className="h-3 w-3" />
             Vektor Dream
@@ -312,7 +312,7 @@ export function VektorDreamBar({
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
               <label className="col-span-1 space-y-1">
                 <span className="text-[var(--text-secondary)]">Name</span>
                 <input
@@ -451,7 +451,7 @@ export function VektorDreamBar({
                 />
               </label>
 
-              <label className="col-span-2 space-y-1">
+              <label className="space-y-1 sm:col-span-2">
                 <span className="text-[var(--text-secondary)]">Biography &amp; Vibe</span>
                 <textarea
                   rows={2}

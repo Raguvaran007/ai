@@ -164,6 +164,19 @@ export default function App() {
     initNativeKeyboardListeners((h) => setKeyboardHeight(h)).then((fn) => {
       cleanupKb = fn;
     });
+
+    // Browser & PWA virtual keyboard awareness via visualViewport API
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    const onViewportResize = () => {
+      if (!vv) return;
+      const delta = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setKeyboardHeight(delta > 120 ? delta : 0);
+    };
+    if (vv) {
+      vv.addEventListener('resize', onViewportResize);
+      vv.addEventListener('scroll', onViewportResize);
+    }
+
     initNativeBackButton(() => {
       if (backStateRef.current.mobileMenuOpen) {
         setMobileMenuOpen(false);
@@ -182,6 +195,10 @@ export default function App() {
       cleanupNet?.();
       cleanupKb?.();
       cleanupBack?.();
+      if (vv) {
+        vv.removeEventListener('resize', onViewportResize);
+        vv.removeEventListener('scroll', onViewportResize);
+      }
     };
   }, []);
 
@@ -958,7 +975,7 @@ export default function App() {
 
   return (
     <div
-      className="flex h-full w-full overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)] pt-safe pl-safe pr-safe"
+      className="flex h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)] pt-safe pl-safe pr-safe"
       style={keyboardHeight > 0 ? { paddingBottom: `${keyboardHeight}px` } : undefined}
     >
       <Sidebar

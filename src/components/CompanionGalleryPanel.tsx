@@ -755,7 +755,7 @@ export function CompanionGalleryPanel({
 
       {/* Filters & Upload Toolbar */}
       <div className="shrink-0 flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#1a1821] px-3 py-2.5 sm:px-4">
-        <div className="relative flex-1 min-w-[160px]">
+        <div className="relative min-w-0 flex-1 basis-[150px]">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#A1A1AA]" />
           <input
             type="text"
@@ -765,13 +765,13 @@ export function CompanionGalleryPanel({
             className="w-full rounded-lg bg-[#29262F] py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-[#A1A1AA] focus:outline-none focus:ring-1 focus:ring-[#F472B6]"
           />
         </div>
-        <div className="relative">
+        <div className="relative min-w-0">
           <Calendar className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#A1A1AA]" />
           <input
             type="date"
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
-            className="rounded-lg bg-[#29262F] py-1.5 pl-8 pr-2 text-xs text-white focus:outline-none"
+            className="max-w-[148px] rounded-lg bg-[#29262F] py-1.5 pl-8 pr-2 text-xs text-white focus:outline-none sm:max-w-none"
           />
         </div>
         <button

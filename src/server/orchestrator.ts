@@ -36,8 +36,10 @@ import {
   getCompanionFamilyProfilesRaw,
   getCompanionPreferences,
   getOrCreateCompanionProfile,
+  isDetailedCompanionRequest,
   isDirectIdentityQuestion,
   parseVoiceSettings,
+  sanitizeCompanionReply,
   updateCompanionLocation,
 } from './companion.ts';
 import { getActiveCompanionWorld } from './companion-worlds.ts';
@@ -605,14 +607,15 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
                 ? '3 to 4 warm, expressive, conversational sentences (about 30 to 50 seconds spoken)'
                 : '2 natural, warm conversational sentences (about 15 to 25 seconds spoken)';
 
+          const voiceLangLabel = langIsTa ? 'natural spoken Tamil (தமிழ் script)' : 'natural spoken Tanglish';
           const contextInstruction =
             mmIntent.voiceContext === 'kavithai'
-              ? `Write a short, sweet, romantic 4-6 line original ${langIsTa ? 'Tamil' : 'Tanglish/Tamil'} love kavithai to speak aloud in response to: "${input.userPrompt}". No emojis or markdown.`
+              ? `Write a short, sweet, romantic 4-6 line original ${voiceLangLabel} love kavithai to speak aloud in response to: "${input.userPrompt}". Reply in Tamil or Tanglish only. No English stage directions, emojis, or markdown.`
               : mmIntent.voiceContext === 'good_night'
-                ? `Write a cute, warm, soothing good night voice message (${lengthGuide}) replying to: "${input.userPrompt}". No emojis or markdown.`
+                ? `Write a cute, warm, soothing good night voice message in ${voiceLangLabel} (${lengthGuide}) replying to: "${input.userPrompt}". Reply in Tamil or Tanglish only. No English stage directions, emojis, or markdown.`
                 : mmIntent.voiceContext === 'good_morning'
-                  ? `Write a cheerful, sweet good morning voice message (${lengthGuide}) replying to: "${input.userPrompt}". No emojis or markdown.`
-                  : `Write a natural, soft, warm spoken voice note (${lengthGuide}) replying to: "${input.userPrompt}". Avoid repeating filter coffee, Amma, or biryani unless the user asked. Do NOT include emojis, brackets, or markdown.`;
+                  ? `Write a cheerful, sweet good morning voice message in ${voiceLangLabel} (${lengthGuide}) replying to: "${input.userPrompt}". Reply in Tamil or Tanglish only. No English stage directions, emojis, or markdown.`
+                  : `Write a natural, soft, warm spoken voice note in ${voiceLangLabel} (${lengthGuide}) replying to: "${input.userPrompt}". Reply in Tamil or Tanglish only. No English stage directions, emojis, brackets, or markdown.`;
 
           pushProgress('Preparing voice message...');
           const gen = await ai.interactions.create({
@@ -623,17 +626,22 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             store: false,
           });
           const spokenLine =
-            (gen.output_text || '').replace(/[*#`]/g, '').trim() ||
-            `Hey da, ${charName} inga irukken! Un day epdi pochu?`;
+            sanitizeCompanionReply(gen.output_text || '', {
+              voiceMode: true,
+              allowLong: mmIntent.voiceContext === 'kavithai' || voicePrefs.voiceDuration === 'extended',
+            }) ||
+            (langIsTa
+              ? `ஹே செல்லம், இங்கதான் இருக்கேன்.`
+              : `Hey chellam, inga thaan irukken.`);
 
           const ttsLang: 'ta-IN' | 'en-US' =
             voicePrefs.voiceLanguage === 'ta-IN'
               ? 'ta-IN'
-              : voicePrefs.voiceLanguage === 'en-US'
-                ? 'en-US'
-                : langIsTa || /[\u0B80-\u0BFF]/.test(spokenLine)
-                  ? 'ta-IN'
-                  : 'en-US';
+              : langIsTa || /[\u0B80-\u0BFF]/.test(spokenLine)
+                ? 'ta-IN'
+                : voicePrefs.voiceLanguage === 'en-US'
+                  ? 'en-US'
+                  : 'ta-IN';
 
           const voiceStart = Date.now();
           const voiceRes = await generateAndSaveCompanionVoiceMessage({
@@ -1043,10 +1051,8 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           if (actionSpec.usesFadeToBlack && !actionPolicy.allowMatureConversations && !effectiveChildrenPresent) {
             emitDelta(
               langIsTa
-                ? `*அன்பாகப் புன்னகைத்து உன் கையைப் பிடித்துக் கொள்கிறேன்* உன் கூட அமைதியா, இனிமையா நேரம் செலவிட எனக்கு எப்பவும் பிடிக்கும் கண்ணா. இன்னும் ஆழமான ரொமான்டிக் ரோல்பிளே வேணும்னா Settings-ல 18+ Mature Mode ஆன் பண்ணுங்க. 💕`
-                : langIsTanglish
-                  ? `*smiles warmly and gently holds your hand* Un kooda cozy-ah, sweet-ah neram selavida enakku eppavume romba pidikkum da. Deeper romantic roleplay venumna Settings-la 18+ Mature Mode enable panniko. 💕`
-                  : `*smiles warmly and gently holds your hand* I always love spending sweet, cozy time with you. If you'd like deeper romantic roleplay, you can enable 18+ Mature Mode in Settings. 💕`
+                ? `உன் கூட இனிமையா நேரம் செலவிட எனக்கு எப்பவும் பிடிக்கும் கண்ணா. இன்னும் ஆழமான ரொமான்டிக் உரையாடல் வேணும்னா Settings-ல 18+ Mature Mode ஆன் பண்ணுங்க. 💕`
+                : `Un kooda sweet-ah neram selavida enakku eppavume romba pidikkum da. Deeper romantic roleplay venumna Settings-la 18+ Mature Mode enable panniko. 💕`
             );
             pushProgress('Response completed');
             return finishResult();
@@ -1070,32 +1076,28 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               generation_config: { thinking_level: 'minimal' },
               store: false,
             });
-            const actionText = (actionGen.output_text || '').trim();
+            const actionText = sanitizeCompanionReply(actionGen.output_text || '', {
+              allowLong: isDetailedCompanionRequest(input.userPrompt),
+            });
             if (actionText) {
               emitDelta(actionText);
             } else if (effectiveChildrenPresent && actionSpec.isAdultIntimacy) {
               emitDelta(
                 langIsTa
-                  ? `*மென்மையாகப் புன்னகைத்து* இப்போ குழந்தைகள் / குடும்பத்தினர் பக்கத்துல இருக்காங்க கண்ணா, அவங்க தூங்கின பிறகு நாம தனியா நேரம் செலவிடலாம். 🫂`
-                  : langIsTanglish
-                    ? `*smiles softly and gently holds your hand* Ippo kids/family pakkathula irukkanga da — namma private couple time-ai avanga thoongina apram vachukalam. 🫂`
-                    : `*smiles softly and gently holds your hand* With kids or family around right now, let's keep things sweet and save our private time for later when it's just the two of us. 🫂`
+                  ? `இப்போ குடும்பத்தினர் பக்கத்துல இருக்காங்க கண்ணா, அவங்க தூங்கின பிறகு நாம தனியா பேசலாம். 🫂`
+                  : `Ippo family pakkathula irukkanga da — namma private couple time-ai avanga thoongina apram vachukalam. 🫂`
               );
             } else if (actionSpec.isAdultIntimacy && !actionPolicy.allowMatureConversations) {
               emitDelta(
                 langIsTa
-                  ? `*அன்பாகப் புன்னகைத்து* இங்க உன் பக்கத்திலேயே இருக்கேன் கண்ணா. இன்னும் ஆழமான ரொமான்டிக் ரோல்பிளே வேணும்னா Settings-ல 18+ Mature Mode ஆன் பண்ணுங்க. 💕`
-                  : langIsTanglish
-                    ? `*smiles warmly and sits close beside you* Un kooda cozy-ah pesa naan ready da. Deep romantic roleplay venumna Settings-la 18+ Mature Mode enable panniko. 💕`
-                    : `*smiles warmly and sits close beside you* I'd love a sweet, cozy evening together. If you'd like deeper romantic roleplay, you can enable 18+ Mature Mode in Settings. 💕`
+                  ? `இங்க உன் பக்கத்திலேயே இருக்கேன் கண்ணா. இன்னும் ஆழமான ரொமான்டிக் உரையாடல் வேணும்னா Settings-ல 18+ Mature Mode ஆன் பண்ணுங்க. 💕`
+                  : `Un kooda cozy-ah pesa naan ready da. Deeper romantic roleplay venumna Settings-la 18+ Mature Mode enable panniko. 💕`
               );
             } else {
               emitDelta(
                 langIsTa
-                  ? `*மென்மையாக அருகில் வந்து சிரிக்கிறாள்* ${actionSpec.suggestedEmojis[0] || '😘'} இங்கதான் இருக்கேன் கண்ணா.`
-                  : langIsTanglish
-                    ? `*smiles softly and leans closer* ${actionSpec.suggestedEmojis[0] || '😘'} Inga thaan irukken da.`
-                    : `*smiles softly and leans closer* ${actionSpec.suggestedEmojis[0] || '😘'} Right here with you, love.`
+                  ? `இங்கதான் உன் பக்கத்திலேயே இருக்கேன் கண்ணா. ${actionSpec.suggestedEmojis[0] || '😘'}`
+                  : `Inga thaan un pakkathulaye irukken da. ${actionSpec.suggestedEmojis[0] || '😘'}`
               );
             }
           } catch (actionErr) {
@@ -1106,28 +1108,24 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             if (effectiveChildrenPresent && actionSpec.isAdultIntimacy) {
               emitDelta(
                 langIsTa
-                  ? `*மென்மையாகப் புன்னகைத்து* இப்போ குழந்தைகள் / குடும்பத்தினர் பக்கத்துல இருக்காங்க கண்ணா, அவங்க தூங்கின பிறகு நாம தனியா நேரம் செலவிடலாம். 🫂`
-                  : langIsTanglish
-                    ? `*smiles softly and gently holds your hand* Ippo kids/family pakkathula irukkanga da — namma private couple time-ai avanga thoongina apram vachukalam. 🫂`
-                    : `*smiles softly and gently holds your hand* With kids or family around right now, let's keep things sweet and save our private time for later when it's just the two of us. 🫂`
+                  ? `இப்போ குடும்பத்தினர் பக்கத்துல இருக்காங்க கண்ணா, அவங்க தூங்கின பிறகு நாம தனியா பேசலாம். 🫂`
+                  : `Ippo family pakkathula irukkanga da — namma private couple time-ai avanga thoongina apram vachukalam. 🫂`
               );
             } else if (actionSpec.isAdultIntimacy && !actionPolicy.allowMatureConversations) {
               emitDelta(
                 langIsTa
-                  ? `*அன்பாகப் புன்னகைத்து* இங்க உன் பக்கத்திலேயே இருக்கேன் கண்ணா. இன்னும் ஆழமான ரொமான்டிக் ரோல்பிளே வேணும்னா Settings-ல 18+ Mature Mode ஆன் பண்ணுங்க. 💕`
-                  : langIsTanglish
-                    ? `*smiles warmly and sits close beside you* Un kooda cozy-ah pesa naan ready da. Deep romantic roleplay venumna Settings-la 18+ Mature Mode enable panniko. 💕`
-                    : `*smiles warmly and sits close beside you* I'd love a sweet, cozy evening together. If you'd like deeper romantic roleplay, you can enable 18+ Mature Mode in Settings. 💕`
+                  ? `இங்க உன் பக்கத்திலேயே இருக்கேன் கண்ணா. இன்னும் ஆழமான ரொமான்டிக் உரையாடல் வேணும்னா Settings-ல 18+ Mature Mode ஆன் பண்ணுங்க. 💕`
+                  : `Un kooda cozy-ah pesa naan ready da. Deeper romantic roleplay venumna Settings-la 18+ Mature Mode enable panniko. 💕`
               );
             } else {
               emitDelta(
                 matchedActionMedia
-                  ? langIsTanglish
-                    ? `*softly smiles and leans in* Indha paar da ${actionSpec.suggestedEmojis[0] || '😘'}`
-                    : `*softly smiles and leans in* Sending this straight to you ${actionSpec.suggestedEmojis[0] || '😘'}`
-                  : langIsTanglish
-                    ? `*looks at you softly with a warm smile* Right here beside you da ${actionSpec.suggestedEmojis[0] || '😘'}`
-                    : `*looks at you softly with a warm smile* Right here beside you, love ${actionSpec.suggestedEmojis[0] || '😘'}`
+                  ? langIsTa
+                    ? `இதைப் பாரு கண்ணா! ${actionSpec.suggestedEmojis[0] || '😘'}`
+                    : `Indha paar da! ${actionSpec.suggestedEmojis[0] || '😘'}`
+                  : langIsTa
+                    ? `இங்கதான் உன் பக்கத்திலேயே இருக்கேன் கண்ணா. ${actionSpec.suggestedEmojis[0] || '😘'}`
+                    : `Inga thaan un pakkathulaye irukken da. ${actionSpec.suggestedEmojis[0] || '😘'}`
               );
             }
           }
@@ -1938,6 +1936,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
 
     let companionSystemPrompt: string | null = null;
     let repReport: RepetitionReport | null = null;
+    let companionAllowLongEducation = false;
     let compProfileForPolicy: { id: number; matureModeEnabled: boolean; ageVerified: boolean } | null = null;
     if (isCompanionActive) {
       const compProfile = await getOrCreateCompanionProfile(input.userId);
@@ -2077,37 +2076,40 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
 
       const activeWorld = await getActiveCompanionWorld(input.userId, activeCompProfile.id);
 
-      // Contextual real ZIP library media attachment (never fabricates media!)
+      // Contextual real private Gallery photo/GIF/video attachment (never fabricates media!)
+      const autoMediaPattern =
+        /\b(photo|pic|selfie|image|video|gif|moment|memory|scene|outfit|dress|saree|home|family|wedding|marriage|kiss|hug|cuddle|dance|love|miss|smile|blush|wink|mutham|katti\s*pidi|kaadhal|kadhal|azhagu|vetkam|sirippu)\b|(போட்டோ|படம்|செல்பி|வீடியோ|முத்தம்|கட்டி\s*பிடி|காதல்|சிரிப்பு|வெட்கம்)/i;
+      const animatedHintPattern =
+        /\b(kiss|hug|cuddle|dance|smile|blush|wink|love|miss|mutham|katti\s*pidi)\b|(முத்தம்|கட்டி\s*பிடி|சிரிப்பு|வெட்கம்)/i;
       if (
         !attachmentMeta &&
-        activeWorld &&
-        activeWorld.autoMediaFrequency !== 'off' &&
-        /\b(photo|pic|selfie|image|video|gif|moment|memory|scene|outfit|dress|saree|home|family|wedding|marriage|kiss|hug|cuddle|dance)\b/i.test(
-          input.userPrompt
-        )
+        activeWorld?.autoMediaFrequency !== 'off' &&
+        autoMediaPattern.test(input.userPrompt)
       ) {
         try {
           const recentIds = await getRecentlySentGalleryIds(input.userId, input.conversationId, 20);
           const libQuery = [
             input.userPrompt,
-            activeWorld.currentScene,
-            activeWorld.currentDateScenario,
-            activeWorld.activeOutfit,
-            activeWorld.location,
+            activeWorld?.currentScene,
+            activeWorld?.currentDateScenario,
+            activeWorld?.activeOutfit,
+            activeWorld?.location,
           ]
             .filter(Boolean)
             .join(' ');
           const regularFamilyPresent =
-            Boolean(activeWorld.childrenPresent) || detectChildrenOrFamilyInMessage(input.userPrompt);
+            Boolean(activeWorld?.childrenPresent) || detectChildrenOrFamilyInMessage(input.userPrompt);
           const matchedMedia = await pickContextualLibraryMedia({
             userId: input.userId,
             companionId: activeCompProfile.id,
             query: libQuery,
-            preferredMediaType: /\bvideo\b/i.test(input.userPrompt)
+            preferredMediaType: /\bvideo\b|வீடியோ/i.test(input.userPrompt)
               ? 'video'
               : /\bgif\b/i.test(input.userPrompt)
                 ? 'gif'
-                : 'any',
+                : animatedHintPattern.test(input.userPrompt)
+                  ? 'animated_first'
+                  : 'any',
             requireRelevance: true,
             allowMature:
               Boolean(activeCompProfile.matureModeEnabled && activeCompProfile.ageVerified) &&
@@ -2121,7 +2123,9 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               type: 'companion_media',
               mediaType: mediaDto.mediaType === 'video' ? 'video' : mediaDto.mediaType === 'audio' ? 'audio' : 'image',
               items: [mediaDto],
-              note: `Matched from your saved library · ${activeWorld.name}`,
+              note: activeWorld?.name
+                ? `Matched from your private Gallery · ${activeWorld.name}`
+                : 'Matched from your private Gallery',
             };
             input.emit('companion_media', attachmentMeta);
           }
@@ -2163,6 +2167,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
       const skipBedroomRoleplay =
         regularContentRoute.category === 'adult_education' ||
         regularAdultSettings.conversationStyle === 'education_health';
+      companionAllowLongEducation = skipBedroomRoleplay;
       const regularAdvancedDirective = skipBedroomRoleplay
         ? ''
         : buildAdvancedRomanticDirective({
@@ -2422,29 +2427,34 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
         }
 
         if (!input.signal.aborted && candidateText.trim()) {
-          const check = isResponseRepetitive(candidateText, repReport);
+          const allowLongComp =
+            routing.isPoetryRequest ||
+            isDetailedCompanionRequest(input.userPrompt) ||
+            companionAllowLongEducation;
+          const cleanCandidate = sanitizeCompanionReply(candidateText, { allowLong: allowLongComp });
+          const check = isResponseRepetitive(cleanCandidate || candidateText, repReport);
           if (check.repetitive) {
             console.warn('[AntiRepetition] Regenerating companion reply:', check.reasons.join('; '));
             try {
               const retryRes = await ai.interactions.create({
                 model: effectiveModel,
                 input: conversationInput as never,
-                system_instruction: `${systemInstruction}\n\nREGENERATION FIX: Your previous draft was rejected because: ${check.reasons.join(', ')}. Write a completely fresh, natural reply addressing what the user just said without repeating those words, foods, drinks, family mentions, openings, or ending with a question if told not to.`,
+                system_instruction: `${systemInstruction}\n\nREGENERATION FIX (STRICT): Your previous draft was rejected because: ${check.reasons.join(', ')}. Write a completely fresh, short WhatsApp-style Tamil/Tanglish reply (3–15 words) with NO *italic narration*, NO asterisks, and NO repeated lines.`,
                 generation_config: { thinking_level: thinkingLevel },
                 stream: false,
                 store: false,
               });
-              const fresh = (retryRes.output_text ?? '').trim();
+              const fresh = sanitizeCompanionReply(retryRes.output_text ?? '', { allowLong: allowLongComp });
               if (fresh) {
                 emitDelta(fresh);
               } else {
-                emitDelta(candidateText);
+                emitDelta(cleanCandidate || candidateText);
               }
             } catch {
-              emitDelta(candidateText);
+              emitDelta(cleanCandidate || candidateText);
             }
           } else {
-            emitDelta(candidateText);
+            emitDelta(cleanCandidate || candidateText);
           }
         }
       } else if (routing.needsWebSearch) {

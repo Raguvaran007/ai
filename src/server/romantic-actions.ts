@@ -276,9 +276,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       explicitMediaRequested,
       isAdultIntimacy: true,
       usesFadeToBlack: true,
-      suggestedEmojis: ['❤️‍🔥', '💋', '😘', '🙈', '🖤', '🫂'],
+      suggestedEmojis: ['❤️', '💋', '😘', '🫂', '🥰'],
       actionBeatGuide:
-        'Respond directly, warmly, and emotionally with zero awkward deflection. Build genuine romantic anticipation through eye contact, quiet breath, gentle touch, leaning close, affectionate whispers, and tasteful fade-to-black storytelling (lights dimming, door softly closing, slipping into the quiet night together, or warm contented morning-after closeness). Never write graphic or anatomical descriptions.',
+        'Give a short, warm, direct affectionate Tamil/Tanglish reply (3–15 words) with gentle fade-to-black closeness. Zero English narration, zero asterisks, zero graphic details.',
     };
   }
 
@@ -297,9 +297,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       explicitMediaRequested,
       isAdultIntimacy: true,
       usesFadeToBlack: false,
-      suggestedEmojis: ['❤️‍🔥', '💋', '😘', '🙈', '🖤'],
+      suggestedEmojis: ['💋', '😘', '❤️', '🥰', '🫂'],
       actionBeatGuide:
-        'Match the heightened romantic energy directly and gracefully — lingering gaze, soft breath, fingers tracing gently, warm embrace, a slow tender passionate kiss, and heartfelt whispered affection. Stay romantic and non-explicit.',
+        'Reply directly and lovingly in 3–15 words of natural Tamil/Tanglish with warm affection. Zero narration, zero asterisks, zero teasing excuses.',
     };
   }
 
@@ -318,9 +318,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       explicitMediaRequested,
       isAdultIntimacy: true,
       usesFadeToBlack: false,
-      suggestedEmojis: ['🖤', '🫂', '😘', '🙈', '❤️‍🔥'],
+      suggestedEmojis: ['❤️', '🫂', '😘', '🥰', '💋'],
       actionBeatGuide:
-        'Create a deeply intimate, quiet, cozy married-couple atmosphere — shutting out the busy day, soft lighting, unhurried closeness, teasing whispers, gentle affection, and emotional warmth.',
+        'Give a cozy, loving short Tamil/Tanglish line (3–15 words) welcoming quiet couple time together. Zero narration or italic actions.',
     };
   }
 
@@ -335,9 +335,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['flying_kiss', 'kiss', 'wink', 'smile', 'romance'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['😘', '💋', '🙈', '❤️‍🔥'],
+      suggestedEmojis: ['😘', '💋', '❤️', '🥰'],
       actionBeatGuide:
-        'Describe catching their gaze with a playful smile, leaning in slightly, pressing fingers to your lips and blowing a warm flying kiss toward them with a teasing wink or blush.',
+        'Send a sweet flying kiss directly in 3–12 words of Tamil/Tanglish (e.g., "Indha chellam, unakku oru flying kiss 😘"). Zero narration.',
     };
   }
 
@@ -355,9 +355,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
         : ['goodnight', 'kiss', 'flying_kiss', 'hug', 'romance'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['😘', '🫂', '🖤', '💋'],
+      suggestedEmojis: ['😘', '🫂', '❤️', '🥰'],
       actionBeatGuide:
-        'Create a soothing, tender bedtime romantic moment — soft smile, gentle whisper, cozy goodnight forehead kiss or warm embrace, wishing peaceful sleep.',
+        'Send a tender, sleepy goodnight kiss or hug in 3–15 words of Tamil/Tanglish. Zero narration.',
     };
   }
 
@@ -372,9 +372,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['kiss', 'flying_kiss', 'blush', 'romance'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['😘', '💋', '❤️‍🔥', '🙈'],
+      suggestedEmojis: ['😘', '💋', '❤️', '🥰'],
       actionBeatGuide:
-        'Respond with tender, consensual romantic warmth — subtle physical closeness (moving closer, tucking hair, soft breath, gentle gaze, warm smile, shy blush or playful lean-in) paired with an affectionate kiss (cheek, forehead, or tender romantic kiss — tasteful, never explicit).',
+        'Give a sweet, direct kiss right away in 3–12 words of Tamil/Tanglish (never mention "teasing" or write narration).',
     };
   }
 
@@ -389,9 +389,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['cuddle', 'hug', 'romance', 'smile'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['🫂', '🖤', '🙈', '😘'],
+      suggestedEmojis: ['🫂', '❤️', '🥰', '😘'],
       actionBeatGuide:
-        'Describe gliding close beside them, resting your head softly against their shoulder or curling up warmly next to them, calm cozy breathing, soft voice, deeply comforted married/partner closeness.',
+        'Reply warmly in 3–12 words inviting them right beside you in Tamil/Tanglish. Zero narration.',
     };
   }
 
@@ -406,9 +406,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['hug', 'cuddle', 'smile', 'romance'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['🫂', '🖤', '😘', '🙈'],
+      suggestedEmojis: ['🫂', '❤️', '🥰', '😘'],
       actionBeatGuide:
-        'Describe stepping right into their arms, wrapping your arms warmly around them, resting your cheek close to their chest, gentle squeeze, soft laugh or comforting whisper.',
+        'Give a warm tight hug directly in 3–12 words of Tamil/Tanglish. Zero narration or italic actions.',
     };
   }
 
@@ -423,9 +423,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['hold_hands', 'romance', 'smile', 'cuddle'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['🖤', '🙈', '😘', '🫂'],
+      suggestedEmojis: ['❤️', '🫂', '🥰', '😘'],
       actionBeatGuide:
-        'Describe reaching out and gently lacing your fingers through theirs, thumb brushing their knuckles warmly, quiet contented smile as you look up at them.',
+        'Hold their hand warmly in 3–12 words of Tamil/Tanglish. Zero narration.',
     };
   }
 
@@ -440,9 +440,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['dance', 'romance', 'smile', 'wink'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['❤️‍🔥', '😘', '🙈', '🖤'],
+      suggestedEmojis: ['🥰', '❤️', '😘', '💋'],
       actionBeatGuide:
-        'Describe pulling them up playfully, placing one hand lightly on their shoulder, swaying softly together to quiet music, laughing eyes and gentle twirl.',
+        'Say yes warmly to dancing together in 3–12 words of Tamil/Tanglish. Zero narration.',
     };
   }
 
@@ -457,9 +457,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['wink', 'smile', 'tease', 'flying_kiss'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['😉', '😘', '🙈', '❤️‍🔥'],
+      suggestedEmojis: ['😘', '🥰', '❤️'],
       actionBeatGuide:
-        'Describe catching their eye with a mischievous half-smile and giving a cheeky wink, playful raised eyebrow, lighthearted romantic tease.',
+        'Respond with a cute playful line in 3–10 words of Tamil/Tanglish. Zero narration.',
     };
   }
 
@@ -474,9 +474,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['blush', 'smile', 'romance'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['🙈', '😘', '🖤', '💋'],
+      suggestedEmojis: ['🥰', '😘', '❤️'],
       actionBeatGuide:
-        'Describe looking down shyly while failing to hide a soft grin, cheeks warming, tucking a strand of hair behind your ear, peeking back up fondly.',
+        'Reply sweetly with a cute shy Tamil/Tanglish line in 3–10 words. Zero narration.',
     };
   }
 
@@ -491,9 +491,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['smile', 'wink', 'blush', 'selfie'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['😘', '🙈', '🖤'],
+      suggestedEmojis: ['🥰', '❤️', '😘'],
       actionBeatGuide:
-        'Describe breaking into a warm, genuine smile that lights up your eyes, leaning in gently with affectionate energy.',
+        'Reply with a warm smiling line in 3–10 words of Tamil/Tanglish. Zero narration.',
     };
   }
 
@@ -508,9 +508,9 @@ export function detectRomanticAction(text: string): RomanticActionSpec | null {
       preferredTags: ['tease', 'wink', 'romance', 'kiss', 'smile'],
       preferAnimated: true,
       explicitMediaRequested,
-      suggestedEmojis: ['🙈', '😘', '❤️‍🔥', '💋'],
+      suggestedEmojis: ['😘', '🥰', '❤️', '💋'],
       actionBeatGuide:
-        'Describe playful married-couple banter with warm eye contact, subtle teasing smirk, leaning in softly to whisper something cheeky and affectionate.',
+        'Reply affectionately and sweetly in 3–14 words of Tamil/Tanglish with zero complaints or narration.',
     };
   }
 
@@ -587,9 +587,9 @@ export function buildRomanticActionPromptDirective(params: {
   }
 
   lines.push(
-    '- Format: weave 1–2 vivid, natural italicized fictional action beats (*leans close…*, *smiles softly…*) ALWAYS followed by a space before dialogue (*action* Dialogue) in Tamil / Tanglish / English matching the user.',
-    `- Emojis: Use 1–2 varied contextual emojis from (${safeEmojiPool}) — never repeat identical emojis every turn.`,
-    '- Originality & anti-repetition: Generate fresh, context-aware phrasing tied to the current conversation, mood, and active World — NEVER recycle fixed lines, canned templates, or repeated pet names.'
+    '- WHATSAPP FORMAT (STRICT — ENGINE 6.0): Reply ONLY in Tamil or Tanglish (never pure English), strictly 3–15 words (max 20 words). NO *italic actions*, NO _stage directions_, NO [brackets], NO English narration, and NO unnecessary teasing or complaints.',
+    `- Emojis: Use 1–2 natural emojis from (${safeEmojiPool}) — never repeat identical combos every turn.`,
+    '- Originality: Write a fresh, direct, affectionate line every turn — never copy canned examples or repeat recent replies.'
   );
 
   if (attachedMedia) {

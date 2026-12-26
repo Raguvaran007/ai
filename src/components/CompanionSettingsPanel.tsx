@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Square,
   Trash2,
@@ -28,6 +29,7 @@ import { applyVoiceTuning, claimAudioPlayback, releaseAudioPlayback } from '../l
 import { authFetch } from '../lib/firebase.ts';
 import { requestCurrentDevicePosition } from '../lib/location.ts';
 import type {
+  ChatWallpaperSettings,
   CompanionAvatarItem,
   CompanionCharacterMemory,
   CompanionFamilyMember,
@@ -84,6 +86,10 @@ interface CompanionSettingsPanelProps {
   onWeatherUpdated?: (weather: CompanionWeatherSnapshot | null) => void;
   onMemoriesRefresh: () => void;
   onConversationsCleared: () => void;
+  wallpaperSettings?: ChatWallpaperSettings;
+  wallpaperPreviewUrl?: string | null;
+  onOpenWallpaperPicker?: () => void;
+  onResetWallpaper?: () => void;
   onToast: (msg: string, kind?: 'info' | 'error') => void;
 }
 
@@ -142,6 +148,10 @@ export function CompanionSettingsPanel({
   onWeatherUpdated,
   onMemoriesRefresh,
   onConversationsCleared,
+  wallpaperSettings,
+  wallpaperPreviewUrl,
+  onOpenWallpaperPicker,
+  onResetWallpaper,
   onToast,
 }: CompanionSettingsPanelProps) {
   const [tab, setTab] = useState<'profile' | 'location' | 'family' | 'avatar' | 'voice' | 'memory'>('profile');
@@ -780,8 +790,8 @@ export function CompanionSettingsPanel({
   return (
     <div className="flex h-full flex-col bg-[#141419] text-white">
       {/* Top Save Bar */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#1a1821] px-4 py-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1a1821] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {!embedded && (
             <button
               type="button"
@@ -912,6 +922,60 @@ export function CompanionSettingsPanel({
           {/* CHARACTER & STYLE */}
           {tab === 'profile' && (
             <>
+              {onOpenWallpaperPicker && (
+                <section className="rounded-2xl border border-white/10 bg-[#0B192B] p-4 sm:p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#071018]">
+                        {wallpaperSettings?.hasImage && wallpaperPreviewUrl ? (
+                          <img
+                            src={wallpaperPreviewUrl}
+                            alt="Current chat wallpaper"
+                            className="h-full w-full object-cover"
+                            style={{
+                              objectPosition: `${wallpaperSettings.posX}% ${wallpaperSettings.posY}%`,
+                              filter: wallpaperSettings.blur > 0 ? `blur(${Math.min(4, wallpaperSettings.blur)}px)` : undefined,
+                            }}
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[#EC4899]">
+                            <ImagePlus className="h-4 w-4" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
+                          Chat Wallpaper
+                        </h3>
+                        <p className="text-xs text-[#94A3B8]">
+                          Pick a personal photo from your phone. Original faces &amp; quality stay untouched, saved privately for {profile.companionName}&apos;s chat only.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {wallpaperSettings?.hasImage && onResetWallpaper && (
+                        <button
+                          type="button"
+                          onClick={onResetWallpaper}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#142C45] px-3 text-xs font-medium text-[#CBD5E1] hover:bg-[#1b3a59]"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onOpenWallpaperPicker}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#EC4899] px-3.5 text-xs font-semibold text-white hover:opacity-90 whitespace-nowrap"
+                      >
+                        <Smartphone className="h-3.5 w-3.5" />
+                        <span>My Phone Gallery</span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
               <section className="rounded-2xl border border-white/10 bg-[#29262F] p-5 space-y-4">
                 <h3 className="font-display text-xs font-semibold uppercase tracking-wide text-[#F472B6]">
                   Fictional Character Identity

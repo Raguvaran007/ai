@@ -220,6 +220,29 @@ export async function pickImageNative(source: 'camera' | 'gallery'): Promise<{
   };
 }
 
+/**
+ * Opens the native phone photo gallery for chat wallpaper selection without resizing
+ * or recompressing so original faces and image quality are preserved.
+ */
+export async function pickWallpaperNative(): Promise<{ file: File; previewUrl: string } | null> {
+  if (!isNativePlatform()) return null;
+  const photo = await Camera.getPhoto({
+    quality: 100,
+    allowEditing: false,
+    resultType: CameraResultType.DataUrl,
+    source: CameraSource.Photos,
+    correctOrientation: true,
+  });
+  if (!photo.dataUrl) return null;
+  const resp = await fetch(photo.dataUrl);
+  const blob = await resp.blob();
+  const ext = (photo.format || 'jpeg').toLowerCase() === 'png' ? 'png' : (photo.format || 'jpeg').toLowerCase() === 'webp' ? 'webp' : 'jpg';
+  const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+  const file = new File([blob], `wallpaper_${Date.now()}.${ext}`, { type: mime });
+  await triggerHaptic('light');
+  return { file, previewUrl: photo.dataUrl };
+}
+
 function sanitizeSafeFilename(name: string): string {
   const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '');
   return cleaned.slice(0, 120) || `vektor_file_${Date.now()}`;

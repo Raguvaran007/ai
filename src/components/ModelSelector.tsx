@@ -59,29 +59,39 @@ export function ModelSelector({ models, value, onChange }: ModelSelectorProps) {
     );
   }, [models, query]);
 
+  const fullLabel = selected?.displayName || selected?.label || 'Auto Intelligence';
+  const mobileLabel = useMemo(() => {
+    if (!selected || selected.id === 'vektor-auto' || /^auto\b/i.test(fullLabel)) return 'Auto';
+    if (selected.id === 'helium-companion') return 'Nila';
+    if (/vektor\s+/i.test(fullLabel)) return fullLabel.replace(/^vektor\s+/i, '').split(/\s+/)[0] || fullLabel;
+    return fullLabel.split(/\s+/)[0] || fullLabel;
+  }, [selected, fullLabel]);
+
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0 shrink">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-lg bg-transparent px-2.5 py-1.5 font-display text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none whitespace-nowrap"
+        className="flex h-9 max-w-full min-w-0 items-center gap-1 rounded-lg bg-[var(--bg-input)]/70 px-2 py-1 font-display text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] focus:outline-none whitespace-nowrap sm:gap-1.5 sm:bg-transparent sm:px-2.5 sm:py-1.5 sm:text-sm"
         aria-haspopup="listbox"
         aria-expanded={open}
+        title={fullLabel}
       >
         {selected?.id === 'vektor-auto' ? (
-          <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
         ) : selected?.id === 'helium-companion' ? (
-          <Heart className="h-3.5 w-3.5 text-pink-400" />
+          <Heart className="h-3.5 w-3.5 shrink-0 text-pink-400" />
         ) : (
-          <Cpu className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+          <Cpu className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
         )}
-        <span>{selected?.displayName || selected?.label || 'Auto Intelligence'}</span>
-        <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+        <span className="truncate sm:hidden">{mobileLabel}</span>
+        <span className="hidden truncate sm:inline">{fullLabel}</span>
+        <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-muted)] sm:h-3.5 sm:w-3.5" />
       </button>
 
       {open && (
         <div
-          className="absolute left-0 top-full z-40 mt-1.5 w-[330px] max-w-[90vw] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl"
+          className="fixed inset-x-3 top-[62px] z-50 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-1.5 sm:w-[330px] sm:max-w-[90vw]"
           role="listbox"
         >
           <div className="border-b border-[var(--border-subtle)] p-2">
@@ -98,7 +108,7 @@ export function ModelSelector({ models, value, onChange }: ModelSelectorProps) {
             </div>
           </div>
 
-          <div className="max-h-[360px] overflow-y-auto p-1.5 space-y-0.5">
+          <div className="max-h-[min(360px,65dvh)] overflow-y-auto p-1.5 space-y-0.5">
             {filtered.map((m) => {
               const isSelected = selected?.id === m.id;
               const badge = availabilityLabel(m);
