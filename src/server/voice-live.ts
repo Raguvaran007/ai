@@ -13,7 +13,7 @@ import {
   getCompanionCharacterMemories,
   getCompanionFamilyProfilesRaw,
   getCompanionPreferences,
-  getOrCreateCompanionProfile,
+  getActiveCompanionProfile,
   parseVoiceSettings,
 } from './companion.ts';
 import {
@@ -150,7 +150,10 @@ async function buildVoiceSystemContext(params: {
   }
 
   if (params.mode === 'companion') {
-    const profile = await getOrCreateCompanionProfile(params.userId);
+    const profile = await getActiveCompanionProfile(params.userId);
+    if (!profile) {
+      throw new Error('Create your AI Companion before starting a voice call.');
+    }
     const [famRows, charMems, prefRows, activeWorld] = await Promise.all([
       getCompanionFamilyProfilesRaw(profile.id, params.userId),
       getCompanionCharacterMemories(profile.id, params.userId),
@@ -188,14 +191,17 @@ async function buildVoiceSystemContext(params: {
       });
     }
 
-    const antiRepetitionBlock = buildAntiRepetitionPromptBlock(
-      analyzeConversationRepetition(recentMsgsOrdered, '')
-    );
-
-    const voiceCompanionLang: 'ta' | 'tanglish' =
+    const voiceCompanionLang: 'ta' | 'tanglish' | 'en' =
       params.language === 'ta-IN' || voicePrefs.voiceLanguage === 'ta-IN' || profile.preferredLanguage === 'ta'
         ? 'ta'
-        : 'tanglish';
+        : profile.preferredLanguage === 'en' || params.language === 'en-US'
+          ? 'en'
+          : 'tanglish';
+
+    const antiRepetitionBlock = buildAntiRepetitionPromptBlock(
+      analyzeConversationRepetition(recentMsgsOrdered, ''),
+      { effectiveLang: voiceCompanionLang }
+    );
 
     const basePrompt = buildCompanionSystemPrompt({
       profile,
@@ -203,7 +209,7 @@ async function buildVoiceSystemContext(params: {
       characterMemories: charMems.filter((m) => m.isActive),
       extraPreferences: prefRows,
       languageOverride: voiceCompanionLang,
-      detectedLanguage: 'ta-en',
+      detectedLanguage: voiceCompanionLang === 'ta' ? 'ta' : voiceCompanionLang === 'en' ? 'en' : 'ta-en',
       userMemoryBlock,
       userPromptIsPoetry: false,
       isDirectIdentityAsk: false,
@@ -223,8 +229,15 @@ async function buildVoiceSystemContext(params: {
       ? `\nVOICE PERSONALITY PRESET: Speak with a ${params.personalityPreset} delivery and natural cadence.`
       : '';
 
+    const voiceLangText =
+      voiceCompanionLang === 'ta'
+        ? 'natural spoken Tamil'
+        : voiceCompanionLang === 'en'
+          ? 'natural spoken English'
+          : 'natural spoken Tanglish';
+
     const voiceBehaviorRule =
-      `LIVE VOICE CALL RULE (ENGINE 6.0 — STRICT): Speak as ${profile.companionName} (age ${profile.characterAge}) in Tamil or Tanglish ONLY (never pure English). Keep every normal reply SHORT — 1 warm spoken sentence (3 to 15 words). Do NOT speak stage directions, asterisks, italic narration, English descriptions, or emojis aloud. Respond directly and affectionately to kisses, hugs, and sweet requests with zero unnecessary teasing or complaints. Keep all World, Our Life, family, and saved relationship memories intact.`;
+      `LIVE VOICE CALL RULE (ENGINE 7.0 — STRICT): Speak as ${profile.companionName} (age ${profile.characterAge}) in ${voiceLangText}. Keep every normal reply SHORT — 1 warm spoken sentence (3 to 20 words). Do NOT speak stage directions, asterisks, italic narration, English descriptions, or emojis aloud. Answer directly with zero tiredness/sleeping/postponement excuses, and do NOT force romance into everyday questions. Keep all World, Our Life, family, and saved relationship memories intact.`;
 
     const fullSystem = [
       basePrompt,

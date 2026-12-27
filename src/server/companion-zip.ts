@@ -256,24 +256,30 @@ export async function importCompanionMediaZip(params: {
     ).slice(0, 500);
     const taggedPrompt = formatPromptWithTags(entryName, mergedTags);
 
-    const saved = await saveCompanionGalleryBytes({
-      userId: params.userId,
-      companionId: params.companionId,
-      category,
-      mediaType: spec.mediaType,
-      title,
-      caption,
-      prompt: taggedPrompt,
-      source: 'uploaded',
-      provider: 'ZIP Media Library',
-      mimeType: spec.mime,
-      bytes,
-      attribution: params.archiveName.slice(0, 120),
-      isFictional: true,
-    });
+    try {
+      const saved = await saveCompanionGalleryBytes({
+        userId: params.userId,
+        companionId: params.companionId,
+        category,
+        mediaType: spec.mediaType,
+        title,
+        caption,
+        prompt: taggedPrompt,
+        source: 'uploaded',
+        provider: 'ZIP Media Library',
+        mimeType: spec.mime,
+        bytes,
+        attribution: params.archiveName.slice(0, 120),
+        isFictional: true,
+      });
 
-    imported.push(saved);
-    categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+      imported.push(saved);
+      categoryCounts[category] = (categoryCounts[category] || 0) + 1;
+    } catch (err) {
+      skippedCount += 1;
+      const reason = err instanceof Error ? err.message : 'Persistent save failed';
+      errors.push(`Failed to save ${path.posix.basename(entryName)}: ${reason}`);
+    }
   }
 
   return {
@@ -301,6 +307,7 @@ export async function pickContextualLibraryMedia(params: {
   requireRelevance?: boolean;
   allowMature: boolean;
   childrenPresent: boolean;
+  uploadedOnly?: boolean;
   excludeIds?: number[];
 }): Promise<typeof companionGallery.$inferSelect | null> {
   const rows = await db
@@ -314,7 +321,17 @@ export async function pickContextualLibraryMedia(params: {
 
   const excluded = new Set(params.excludeIds || []);
   const q = params.query.toLowerCase();
-  const tokens = q.split(/[^a-z0-9\u0b80-\u0bff]+/).filter((t) => t.length >= 3);
+  const stopWords = new Set([
+    'photo', 'photos', 'pic', 'pics', 'pik', 'phto', 'image', 'images', 'picture', 'pictures',
+    'video', 'videos', 'vidoe', 'vedio', 'vidio', 'gif', 'gifs', 'clip', 'clips', 'media',
+    'send', 'show', 'give', 'want', 'need', 'share', 'please', 'pls', 'plz', 'with', 'your',
+    'mine', 'from', 'that', 'this', 'have', 'some', 'more', 'just', 'like', 'the', 'and', 'for',
+    'anupu', 'anuppu', 'anupunga', 'kudu', 'kudunga', 'kaatu', 'kaattu', 'oru', 'namma', 'un',
+    'enna', 'epdi', 'inga', 'ange', 'chellam', 'mama', 'baby', 'love', 'dear',
+  ]);
+  const tokens = q
+    .split(/[^a-z0-9\u0b80-\u0bff]+/)
+    .filter((t) => t.length >= 3 && !stopWords.has(t));
   const prefTags = (params.preferredTags || []).map((t) => t.toLowerCase().trim()).filter(Boolean);
   const prefCats = Array.isArray(params.preferredCategory)
     ? new Set<string>(params.preferredCategory)
@@ -322,8 +339,15 @@ export async function pickContextualLibraryMedia(params: {
       ? new Set<string>([params.preferredCategory])
       : null;
 
+  const uploadedOnly = params.uploadedOnly !== false;
+
   const eligible = rows.filter((row) => {
+    if (row.userId !== params.userId || row.companionId !== params.companionId) return false;
     if (row.source === 'shared_song' || row.source === 'song' || row.mediaType === 'audio') return false;
+    const isUserUploaded =
+      row.source === 'uploaded' || (row.source === 'reference' && row.provider === 'user_upload');
+    if (uploadedOnly && !isUserUploaded) return false;
+    if (!uploadedOnly && row.source === 'search') return false;
     if (params.childrenPresent && (row.category === 'mature_romantic' || row.category === 'glamour')) return false;
     if (!params.allowMature && row.category === 'mature_romantic') return false;
     if (params.preferredMediaType === 'video') return row.mediaType === 'video' || row.mimeType.startsWith('video/');
@@ -452,7 +476,7 @@ export async function pickContextualLibraryMedia(params: {
     }
 
     // Anti-repeat rotation: strongly prefer unseen media when alternatives exist
-    const repeatPenalty = excluded.has(row.id) ? -25 : 0;
+    const repeatPenalty = excluded.has(row.id) ? -100 : 0;
     const sourceBonus = row.source === 'uploaded' && row.provider === 'ZIP Media Library' ? 1 : 0;
     const total = relevanceScore + mediaBonus + repeatPenalty + sourceBonus;
 

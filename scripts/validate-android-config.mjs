@@ -148,6 +148,32 @@ if (pkg && lock) {
     }
   }
 
+  // Verify package-lock.json has resolved/integrity metadata and cross-platform optional bindings
+  // (prevents npm 11 strict `npm ci` EUSAGE failures on Node 24 runners)
+  const lockPkgs = lock.packages || {};
+  let missingIntegrityCount = 0;
+  for (const [pkgPath, entry] of Object.entries(lockPkgs)) {
+    if (!pkgPath || !entry || entry.link || entry.inBundle) continue;
+    if (!entry.resolved || !entry.integrity) {
+      missingIntegrityCount += 1;
+    }
+  }
+  assert(
+    missingIntegrityCount === 0,
+    `package-lock.json has ${missingIntegrityCount} non-bundled package(s) missing resolved/integrity metadata (regenerate lockfile with npm@11)`
+  );
+  for (const requiredOptionalPrefix of [
+    'node_modules/@tailwindcss/oxide-linux-x64-gnu',
+    'node_modules/@tailwindcss/oxide-darwin-arm64',
+    'node_modules/lightningcss-linux-x64-gnu',
+    'node_modules/@rolldown/binding-linux-x64-gnu',
+  ]) {
+    assert(
+      Boolean(lockPkgs[requiredOptionalPrefix]),
+      `package-lock.json missing cross-platform optional binding "${requiredOptionalPrefix}" (breaks npm 11 strict ci)`
+    );
+  }
+
   // Verify firebase version matches @capacitor-firebase/authentication peer requirement
   const capFbAuthPkgPath = path.join(root, 'node_modules/@capacitor-firebase/authentication/package.json');
   if (fs.existsSync(capFbAuthPkgPath)) {

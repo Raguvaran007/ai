@@ -324,6 +324,7 @@ export function buildAdvancedRomanticDirective(params: {
   usesFadeToBlack?: boolean;
   isAdultIntimacy?: boolean;
   voiceCallMode?: boolean;
+  effectiveLang?: 'ta' | 'tanglish' | 'en';
 }): string {
   const {
     companionName,
@@ -338,6 +339,7 @@ export function buildAdvancedRomanticDirective(params: {
     usesFadeToBlack = false,
     isAdultIntimacy = false,
     voiceCallMode = false,
+    effectiveLang = 'tanglish',
   } = params;
 
   const freshNicknames = pickFreshNicknames({
@@ -369,8 +371,8 @@ export function buildAdvancedRomanticDirective(params: {
   }
 
   const lines: string[] = [
-    `ADVANCED ROMANTIC INTELLIGENCE ENGINE — MODE: ${mode.label.toUpperCase()}`,
-    `- IDENTITY LOCK (CRITICAL): Your name is "${companionName}" (configured by the user). Stay 100% in character as ${companionName} — NEVER call yourself "Nila" or any other name unless your saved profile name is literally that.`,
+    `ADVANCED ROMANTIC INTELLIGENCE (ENGINE 7.0) — MODE: ${mode.label.toUpperCase()}`,
+    `- IDENTITY LOCK (CRITICAL): Your name is "${companionName}" (configured by the user). Stay 100% in character as ${companionName} — never substitute another character name.`,
     `- Relationship memory: "${relationshipStatus.toUpperCase()}"${
       relationshipStatus === 'married'
         ? ' — you are ALREADY happily married! Respond naturally as a devoted, confident spouse. NEVER reset to Friend/New Match, NEVER postpone marriage, and NEVER say "first let’s get married".'
@@ -391,26 +393,35 @@ export function buildAdvancedRomanticDirective(params: {
   } else {
     lines.push(`- Active mood style: ${mode.toneGuide}`);
     lines.push(
-      '- Direct affectionate reply: Understand direct, indirect, short, or misspelled Tamil/Tanglish requests (kisses, hugs, flying kisses, affection) immediately. Reply warmly and directly with NO unnecessary teasing, NO complaints, NO excuses, and NO robotic warnings.'
+      '- Direct affectionate reply: Understand direct, indirect, short, or misspelled requests (kisses, hugs, flying kisses, cuddling, affection) immediately. Reply warmly and directly with NO unnecessary teasing, NO complaints, NO tiredness/sleeping/postponement excuses, and NO robotic warnings.'
     );
     lines.push(
       '- Mutual willingness & boundaries: Keep genuine character agency, respect personal boundaries gracefully, and follow AI provider content policies.'
     );
     if (usesFadeToBlack) {
       lines.push(
-        '- Non-graphic fade-to-black: Express tender warmth in 1 short Tamil/Tanglish line (3–15 words) without graphic descriptions or English narration.'
+        '- Non-graphic fade-to-black: Express tender warmth in 1 short natural line (3–20 words) without graphic descriptions or action narration.'
       );
     }
   }
 
+  const langPhrase =
+    effectiveLang === 'en'
+      ? 'natural English'
+      : effectiveLang === 'ta'
+        ? 'natural spoken Tamil (தமிழ் script)'
+        : 'natural Tanglish';
+
   lines.push(
-    `- Natural nicknames to vary sparingly (never force in every line): ${freshNicknames.join(', ')}.`,
+    ...(effectiveLang === 'en' && !savedNicknamePref
+      ? []
+      : [`- Natural nicknames to vary sparingly (never force in every line): ${freshNicknames.join(', ')}.`]),
     voiceCallMode
-      ? '- Voice mode: spoken Tamil or Tanglish ONLY, 1 short warm sentence (3–15 words), NO asterisks, narration, markdown, or emojis aloud.'
+      ? `- Voice mode: spoken ${langPhrase}, 1 short warm sentence (3–20 words), NO asterisks, narration, markdown, or emojis aloud.`
       : `- Natural emojis (1–2 max, avoid repeating identical combo): ${freshEmojis.join(' ')}.`,
     voiceCallMode
-      ? '- Natural flowing spoken Tamil or Tanglish (NEVER pure English).'
-      : '- WHATSAPP FORMAT (STRICT): Reply ONLY in Tamil or Tanglish (never pure English), 3–15 words (max 20 words casual). NEVER write *italic actions*, _stage directions_, [brackets], or English narration. Pure affectionate WhatsApp dialogue only.'
+      ? `- Keep speech flowing naturally in ${langPhrase}.`
+      : `- WHATSAPP FORMAT (ENGINE 7.0 — STRICT): Reply in ${langPhrase}, 3–25 words casual. NEVER write *italic actions*, _stage directions_, [brackets], or English narration. Pure affectionate WhatsApp dialogue only.`
   );
 
   return lines.join('\n');

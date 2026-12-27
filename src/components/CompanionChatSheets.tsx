@@ -9,6 +9,7 @@ import {
   Headphones,
   Image as ImageIcon,
   Music2,
+  RefreshCw,
   Reply,
   Share2,
   Trash2,
@@ -63,6 +64,7 @@ export function MessageActionSheet({
   onReact,
   onReply,
   onCopy,
+  onRegenerate,
   onForward,
   onSaveMedia,
   onShareMedia,
@@ -75,6 +77,7 @@ export function MessageActionSheet({
   onReact: (emoji: string | null) => void;
   onReply: () => void;
   onCopy: () => void;
+  onRegenerate?: () => void;
   onForward: () => void;
   onSaveMedia: (item: CompanionGalleryItem) => void;
   onShareMedia: (item: CompanionGalleryItem) => void;
@@ -143,6 +146,20 @@ export function MessageActionSheet({
             >
               <Copy className="h-4 w-4 text-[#CBD5E1]" />
               <span>Copy</span>
+            </button>
+          )}
+
+          {message.role === 'assistant' && onRegenerate && (
+            <button
+              type="button"
+              onClick={() => {
+                onRegenerate();
+                onClose();
+              }}
+              className="flex h-11 items-center gap-3 px-2 hover:bg-white/5 rounded-xl"
+            >
+              <RefreshCw className="h-4 w-4 text-[#00D9FF]" />
+              <span>{message.status === 'error' || message.status === 'interrupted' ? 'Retry' : 'Regenerate'}</span>
             </button>
           )}
 

@@ -266,7 +266,21 @@ export function mergeWorldPatch(current: CompanionWorld, patch: Partial<Companio
 export function buildInitialWorldFromLegacy(
   prefsMap: Record<string, string>,
   profile: typeof companionProfiles.$inferSelect
-): CompanionWorld {
+): CompanionWorld | null {
+  const hasLegacyData = Boolean(
+    prefsMap[DREAM_LIFE_PREF_KEY] ||
+      prefsMap.dreamWorldHome ||
+      prefsMap.dreamWorldOutfit ||
+      prefsMap.dreamWorldWardrobe ||
+      prefsMap.dreamWorldVehicle ||
+      prefsMap.dreamWorldScene ||
+      prefsMap.dreamWorldDate ||
+      prefsMap.dreamWorldStory
+  );
+  if (!hasLegacyData) {
+    return null;
+  }
+
   const now = new Date().toISOString();
   const legacyLife = prefsMap[DREAM_LIFE_PREF_KEY] ? parseDreamLifeState(prefsMap) : null;
 
@@ -292,11 +306,12 @@ export function buildInitialWorldFromLegacy(
 
   const homeSetting = str(prefsMap.dreamWorldHome, 240);
   const homeSummary = legacyLife?.homeSummary || homeSetting;
+  const displayName = profile.companionName || 'Companion';
 
   return sanitizeCompanionWorld({
     id: `world_default_${profile.id}`,
-    name: `${profile.companionName}'s World`,
-    description: `Primary saved story world with ${profile.companionName}`,
+    name: `${displayName}'s World`,
+    description: `Primary saved story world with ${displayName}`,
     relationshipStatus: rel,
     weddingDate: legacyLife?.weddingDate || '',
     anniversary: legacyLife?.anniversary || '',
@@ -306,7 +321,7 @@ export function buildInitialWorldFromLegacy(
     childrenPresent: legacyLife?.childrenPresent || false,
     homeSummary,
     homeSetting: homeSetting || homeSummary,
-    location: profile.locationCity || profile.currentLocation || profile.hometown || 'Coimbatore',
+    location: profile.locationCity || profile.currentLocation || profile.hometown || '',
     activeOutfit: str(prefsMap.dreamWorldOutfit, 160),
     wardrobeItems,
     vehicle: str(prefsMap.dreamWorldVehicle, 120),
@@ -415,7 +430,7 @@ async function getProfileRow(userId: number, companionId: number) {
 export function parseSavedWorldsFromPrefs(
   prefsMap: Record<string, string>,
   profile: typeof companionProfiles.$inferSelect
-): { worlds: CompanionWorld[]; activeWorldId: string; activeWorld: CompanionWorld; needsSeed: boolean } {
+): { worlds: CompanionWorld[]; activeWorldId: string | null; activeWorld: CompanionWorld | null; needsSeed: boolean } {
   let worlds: CompanionWorld[] = [];
   if (prefsMap[SAVED_WORLDS_PREF_KEY]) {
     try {
@@ -433,8 +448,20 @@ export function parseSavedWorldsFromPrefs(
 
   let needsSeed = false;
   if (worlds.length === 0) {
-    worlds = [buildInitialWorldFromLegacy(prefsMap, profile)];
-    needsSeed = true;
+    const recovered = buildInitialWorldFromLegacy(prefsMap, profile);
+    if (recovered) {
+      worlds = [recovered];
+      needsSeed = true;
+    }
+  }
+
+  if (worlds.length === 0) {
+    return {
+      worlds: [],
+      activeWorldId: null,
+      activeWorld: null,
+      needsSeed: false,
+    };
   }
 
   const savedActiveId = prefsMap[ACTIVE_WORLD_ID_PREF_KEY] || '';
@@ -498,8 +525,8 @@ export async function listCompanionWorlds(userId: number, companionId: number) {
   const prefsMap = await loadPrefsMap(companionId, userId);
   const parsed = parseSavedWorldsFromPrefs(prefsMap, profile);
 
-  // Persist initial recovery once so savedWorldsV1 exists in DB without overwriting legacy keys
-  if (parsed.needsSeed) {
+  // Persist initial recovery ONLY when existing legacy data was migrated
+  if (parsed.needsSeed && parsed.activeWorld && parsed.activeWorldId) {
     await rawUpsertPref(companionId, userId, SAVED_WORLDS_PREF_KEY, JSON.stringify(parsed.worlds));
     await rawUpsertPref(companionId, userId, ACTIVE_WORLD_ID_PREF_KEY, parsed.activeWorldId);
     await rawUpsertPref(companionId, userId, WORLD_STATE_VERSION_PREF_KEY, String(parsed.activeWorld.version));
@@ -509,7 +536,7 @@ export async function listCompanionWorlds(userId: number, companionId: number) {
     worlds: parsed.worlds,
     activeWorldId: parsed.activeWorldId,
     activeWorld: parsed.activeWorld,
-    stateVersion: Number(prefsMap[WORLD_STATE_VERSION_PREF_KEY]) || parsed.activeWorld.version,
+    stateVersion: Number(prefsMap[WORLD_STATE_VERSION_PREF_KEY]) || parsed.activeWorld?.version || 1,
   };
 }
 
@@ -538,7 +565,7 @@ export async function createCompanionWorld(
   });
 
   const nextWorlds = [...current.worlds, newWorld];
-  const nextActiveId = setActive ? newWorld.id : current.activeWorldId;
+  const nextActiveId = setActive || !current.activeWorldId ? newWorld.id : current.activeWorldId;
   const synced = await persistWorldsAndSyncActive(userId, companionId, nextWorlds, nextActiveId);
   return { ...synced, createdWorld: newWorld };
 }
@@ -595,7 +622,10 @@ export async function deleteCompanionWorld(userId: number, companionId: number, 
   const target = current.worlds.find((w) => w.id === worldId);
   if (!target) return null;
   const nextWorlds = current.worlds.filter((w) => w.id !== worldId);
-  const nextActiveId = current.activeWorldId === worldId ? nextWorlds[0].id : current.activeWorldId;
+  const nextActiveId =
+    !current.activeWorldId || current.activeWorldId === worldId
+      ? nextWorlds[0].id
+      : current.activeWorldId;
   return persistWorldsAndSyncActive(userId, companionId, nextWorlds, nextActiveId);
 }
 
@@ -606,7 +636,7 @@ export async function syncRelationshipToActiveWorld(
   rawStage: string
 ) {
   const current = await listCompanionWorlds(userId, companionId);
-  if (!current) return null;
+  if (!current || !current.activeWorldId || !current.activeWorld) return null;
   const status = normalizeToWorldRelationshipStatus(rawStage);
   return updateCompanionWorld(userId, companionId, current.activeWorldId, {
     relationshipStatus: status,
@@ -629,7 +659,7 @@ export async function syncDreamWorldPatchToActiveWorld(
   }
 ) {
   const current = await listCompanionWorlds(userId, companionId);
-  if (!current) return null;
+  if (!current || !current.activeWorldId || !current.activeWorld) return null;
   const worldPatch: Partial<CompanionWorld> = {};
   if (patch.homeSetting !== undefined) {
     worldPatch.homeSetting = patch.homeSetting;
@@ -653,7 +683,7 @@ export async function syncDreamLifePatchToActiveWorld(
   patch: Partial<DreamLifeState>
 ) {
   const current = await listCompanionWorlds(userId, companionId);
-  if (!current) return null;
+  if (!current || !current.activeWorldId) return null;
   const wp: Partial<CompanionWorld> = {};
   if (patch.relationshipStatus !== undefined) {
     wp.relationshipStatus = patch.relationshipStatus === 'single' ? 'friend' : patch.relationshipStatus;

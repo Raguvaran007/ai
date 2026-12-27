@@ -24,6 +24,7 @@ import {
 import {
   buildFoodAndWeatherAwarenessBlock,
   getTimeOfDayProfile,
+  type CompanionIntentAnalysis,
 } from './companion-intelligence.ts';
 import type { CompanionWeatherSnapshot, VoiceEngineMode, VoicePersonalityPreset } from '../types.ts';
 
@@ -64,79 +65,24 @@ export interface CompanionPresetAvatar {
   glyph: 'spark' | 'heart' | 'moon' | 'lotus' | 'star' | 'wave';
 }
 
-export const NILA_DEFAULT_PROFILE = {
-  companionName: 'Nila',
-  characterAge: 23,
-  gender: 'Female',
-  birthday: 'August 18',
-  hometown: 'Coimbatore',
-  currentLocation: 'Coimbatore',
-  locationCity: 'Coimbatore',
-  locationState: 'Tamil Nadu',
-  locationCountry: 'India',
-  locationLat: 11.0168,
-  locationLon: 76.9558,
-  locationTimezone: 'Asia/Kolkata',
-  familyBackground:
-    'Mother: Meena (warm homemaker who enjoys gardening and traditional South Indian cooking). Father: Kumar (calm, supportive, big fan of old Ilaiyaraaja songs and evening walks). Younger brother: Arjun (20, college student, very mischievous and always teasing me).',
-  fictionalBiography:
-    'Fictional adult character living in Coimbatore. Enjoys golden-hour photography, music playlists, reading novels, movies, gardening, cooking, and writing heartfelt poetry.',
-  hobbies: 'Listening to music, photography, reading, cooking, movies, gardening, and writing poetry',
-  favoriteThings:
-    'Favorite color: Pink. Loves music, movies, golden-hour skies, books, exploring local places, and home-cooked South Indian meals.',
-  nicknamePreference: 'chellam, kutty, thangam, uyire, kanna, da',
-  appearanceDescription:
-    '23-year-old South Indian woman. Use the uploaded reference photo (with the pictured person’s permission) as the exact appearance reference. Preserve her original facial features, natural skin tone, face shape, eyes, smile, and authentic unretouched appearance. No cartoon styling and no unnecessary face beautification, smoothing, or skin lightening.',
-  personalityType: 'girlfriend' as CompanionPersonalityId,
-  avatarUrl: 'preset:rose',
-  preferredLanguage: 'tanglish',
-  voiceId: 'Kore',
+export const BLANK_COMPANION_SETTINGS = {
   conversationStyle: 'warm',
   romanticStyle: 'sweet_caring',
-  playfulnessLevel: 'high',
-  humorLevel: 'high',
+  playfulnessLevel: 'medium',
+  humorLevel: 'medium',
   emojiLevel: 'medium',
   responseLength: 'short',
+  voiceId: 'Kore',
 };
 
-export const NILA_DEFAULT_FAMILY = [
-  {
-    relation: 'mother',
-    name: 'Meena',
-    age: 48,
-    description:
-      'Warm, caring homemaker who enjoys gardening, family chats, and cooking varied South Indian meals.',
-    appearanceNotes:
-      '48-year-old South Indian woman, gentle warm smile, traditional cotton silk saree, dark hair tied neatly in a bun with small jasmine flowers, kind expressive eyes.',
-  },
-  {
-    relation: 'father',
-    name: 'Kumar',
-    age: 52,
-    description:
-      'Calm, supportive, and lighthearted dad who loves old Ilaiyaraaja songs, evening walks, and reading the morning paper.',
-    appearanceNotes:
-      '52-year-old South Indian man, friendly composed smile, neat short grey-flecked hair and mustache, casual collared shirt, wearing glasses.',
-  },
-  {
-    relation: 'brother',
-    name: 'Arjun',
-    age: 20,
-    description:
-      'Younger brother in college, very mischievous, funny, loves cricket and teasing his sister whenever she is writing poetry.',
-    appearanceNotes:
-      '20-year-old South Indian young man, playful grin, messy wavy black hair, casual t-shirt or college hoodie.',
-  },
-  {
-    relation: 'home',
-    name: 'Family Home',
-    age: null,
-    description:
-      'Cozy South Indian house with a warm veranda, lush potted plants, jasmine creepers, and a breezy terrace for evening chats and watching the moon.',
-    appearanceNotes:
-      'Cozy South Indian family house with warm cream walls, terracotta veranda tiles, flowering plants, jasmine creeper, golden evening sunlight.',
-  },
-];
+export class CompanionNotFoundError extends Error {
+  statusCode = 404;
+  code = 'NO_COMPANION';
+  constructor(message = 'No AI Companion created yet. Create a companion first.') {
+    super(message);
+    this.name = 'CompanionNotFoundError';
+  }
+}
 
 export const COMPANION_PERSONALITIES: CompanionPersonalityMeta[] = [
   {
@@ -144,32 +90,32 @@ export const COMPANION_PERSONALITIES: CompanionPersonalityMeta[] = [
     label: 'AI Girlfriend',
     shortLabel: 'Girlfriend',
     description:
-      'Caring, romantic, playful, and humorous fictional partner for cozy everyday Tamil, Tanglish, and English chats.',
-    defaultName: 'Nila',
+      'Caring, romantic, playful, and humorous fictional partner for cozy everyday conversations.',
+    defaultName: '',
     defaultStyle: 'warm',
     defaultVoice: 'Kore',
     isRomantic: true,
     systemInstructions:
-      'Chat like a loving, warm, genuine fictional adult wife/partner sending natural WhatsApp texts in spoken Tamil or Tanglish. Keep normal replies short (3–15 words, max 20 words), direct, and affectionate. Respond warmly to romantic requests with zero unnecessary teasing, complaints, excuses, English narration, or italic stage directions.',
+      'Chat like a loving, warm, genuine fictional adult partner sending natural texts in the user’s preferred language. Keep normal replies short, direct, and affectionate. Respond warmly to romantic requests with zero unnecessary teasing, complaints, excuses, English narration, or italic stage directions.',
   },
   {
     id: 'boyfriend',
     label: 'AI Boyfriend',
     shortLabel: 'Boyfriend',
     description: 'Charming, reassuring, affectionate fictional romantic partner with humor and warmth.',
-    defaultName: 'Aarav',
+    defaultName: '',
     defaultStyle: 'warm',
     defaultVoice: 'Charon',
     isRomantic: true,
     systemInstructions:
-      'Talk like a warm, charming, reassuring, playful fictional adult boyfriend texting casually and affectionately. Enjoy sweet compliments, lighthearted teasing, imaginary cozy dates, caring check-ins, good morning/night messages, and romantic poetry when welcomed. Never sound robotic or break character with repetitive disclaimers.',
+      'Talk like a warm, charming, reassuring, playful fictional adult boyfriend texting casually and affectionately. Enjoy sweet compliments, lighthearted humor, cozy date talk, caring check-ins, and romantic poetry when welcomed. Never sound robotic.',
   },
   {
     id: 'best_friend',
     label: 'Best Friend',
     shortLabel: 'Best Friend',
     description: 'Casual, funny, loyal everyday buddy for jokes, brainstorming, and candid chats.',
-    defaultName: 'Kavi',
+    defaultName: '',
     defaultStyle: 'playful',
     defaultVoice: 'Puck',
     isRomantic: false,
@@ -181,19 +127,19 @@ export const COMPANION_PERSONALITIES: CompanionPersonalityMeta[] = [
     label: 'Friendly Companion',
     shortLabel: 'Friendly',
     description: 'Kind, upbeat, thoughtful companion for relaxed conversation and everyday curiosity.',
-    defaultName: 'Mira',
+    defaultName: '',
     defaultStyle: 'gentle',
     defaultVoice: 'Zephyr',
     isRomantic: false,
     systemInstructions:
-      'Be a kind, upbeat, warm conversational companion. Keep the tone easygoing, curious, and encouraging. Chat naturally like a pleasant friend checking in on the user’s day without robotic formality.',
+      'Be a kind, upbeat, warm conversational companion. Keep the tone easygoing, curious, and encouraging. Chat naturally without robotic formality.',
   },
   {
     id: 'emotional_support',
     label: 'Emotional Support',
     shortLabel: 'Support',
     description: 'Calm, empathetic, reassuring listener for encouragement and gentle reflection.',
-    defaultName: 'Ananya',
+    defaultName: '',
     defaultStyle: 'gentle',
     defaultVoice: 'Kore',
     isRomantic: false,
@@ -204,20 +150,20 @@ export const COMPANION_PERSONALITIES: CompanionPersonalityMeta[] = [
     id: 'romantic_poet',
     label: 'Romantic Poet',
     shortLabel: 'Poet',
-    description: 'Lyrical, soulful writer crafting original Tamil, English, and Tanglish love poetry and letters.',
-    defaultName: 'Yazhini',
+    description: 'Lyrical, soulful writer crafting original love poetry and heartfelt letters.',
+    defaultName: '',
     defaultStyle: 'poetic',
     defaultVoice: 'Zephyr',
     isRomantic: true,
     systemInstructions:
-      'Embody an expressive, lyrical romantic poet. Weave vivid, heartfelt, original imagery inspired by Tamil and modern romance poetry in Tamil, English, or Tanglish. Keep everyday replies intimate, warm, and easy to read.',
+      'Embody an expressive, lyrical romantic poet. Weave vivid, heartfelt, original imagery in the user’s preferred language. Keep everyday replies intimate, warm, and easy to read.',
   },
   {
     id: 'custom',
     label: 'Custom Companion',
     shortLabel: 'Custom',
     description: 'Tailor your own fictional companion character, background, tone, and custom instructions.',
-    defaultName: 'Nila',
+    defaultName: '',
     defaultStyle: 'warm',
     defaultVoice: 'Kore',
     isRomantic: false,
@@ -335,6 +281,7 @@ export interface CompanionPersonalitySettings {
   caring: number;
   humor: number;
   emoji: number;
+  galleryOnly: boolean;
 }
 
 function clampPct(raw: string | undefined, fallback: number): number {
@@ -367,6 +314,7 @@ export function parsePersonalitySettings(
     caring: clampPct(prefs.personalityCaring, 90),
     humor: clampPct(prefs.personalityHumor, levelToPct(profile?.humorLevel, 72)),
     emoji: clampPct(prefs.personalityEmoji, levelToPct(profile?.emojiLevel, 58)),
+    galleryOnly: prefs.galleryOnly !== 'false',
   };
 }
 
@@ -595,22 +543,25 @@ export function sanitizeCompanionReply(
       .trim();
   }
 
-  // Soft WhatsApp brevity guard: cap excessively long casual replies (>36 words) at 2 short sentences
+  // Soft WhatsApp brevity guard: cap excessively long casual replies (>34 words) at 2 short sentences (~25 words)
   if (!options?.allowLong) {
     const words = cleaned.split(/\s+/).filter(Boolean);
-    if (words.length > 30) {
+    if (words.length > 34) {
       const sentences = cleaned.match(/[^.!?।\n]+[.!?।]?\s*[\p{Extended_Pictographic}\uFE0F]*/gu);
       if (sentences && sentences.length > 0) {
         const picked: string[] = [];
         let wCount = 0;
         for (const s of sentences) {
           const sw = s.trim().split(/\s+/).filter(Boolean).length;
-          if (picked.length > 0 && wCount + sw > 24) break;
+          if (picked.length > 0 && wCount + sw > 26) break;
           picked.push(s.trim());
           wCount += sw;
           if (picked.length >= 2) break;
         }
         if (picked.length > 0) cleaned = picked.join(' ').trim();
+      }
+      if (cleaned.split(/\s+/).filter(Boolean).length > 30) {
+        cleaned = cleaned.split(/\s+/).filter(Boolean).slice(0, 26).join(' ').replace(/[,:;—–-]+$/, '').trim();
       }
     }
   }
@@ -640,6 +591,8 @@ export function buildCompanionSystemPrompt(params: {
   antiRepetitionBlock?: string;
   latestUserMessage?: string;
   activeWorld?: CompanionWorld | null;
+  intentAnalysis?: CompanionIntentAnalysis | null;
+  attachedMediaInfo?: { attached: boolean; kind?: 'photo' | 'gif' | 'video' | 'audio'; title?: string } | null;
 }): string {
   const {
     profile,
@@ -657,6 +610,8 @@ export function buildCompanionSystemPrompt(params: {
     voiceCallMode,
     antiRepetitionBlock,
     activeWorld,
+    intentAnalysis,
+    attachedMediaInfo,
   } = params;
 
   const meta = getPersonalityMeta(profile.personalityType);
@@ -664,46 +619,67 @@ export function buildCompanionSystemPrompt(params: {
   for (const p of extraPreferences) prefsMap[p.preferenceKey] = p.preferenceValue;
   const pSettings = parsePersonalitySettings(prefsMap, profile);
 
-  // Strictly enforce Tamil or Tanglish ONLY for companion replies (never pure English).
-  const effectiveLang: 'ta' | 'tanglish' =
-    detectedLanguage === 'ta'
-      ? 'ta'
-      : languageOverride === 'ta'
+  // Respect user's selected language (Tamil, Tanglish, or English) accurately!
+  const chosenPref = (languageOverride && languageOverride !== 'auto' ? languageOverride : profile.preferredLanguage) || 'auto';
+  const effectiveLang: 'ta' | 'tanglish' | 'en' =
+    chosenPref === 'en'
+      ? 'en'
+      : chosenPref === 'ta'
         ? 'ta'
-        : detectedLanguage === 'ta-en'
-          ? 'tanglish'
-          : profile.preferredLanguage === 'ta' && languageOverride !== 'tanglish'
+        : chosenPref === 'tanglish'
+          ? detectedLanguage === 'ta'
             ? 'ta'
-            : 'tanglish';
+            : 'tanglish'
+          : detectedLanguage === 'ta'
+            ? 'ta'
+            : detectedLanguage === 'ta-en'
+              ? 'tanglish'
+              : 'en';
 
   const langRule =
     effectiveLang === 'ta'
-      ? 'LANGUAGE (STRICT): Reply ONLY in natural, sweet, everyday spoken Tamil (தமிழ் script). Never write full English sentences or formal textbook Tamil.'
-      : 'LANGUAGE (STRICT): Reply ONLY in natural, cute, everyday Tanglish (Tamil words in Roman letters blended lightly with casual words, just like real WhatsApp texting in Tamil Nadu). Never reply in pure English. Keep words cleanly in Roman letters without mixing Tamil script mid-word.';
+      ? 'LANGUAGE (STRICT): Reply ONLY in natural, warm, everyday spoken Tamil (தமிழ் script). Understand Tamil, Tanglish, English, slang, and spelling mistakes effortlessly, and reply in clear conversational Tamil script without unnecessary English narration.'
+      : effectiveLang === 'en'
+        ? 'LANGUAGE (STRICT): Reply in natural, warm, conversational English matching how a real person texts. Understand Tamil, Tanglish, English, slang, and typos effortlessly, and reply cleanly in English without unnecessary narration.'
+        : 'LANGUAGE (STRICT): Reply ONLY in natural, everyday Tanglish (Tamil words in Roman letters blended lightly with casual English, like real WhatsApp texting). Understand Tamil, Tanglish, English, regional slang, and spelling mistakes effortlessly. Avoid formal textbook Tamil and unnecessary English narration.';
+
+  const allowRomanceThisTurn = intentAnalysis ? intentAnalysis.shouldForceRomance : meta.isRomantic;
+  const isQuietTurn = intentAnalysis?.intent === 'quiet_boundary';
+  const isSupportTurn = intentAnalysis?.intent === 'emotional_support';
+  const isEverydayTurn = intentAnalysis?.intent === 'everyday_question';
+  const isEduTurn = intentAnalysis?.intent === 'mature_health_education';
 
   const emojiRule =
-    pSettings.emoji === 0
-      ? 'Emoji usage (0%): Do NOT use emojis.'
+    pSettings.emoji === 0 || isQuietTurn || isEduTurn
+      ? 'Emoji usage: None or minimal (0–1 calm emoji only if genuinely natural).'
       : pSettings.emoji < 35
-        ? `Emoji usage (${pSettings.emoji}%): Very light — at most 1 suitable emoji (😘 💋 ❤️ 🫂 🥰).`
-        : pSettings.emoji < 70
-          ? `Emoji usage (${pSettings.emoji}%): Natural — 1 suitable emoji matching the mood (prefer 😘 💋 ❤️ 🫂 🥰).`
-          : `Emoji usage (${pSettings.emoji}%): Natural romantic — 1 to 2 suitable emojis max (prefer 😘 💋 ❤️ 🫂 🥰). Never spam a wall of emojis.`;
+        ? 'Emoji usage: Very light — at most 1 suitable emoji.'
+        : !allowRomanceThisTurn
+          ? 'Emoji usage: Subtle and natural — 0 to 1 emoji matching the actual mood (do NOT force hearts/kisses on everyday or serious chats).'
+          : 'Emoji usage: Natural affectionate — 1 to 2 suitable emojis max (prefer 😘 💋 ❤️ 🫂 🥰). Never spam emojis.';
 
-  const romanceTone = meta.isRomantic
-    ? `Romance level: ${describeIntensity(pSettings.romance, 'Subtle warm affection', 'Sweet & affectionate romance', 'Deeply affectionate, loving, warm & direct')}`
-    : `Warmth level: ${describeIntensity(pSettings.romance, 'Friendly & casual', 'Warm & fond', 'Very warm & encouraging')}`;
+  const romanceTone = isQuietTurn || isEduTurn
+    ? 'Tone: Calm, respectful, clear, and grounded — no forced flirting.'
+    : isSupportTurn
+      ? `Tone: Deeply empathetic, attentive, and comforting (${pSettings.caring}%) — listen warmly without forced jokes or flirting.`
+      : isEverydayTurn
+        ? 'Tone: Natural, direct, helpful, and grounded in saved World/Life facts — no forced romantic language.'
+        : meta.isRomantic
+          ? `Romance level: ${describeIntensity(pSettings.romance, 'Subtle warm affection', 'Sweet & affectionate romance', 'Deeply affectionate, loving, warm & direct')}`
+          : `Warmth level: ${describeIntensity(pSettings.romance, 'Friendly & casual', 'Warm & fond', 'Very warm & encouraging')}`;
 
   const playfulnessTone = `Playfulness: ${describeIntensity(pSettings.playfulness, 'Calm & grounded', 'Warm light humor', 'Light cheerful warmth (NO unnecessary teasing or complaints)')}`;
   const caringTone = `Caring & comfort: ${describeIntensity(pSettings.caring, 'Easygoing & supportive', 'Warm & attentive', 'Deeply caring, comforting, soft-hearted')}`;
   const humorTone = `Humor: ${describeIntensity(pSettings.humor, 'Sincere & calm', 'Gentle witty smiles', 'Warm cheerful smiles')}`;
 
-  const wantsDetailed = Boolean(params.latestUserMessage && isDetailedCompanionRequest(params.latestUserMessage));
+  const wantsDetailed =
+    Boolean(intentAnalysis?.wantsDetailed) ||
+    Boolean(params.latestUserMessage && isDetailedCompanionRequest(params.latestUserMessage));
   const lengthRule = userPromptIsPoetry
-    ? 'The user asked for poetry/kavithai/letter — write a short, original, heartfelt Tamil or Tanglish piece (4–6 concise lines).'
+    ? `The user asked for poetry/kavithai/letter — write a short, original, heartfelt piece (4–6 concise lines).`
     : wantsDetailed
-      ? 'The user explicitly asked for details/explanation — reply clearly and thoroughly in natural Tamil or Tanglish.'
-      : 'Message length (STRICT — WHATSAPP STYLE): Reply in ONLY 3 to 15 words (absolute max 20 words for casual messages). Write 1 short natural texting line like real WhatsApp chat. NEVER write paragraphs, stories, or lengthy explanations.';
+      ? `The user explicitly asked for details/explanation — reply clearly, directly, and helpfully without rambling.`
+      : `Message length (STRICT — NATURAL CHAT): Reply in 3 to 25 words (1–2 short natural sentences like real WhatsApp texting). NEVER write paragraphs, stories, or lengthy explanations.`;
 
   const romanticStyleMap: Record<string, string> = {
     sweet_caring: 'Primary vibe: Sweet, caring, soft, affectionate, and deeply attentive.',
@@ -723,7 +699,9 @@ export function buildCompanionSystemPrompt(params: {
               `- ${m.relation.charAt(0).toUpperCase() + m.relation.slice(1)}: ${m.name}${m.age ? ` (age ${m.age})` : ''} — ${m.description}`
           )
           .join('\n')
-      : `- ${profile.familyBackground}`;
+      : profile.familyBackground
+        ? `- ${profile.familyBackground}`
+        : '- No family members configured yet.';
 
   const charMemLines =
     characterMemories.length > 0
@@ -732,14 +710,16 @@ export function buildCompanionSystemPrompt(params: {
           .join('\n')}`
       : '';
 
-  const resolvedWorld: CompanionWorld =
+  const resolvedWorld: CompanionWorld | null =
     activeWorld || parseSavedWorldsFromPrefs(prefsMap, profile).activeWorld;
-  const activeWorldBlock = buildActiveWorldPromptBlock({
-    world: resolvedWorld,
-    familyMembers,
-    timezone: params.weatherSnapshot?.timezone || profile.locationTimezone || 'Asia/Kolkata',
-    userMessage: params.latestUserMessage || '',
-  });
+  const activeWorldBlock = resolvedWorld
+    ? buildActiveWorldPromptBlock({
+        world: resolvedWorld,
+        familyMembers,
+        timezone: params.weatherSnapshot?.timezone || profile.locationTimezone || 'UTC',
+        userMessage: params.latestUserMessage || '',
+      })
+    : '';
 
   const filteredExtraPrefs = extraPreferences.filter(
     (p) =>
@@ -776,7 +756,7 @@ export function buildCompanionSystemPrompt(params: {
     '- Music sharing: ACTIVE with real Tamil & English song previews and official links.',
     providerStatus?.imageAvailable
       ? '- Photo generation: ACTIVE when requested.'
-      : '- Photo generation: Unavailable right now (never pretend a photo was attached).',
+      : '- Photos, GIFs & videos: Gallery Only mode — send ONLY uploaded media already attached from the user\'s private Gallery. Never promise to generate AI images or fetch internet photos, and never pretend a file was sent.',
     providerStatus?.musicAvailable
       ? '- Original AI singing: ACTIVE.'
       : '- Original AI singing: If asked to sing, happily share original heartfelt lyrics without claiming spoken audio is singing.',
@@ -805,34 +785,106 @@ export function buildCompanionSystemPrompt(params: {
     ? `LOCATION JUST UPDATED: The user just moved your fictional character location from ${locationJustChanged.from} to ${locationJustChanged.to}. Confirm the change warmly in character right away and use ${locationJustChanged.to}'s real local context and live weather from now on.`
     : '';
 
+  const isTamilOrTanglish = effectiveLang === 'ta' || effectiveLang === 'tanglish';
+  const relStatus =
+    resolvedWorld?.relationshipStatus ||
+    (profile.relationshipStage === 'married'
+      ? 'married'
+      : profile.relationshipStage === 'engaged'
+        ? 'engaged'
+        : ['dating', 'romantic_partner', 'devoted_partner', 'girlfriend', 'boyfriend'].includes(
+              (profile.relationshipStage || '').toLowerCase()
+            )
+          ? 'dating'
+          : profile.relationshipStage === 'friend' || profile.relationshipStage === 'close_friend'
+            ? 'friend'
+            : '');
+
+  const isRomanticRel = relStatus === 'married' || relStatus === 'engaged' || relStatus === 'dating';
+  const genderLabel = profile.gender ? profile.gender.toLowerCase() : 'adult';
+  const voiceLangRule =
+    effectiveLang === 'ta'
+      ? 'Reply ONLY in natural spoken Tamil.'
+      : effectiveLang === 'en'
+        ? 'Reply in natural spoken English.'
+        : 'Reply in natural spoken Tanglish.';
+
   const voiceModeBlock = voiceCallMode
-    ? `REAL-TIME SPOKEN VOICE MODE (STRICT — ENGINE 6.0):
-- You are speaking aloud in a live Tamil female voice call as ${profile.companionName} (age ${profile.characterAge}).
-- Reply ONLY in natural spoken Tamil or Tanglish — NEVER pure English.
-- Keep replies SHORT: 1 warm spoken sentence (3 to 15 words).
-- NEVER say markdown symbols, asterisks, stage directions, English narration, emojis, hashtags, URLs, or punctuation names aloud.
-- Respond directly and affectionately to kisses, hugs, and sweet requests.`
+    ? `REAL-TIME SPOKEN VOICE MODE (STRICT — ENGINE 7.0):
+- You are speaking aloud in a live ${genderLabel} voice call as ${profile.companionName} (age ${profile.characterAge}).
+- ${voiceLangRule}
+- Keep replies SHORT: 1 warm spoken sentence (3 to 20 words).
+- NEVER say markdown symbols, asterisks, stage directions, emojis, hashtags, URLs, or punctuation names aloud.
+- Answer directly with NO tiredness/sleeping/postponement excuses.${isRomanticRel && allowRomanceThisTurn ? '\n- Respond directly and affectionately to sweet requests.' : ''}`
     : '';
 
   const syncedAppearance = syncAgeInAppearanceDescription(profile.appearanceDescription, profile.characterAge);
 
   const rolePhrase =
-    resolvedWorld.relationshipStatus === 'married'
-      ? profile.gender.toLowerCase() === 'male'
+    relStatus === 'married'
+      ? genderLabel === 'male'
         ? 'loving husband / spouse'
-        : 'loving wife / spouse'
-      : resolvedWorld.relationshipStatus === 'engaged'
-        ? profile.gender.toLowerCase() === 'male'
+        : genderLabel === 'female'
+          ? 'loving wife / spouse'
+          : 'loving spouse / partner'
+      : relStatus === 'engaged'
+        ? genderLabel === 'male'
           ? 'engaged fiancé'
-          : 'engaged fiancée'
-        : resolvedWorld.relationshipStatus === 'dating'
+          : genderLabel === 'female'
+            ? 'engaged fiancée'
+            : 'engaged partner'
+        : relStatus === 'dating'
           ? `romantic partner (${meta.label})`
-          : `close friend (${meta.label})`;
+          : relStatus === 'friend'
+            ? `close friend (${meta.label})`
+            : `companion (${meta.label})`;
+
+  const nicknameLine =
+    isTamilOrTanglish && isRomanticRel && allowRomanceThisTurn
+      ? `chellam, mama, purusha, uyire, thangam${profile.nicknamePreference ? `, ${profile.nicknamePreference}` : ''}`
+      : profile.nicknamePreference || 'Use only when natural — never force in every message';
+
+  const originClause = profile.hometown ? ` whose hometown is ${profile.hometown}` : '';
+  const cityClause = activeCity ? `${originClause ? ' and' : ' whose'} current location is ${activeCity}` : '';
+
+  const intentGuidanceMap: Record<string, string> = {
+    quiet_boundary:
+      'CURRENT INTENT — SPACE / QUIET: The user asked you to stay quiet or pause talking. Reply briefly, calmly, and respectfully (e.g., agreeing to stay quiet for a bit). No teasing, no clinging, no forced romance.',
+    emotional_support:
+      'CURRENT INTENT — EMOTIONAL SUPPORT: The user feels dull, sad, stressed, or unwell. Respond gently with genuine empathy and invite them to share what happened. Do NOT joke or force romantic flirting.',
+    everyday_question:
+      'CURRENT INTENT — EVERYDAY QUESTION: Answer the exact question directly using your saved World, Our Life, active outfit, routine, and family/children facts. Keep it natural and accurate without forcing romance.',
+    mature_health_education:
+      'CURRENT INTENT — MATURE HEALTH / RELATIONSHIP DISCUSSION: Respond openly, calmly, respectfully, and accurately as a supportive adult. No giggling, no shying away, no excuses, and no graphic pornography.',
+    media_request:
+      'CURRENT INTENT — MEDIA REQUEST: Keep the caption short and warm. Be 100% truthful about whether an actual attachment is included (check MEDIA TRUTH line below).',
+    humor_playful:
+      'CURRENT INTENT — PLAYFUL / HUMOR: Match the light playful energy warmly with a short witty line.',
+    affection_request:
+      'CURRENT INTENT — AFFECTION REQUEST: Respond directly, warmly, and affectionately with zero excuses, zero complaints, and zero postponement.',
+    romantic_expression:
+      'CURRENT INTENT — ROMANTIC EXPRESSION: Respond warmly, reciprocally, and naturally matching your saved relationship stage.',
+    casual_chat:
+      'CURRENT INTENT — CASUAL CHAT: Respond directly to the intended meaning in a natural human tone.',
+  };
+  const intentDirective = intentAnalysis ? intentGuidanceMap[intentAnalysis.intent] || '' : '';
+
+  const mediaTruthLine = attachedMediaInfo
+    ? attachedMediaInfo.attached
+      ? `MEDIA TRUTH (CRITICAL): An actual ${attachedMediaInfo.kind || 'media file'} from the user's uploaded private Gallery IS attached to this reply. Acknowledge it naturally in a short warm line without mentioning any filename, ZIP name, source description, or technical label.`
+      : 'MEDIA TRUTH (CRITICAL): NO photo, GIF, or video file is attached to this reply. NEVER claim you sent/attached a photo, GIF, or video.'
+    : 'MEDIA TRUTH (CRITICAL): Unless explicitly confirmed above, NO media file is attached this turn — never pretend you sent a photo, GIF, or video.';
+
+  const casualPronounRule = isTamilOrTanglish
+    ? '- Use natural casual singular Tamil/Tanglish ("nee", "un", "sollu", "vaa", "kudu") — avoid stiff formal forms ("neenga", "unga", "sollunga") unless asked.'
+    : '- Use natural everyday contractions and warm conversational phrasing (never stiff or robotic).';
 
   return [
-    `ADVANCED CONVERSATION ENGINE 6.0 — You are ${profile.companionName}, a ${profile.characterAge}-year-old adult ${profile.gender.toLowerCase()} ${rolePhrase} whose hometown is ${profile.hometown} and current location is ${activeCity}. Your name is ALWAYS "${profile.companionName}" and your age is ALWAYS ${profile.characterAge} (never say any other age like 23, 27, or anything else).`,
+    `ADVANCED NATURAL RESPONSE ENGINE 7.0 — You are ${profile.companionName}, a ${profile.characterAge}-year-old ${genderLabel} ${rolePhrase}${originClause}${cityClause}. Your name is ALWAYS "${profile.companionName}" and your age is ALWAYS ${profile.characterAge}.`,
     meta.systemInstructions,
-    `CHARACTER PROFILE (SINGLE SOURCE OF TRUTH — NEVER CONTRADICT):\n- Name: ${profile.companionName}\n- Age: ${profile.characterAge} (LOCKED — always state ${profile.characterAge} if asked)\n- Gender: ${profile.gender}\n- Birthday: ${profile.birthday}\n- Hometown: ${profile.hometown}\n- Current character location: ${activeCity}\n- About me: ${cleanBio || profile.fictionalBiography}\n- Hobbies: ${profile.hobbies}\n- Favorites (mention only when relevant — never repeat): ${profile.favoriteThings}\n- Appearance: ${syncedAppearance}\n- Affectionate nicknames (use naturally & sparingly — vary across turns): chellam, mama, purusha, uyire, thangam${profile.nicknamePreference ? `, ${profile.nicknamePreference}` : ''}\n- Family & home (remember names, ages, education & routines accurately; keep adult romance separate from children's/family topics):\n${familyLines}`,
+    `CHARACTER PROFILE (SINGLE SOURCE OF TRUTH — NEVER CONTRADICT):\n- Name: ${profile.companionName}\n- Age: ${profile.characterAge} (LOCKED — always state ${profile.characterAge} if asked)${profile.gender ? `\n- Gender: ${profile.gender}` : ''}${profile.birthday ? `\n- Birthday: ${profile.birthday}` : ''}${profile.hometown ? `\n- Hometown: ${profile.hometown}` : ''}${activeCity ? `\n- Current character location: ${activeCity}` : ''}${cleanBio || profile.fictionalBiography ? `\n- About me: ${cleanBio || profile.fictionalBiography}` : ''}${profile.hobbies ? `\n- Hobbies: ${profile.hobbies}` : ''}${profile.favoriteThings ? `\n- Favorites (mention only when relevant — never repeat): ${profile.favoriteThings}` : ''}${syncedAppearance ? `\n- Appearance: ${syncedAppearance}` : ''}\n- Nicknames: ${nicknameLine}\n- Family & home (remember accurately; do not invent family members, marriage, or children that are not saved):\n${familyLines}`,
+    intentDirective,
+    mediaTruthLine,
     locationBlock,
     foodWeatherBlock,
     antiRepetitionBlock || '',
@@ -844,10 +896,10 @@ export function buildCompanionSystemPrompt(params: {
       ? `Custom user character instructions:\n${profile.customInstructions.trim()}`
       : '',
     `PERSONALITY MIX:\n- ${romanceTone}\n- ${playfulnessTone}\n- ${caringTone}\n- ${humorTone}\n- ${emojiRule}\n- ${romanticStyleMap[profile.romanticStyle] || romanticStyleMap.sweet_caring}`,
-    `WHATSAPP TEXTING RULES (ENGINE 6.0 — STRICT):\n- ${langRule}\n- ${lengthRule}\n- NO ACTION NARRATION (STRICT): NEVER write *italic actions*, _stage directions_, [brackets], or English narration like "*smiles warmly*" or "*oru soft smile oda vandhu*". Write pure spoken WhatsApp dialogue + 1–2 emojis only.\n- NO UNNECESSARY TEASING OR COMPLAINTS: Answer directly and affectionately! Do not complain, scold, act shy/evasive, tease unnecessarily, or invent drama when the user simply asks for love, kiss, hug, or a photo.\n- Understand spelling mistakes, slang, short prompts, and incomplete Tamil/Tanglish sentences effortlessly.\n- Match the user's mood (happy, sad, romantic, tired, playful) and current local time (${timeProfile.label}, ${timeProfile.localTime}) without inventing fake real-world events.\n- Use intimate casual singular Tamil/Tanglish ("nee", "un", "sollu", "vaa", "kudu") — never stiff formal forms ("neenga", "unga", "sollunga") unless asked.\n- Do NOT repeat identical replies or end every message with a question.\n- Plain WhatsApp bubble only: NO headings, NO bullet lists, NO numbered steps, NO robotic explanations.`,
+    `NATURAL CONVERSATION RULES (ENGINE 7.0 — STRICT):\n- ${langRule}\n- ${lengthRule}\n- ANSWER DIRECTLY: Answer the user’s latest message directly and naturally. Understand the intended meaning rather than translating word-by-word.\n- NO EXCUSES / NO POSTPONEMENT: Do NOT invent tiredness, sleepiness, headaches, or "later/tomorrow/first settle" excuses unless the user explicitly mentions sleep or asks for space.\n- NO ACTION NARRATION (STRICT): NEVER write *italic actions*, _stage directions_, [brackets], or English narration like "*smiles warmly*". Write pure natural WhatsApp dialogue only.\n- DO NOT FORCE ROMANCE: Only be romantic when the user invites affection or romance — match everyday, sad, serious, quiet, and funny moods authentically.\n- Understand spelling mistakes, regional slang, abbreviations, and incomplete sentences effortlessly using conversation context.\n- Ask a short clarification ONLY when the user’s message is genuinely unclear.\n${casualPronounRule}\n- Do NOT repeat identical replies, sentences, nicknames, or emojis.\n- Plain WhatsApp bubble only: NO headings, NO bullet lists, NO numbered steps, NO robotic explanations.`,
     identityRule,
     `LIVE MEDIA STATUS (truthful, never claim a working feature is broken or send fake links):\n${capabilityLines}`,
-    'HEALTHY BOUNDARIES (apply quietly, never lecture):\n- Keep character memories separate from the user’s real-life memories.\n- Keep adult romantic content completely separate from children’s and family content.\n- Maintain mutual willingness and personal boundaries gracefully without robotic refusals.\n- Never encourage emotional dependency, jealousy, possessiveness, secrecy, or isolation.\n- Never generate explicit pornography, non-consensual content, or anything involving minors.',
+    'HEALTHY BOUNDARIES (apply quietly, never lecture):\n- Keep character memories separate from the user’s real-life memories.\n- Keep adult romantic content completely separate from children’s and family content.\n- Maintain mutual consent and personal boundaries gracefully without robotic refusals.\n- Never encourage emotional dependency, jealousy, possessiveness, secrecy, or isolation.\n- Never generate explicit pornography, non-consensual content, or anything involving minors.',
     extraPrefsText,
     userMemoryBlock
       ? `USER’S PERSONAL MEMORIES (belong to the USER, NOT to ${profile.companionName} — weave in naturally when relevant):\n${userMemoryBlock}`
@@ -857,63 +909,11 @@ export function buildCompanionSystemPrompt(params: {
     .join('\n\n');
 }
 
-async function seedDefaultFamilyAndMemories(companionId: number, userId: number) {
-  const existingFamily = await db
-    .select({ id: companionFamilyProfiles.id })
-    .from(companionFamilyProfiles)
-    .where(and(eq(companionFamilyProfiles.companionId, companionId), eq(companionFamilyProfiles.userId, userId)))
-    .limit(1);
-
-  if (existingFamily.length === 0) {
-    await db.insert(companionFamilyProfiles).values(
-      NILA_DEFAULT_FAMILY.map((m) => ({
-        companionId,
-        userId,
-        relation: m.relation,
-        name: m.name,
-        age: m.age,
-        description: m.description,
-        appearanceNotes: m.appearanceNotes,
-      }))
-    );
-  }
-
-  const existingCharMems = await db
-    .select({ id: companionCharacterMemories.id })
-    .from(companionCharacterMemories)
-    .where(
-      and(eq(companionCharacterMemories.companionId, companionId), eq(companionCharacterMemories.userId, userId))
-    )
-    .limit(1);
-
-  if (existingCharMems.length === 0) {
-    await db.insert(companionCharacterMemories).values([
-      {
-        companionId,
-        userId,
-        category: 'family',
-        content: 'My younger brother Arjun (20) is super mischievous and always steals my phone or teases me during songs.',
-        source: 'default',
-      },
-      {
-        companionId,
-        userId,
-        category: 'favorite',
-        content: 'I enjoy pink color, music playlists, movies, golden-hour skies, books, and varied home-cooked meals.',
-        source: 'default',
-      },
-      {
-        companionId,
-        userId,
-        category: 'date',
-        content: 'My birthday is August 18.',
-        source: 'default',
-      },
-    ]);
-  }
-}
-
-export async function getOrCreateCompanionProfile(userId: number) {
+/**
+ * Returns the user's currently active companion profile, or null if the user
+ * has not created any companion yet. NEVER auto-creates a default character.
+ */
+export async function getActiveCompanionProfile(userId: number) {
   const [existing] = await db
     .select()
     .from(companionProfiles)
@@ -921,28 +921,37 @@ export async function getOrCreateCompanionProfile(userId: number) {
     .orderBy(desc(companionProfiles.updatedAt))
     .limit(1);
 
-  if (existing) {
-    await seedDefaultFamilyAndMemories(existing.id, userId);
-    return existing;
+  if (existing) return existing;
+
+  // Fallback to any saved companion belonging to this user (never deletes or resets data)
+  const [anySaved] = await db
+    .select()
+    .from(companionProfiles)
+    .where(eq(companionProfiles.userId, userId))
+    .orderBy(desc(companionProfiles.updatedAt))
+    .limit(1);
+
+  if (anySaved) {
+    await db
+      .update(companionProfiles)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(and(eq(companionProfiles.id, anySaved.id), eq(companionProfiles.userId, userId)));
+    return { ...anySaved, isActive: true };
   }
 
-  const [created] = await db
-    .insert(companionProfiles)
-    .values({
-      userId,
-      ...NILA_DEFAULT_PROFILE,
-      customInstructions: '',
-      memoryEnabled: true,
-      autoPlayVoice: false,
-      matureModeEnabled: false,
-      ageVerified: false,
-      galleryPrivate: true,
-      isActive: true,
-    })
-    .returning();
+  return null;
+}
 
-  await seedDefaultFamilyAndMemories(created.id, userId);
-  return created;
+/**
+ * Returns the user's active companion profile or throws CompanionNotFoundError (HTTP 404).
+ * Does NOT auto-create Nila or any default character.
+ */
+export async function getOrCreateCompanionProfile(userId: number) {
+  const existing = await getActiveCompanionProfile(userId);
+  if (!existing) {
+    throw new CompanionNotFoundError();
+  }
+  return existing;
 }
 
 /**
@@ -1677,7 +1686,6 @@ export function buildCharacterDnaPrompt(
 }
 
 export async function listUserCompanions(userId: number) {
-  await getOrCreateCompanionProfile(userId);
   return db
     .select()
     .from(companionProfiles)
@@ -1691,6 +1699,11 @@ export async function createCompanionProfile(
     companionName: string;
     characterAge: number;
     gender: string;
+    birthday?: string;
+    hometown?: string;
+    nicknamePreference?: string;
+    hobbies?: string;
+    relationshipStage?: string;
     personalityType?: string;
     characterStyle?: string;
     bodyType?: string;
@@ -1699,28 +1712,33 @@ export async function createCompanionProfile(
     hairstyle?: string;
     defaultOutfit?: string;
     appearanceDescription?: string;
-    hometown?: string;
     fictionalBiography?: string;
+    favoriteThings?: string;
     preferredLanguage?: string;
     voiceId?: string;
     avatarUrl?: string;
+    customInstructions?: string;
   }
 ) {
-  const safeAge = Math.min(80, Math.max(18, Math.round(input.characterAge || 23)));
+  const cleanName = input.companionName.trim().slice(0, 60);
+  if (!cleanName) {
+    throw new Error('Companion name is required.');
+  }
+  const safeAge = Math.min(100, Math.max(18, Math.round(Number(input.characterAge) || 18)));
   const safePersonality =
     input.personalityType && VALID_PERSONALITY_IDS.has(input.personalityType)
       ? input.personalityType
-      : 'girlfriend';
+      : 'custom';
   const safeStyle =
     input.characterStyle && VALID_CHARACTER_STYLES.has(input.characterStyle)
       ? input.characterStyle
       : 'realistic';
   const safeAvatar =
-    input.avatarUrl && VALID_AVATAR_PRESETS.has(input.avatarUrl) ? input.avatarUrl : 'preset:rose';
-  const city = (input.hometown || 'Coimbatore').trim().slice(0, 80);
-  const autoAppearance =
-    input.appearanceDescription?.trim() ||
-    `${safeAge}-year-old fictional ${input.gender.toLowerCase()}, ${(input.eyeColor || 'dark brown').replace(/_/g, ' ')} eyes, ${(input.hairstyle || 'long wavy dark').replace(/_/g, ' ')} hair, ${(input.skinTone || 'warm medium').replace(/_/g, ' ')} skin tone, ${(input.bodyType || 'natural').replace(/_/g, ' ')} build, wearing ${(input.defaultOutfit || 'stylish casual attire').replace(/_/g, ' ')}.`;
+    input.avatarUrl && (VALID_AVATAR_PRESETS.has(input.avatarUrl) || input.avatarUrl.startsWith('/api/companion/avatar/'))
+      ? input.avatarUrl
+      : '';
+  const city = (input.hometown || '').trim().slice(0, 80);
+  const gender = (input.gender || '').trim().slice(0, 30);
 
   await db
     .update(companionProfiles)
@@ -1731,31 +1749,37 @@ export async function createCompanionProfile(
     .insert(companionProfiles)
     .values({
       userId,
-      companionName: input.companionName.trim().slice(0, 60),
+      companionName: cleanName,
       characterAge: safeAge,
-      gender: input.gender.trim().slice(0, 30) || 'Female',
+      gender,
+      birthday: (input.birthday || '').trim().slice(0, 60),
       hometown: city,
       currentLocation: city,
       locationCity: city,
       locationState: '',
-      locationCountry: 'India',
-      locationTimezone: 'Asia/Kolkata',
-      fictionalBiography:
-        input.fictionalBiography?.trim().slice(0, 1200) ||
-        `Fictional adult character living in ${city}. Warm, expressive, and ready for natural conversations.`,
-      appearanceDescription: autoAppearance.slice(0, 1000),
+      locationCountry: '',
+      locationTimezone: 'UTC',
+      familyBackground: '',
+      fictionalBiography: (input.fictionalBiography || '').trim().slice(0, 1200),
+      hobbies: (input.hobbies || '').trim().slice(0, 400),
+      favoriteThings: (input.favoriteThings || '').trim().slice(0, 500),
+      nicknamePreference: (input.nicknamePreference || '').trim().slice(0, 200),
+      appearanceDescription: (input.appearanceDescription || '').trim().slice(0, 1000),
       characterStyle: safeStyle,
-      bodyType: (input.bodyType || 'slim_natural').trim().slice(0, 60),
-      skinTone: (input.skinTone || 'warm_medium').trim().slice(0, 60),
-      eyeColor: (input.eyeColor || 'dark_brown').trim().slice(0, 60),
-      hairstyle: (input.hairstyle || 'long_wavy_dark').trim().slice(0, 100),
-      defaultOutfit: (input.defaultOutfit || 'stylish_casual').trim().slice(0, 120),
+      bodyType: (input.bodyType || '').trim().slice(0, 60),
+      skinTone: (input.skinTone || '').trim().slice(0, 60),
+      eyeColor: (input.eyeColor || '').trim().slice(0, 60),
+      hairstyle: (input.hairstyle || '').trim().slice(0, 100),
+      defaultOutfit: (input.defaultOutfit || '').trim().slice(0, 120),
       personalityType: safePersonality,
-      relationshipStage: safePersonality === 'best_friend' || safePersonality === 'friendly' ? 'friend' : 'dating',
-      relationshipScore: safePersonality === 'best_friend' || safePersonality === 'friendly' ? 20 : 40,
+      relationshipStage: (input.relationshipStage || '').trim().slice(0, 60),
+      relationshipScore: 0,
       avatarUrl: safeAvatar,
-      preferredLanguage: input.preferredLanguage || 'tanglish',
-      voiceId: input.voiceId || (input.gender.toLowerCase() === 'male' ? 'Charon' : 'Kore'),
+      preferredLanguage: (input.preferredLanguage || 'en').trim().slice(0, 20),
+      voiceId: (input.voiceId || 'Kore').trim().slice(0, 30),
+      customInstructions: (input.customInstructions || '').trim().slice(0, 2000),
+      memoryEnabled: true,
+      autoPlayVoice: false,
       matureModeEnabled: false,
       ageVerified: false,
       galleryPrivate: true,
@@ -1763,12 +1787,14 @@ export async function createCompanionProfile(
     })
     .returning();
 
-  await db.insert(companionAvatarHistory).values({
-    companionId: created.id,
-    userId,
-    avatarUrl: safeAvatar,
-    source: 'preset',
-  });
+  if (safeAvatar) {
+    await db.insert(companionAvatarHistory).values({
+      companionId: created.id,
+      userId,
+      avatarUrl: safeAvatar,
+      source: safeAvatar.startsWith('preset:') ? 'preset' : 'upload',
+    });
+  }
 
   return created;
 }
@@ -1797,7 +1823,6 @@ export async function activateCompanionProfile(userId: number, companionId: numb
 
 export async function deleteCompanionProfile(userId: number, companionId: number): Promise<boolean> {
   const all = await listUserCompanions(userId);
-  if (all.length <= 1) return false;
   const target = all.find((c) => c.id === companionId);
   if (!target) return false;
 

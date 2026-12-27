@@ -88,7 +88,8 @@ export function resolveSafeGalleryPath(userId: number, storageKey: string): stri
   return resolved;
 }
 
-const MAX_DB_BLOB_BYTES = 25 * 1024 * 1024;
+const MAX_DB_BLOB_BYTES = 50 * 1024 * 1024;
+export const GALLERY_FREE_QUOTA_BYTES = 250 * 1024 * 1024;
 
 /**
  * Verifies/normalizes MIME type from real binary magic bytes so animated GIFs,
@@ -140,22 +141,34 @@ export function detectMediaMimeFromBytes(bytes: Buffer, fallbackMime: string): s
   return 'application/octet-stream';
 }
 
+/**
+ * Durably persists binary media bytes into PostgreSQL (`companion_gallery_blobs`)
+ * and verifies the row was committed. Throws on failure so callers never report
+ * false upload success on ephemeral disk storage.
+ */
 async function saveGalleryBlob(userId: number, storageKey: string, mimeType: string, bytes: Buffer): Promise<void> {
-  if (bytes.length === 0 || bytes.length > MAX_DB_BLOB_BYTES) return;
-  try {
-    const pool = createPool();
-    await pool.query(
-      `INSERT INTO companion_gallery_blobs (storage_key, user_id, mime_type, byte_size, data, updated_at)
-       VALUES ($1, $2, $3, $4, $5, now())
-       ON CONFLICT (storage_key) DO UPDATE
-         SET mime_type = EXCLUDED.mime_type,
-             byte_size = EXCLUDED.byte_size,
-             data = EXCLUDED.data,
-             updated_at = now()`,
-      [path.basename(storageKey), userId, mimeType, bytes.length, bytes]
-    );
-  } catch (err) {
-    console.warn('[companion-media] persistent blob backup skipped:', err instanceof Error ? err.message : err);
+  if (bytes.length === 0) {
+    throw new Error('Cannot save an empty media file.');
+  }
+  if (bytes.length > MAX_DB_BLOB_BYTES) {
+    throw new Error(`Media file exceeds durable storage limit (${Math.round(MAX_DB_BLOB_BYTES / 1024 / 1024)} MB).`);
+  }
+  const safeBase = path.basename(storageKey);
+  const pool = createPool();
+  const result = await pool.query<{ storage_key: string; byte_size: number }>(
+    `INSERT INTO companion_gallery_blobs (storage_key, user_id, mime_type, byte_size, data, updated_at)
+     VALUES ($1, $2, $3, $4, $5, now())
+     ON CONFLICT (storage_key) DO UPDATE
+       SET mime_type = EXCLUDED.mime_type,
+           byte_size = EXCLUDED.byte_size,
+           data = EXCLUDED.data,
+           updated_at = now()
+     WHERE companion_gallery_blobs.user_id = EXCLUDED.user_id
+     RETURNING storage_key, byte_size`,
+    [safeBase, userId, mimeType, bytes.length, bytes]
+  );
+  if (!result.rows[0] || Number(result.rows[0].byte_size) !== bytes.length) {
+    throw new Error('Persistent database verification failed while saving media file.');
   }
 }
 
@@ -167,13 +180,14 @@ export async function saveRawCompanionBlob(
 ): Promise<boolean> {
   if (bytes.length === 0 || bytes.length > MAX_DB_BLOB_BYTES) return false;
   const safeBase = path.basename(storageKey);
+  await saveGalleryBlob(userId, safeBase, mimeType, bytes);
   try {
-    await ensureUserGalleryDir(userId);
+    const userDir = ensureUserGalleryDir(userId);
+    await fs.mkdir(userDir, { recursive: true });
     await fs.writeFile(resolveSafeGalleryPath(userId, safeBase), bytes);
   } catch {
-    // DB blob storage remains the durable source of truth on ephemeral filesystems.
+    // PostgreSQL blob storage is already verified as the durable source of truth.
   }
-  await saveGalleryBlob(userId, safeBase, mimeType, bytes);
   return true;
 }
 
@@ -411,7 +425,20 @@ export interface CompanionGalleryDTO {
   isReference: boolean;
   referenceRole: string | null;
   tags?: string[];
+  isAvailable?: boolean;
+  archiveName?: string | null;
   createdAt: string;
+}
+
+export interface GalleryStatsDTO {
+  totalCount: number;
+  usableCount: number;
+  missingCount: number;
+  totalBytes: number;
+  quotaBytes: number;
+  categoryCounts: Record<string, number>;
+  mediaTypeCounts: Record<string, number>;
+  zipCollections: Array<{ name: string; count: number; usableCount: number; missingCount: number }>;
 }
 
 function parseSongMeta(raw: string | null | undefined, row?: typeof companionGallery.$inferSelect): CompanionSongTrackDTO | null {
@@ -451,9 +478,20 @@ function parseSongMeta(raw: string | null | undefined, row?: typeof companionGal
   return null;
 }
 
-export function toGalleryDTO(row: typeof companionGallery.$inferSelect): CompanionGalleryDTO {
+export function toGalleryDTO(
+  row: typeof companionGallery.$inferSelect,
+  blobKeys?: Set<string>
+): CompanionGalleryDTO {
   const isSongRow = row.source === 'shared_song' || row.source === 'song';
   const songMeta = isSongRow ? parseSongMeta(row.prompt, row) : null;
+  const safeKey = row.storageKey ? path.basename(row.storageKey) : null;
+  const hasExternal = Boolean(row.externalUrl);
+  const isAvailable = blobKeys
+    ? Boolean((safeKey && blobKeys.has(safeKey)) || (!safeKey && hasExternal))
+    : undefined;
+  const archiveName =
+    row.provider === 'ZIP Media Library' && row.attribution ? row.attribution : null;
+  const cacheVer = row.fileSize > 0 ? row.fileSize : 1;
   return {
     id: row.id,
     companionId: row.companionId,
@@ -470,7 +508,9 @@ export function toGalleryDTO(row: typeof companionGallery.$inferSelect): Compani
     provider: row.provider,
     mimeType: row.mimeType,
     fileSize: row.fileSize,
-    fileUrl: row.storageKey ? `/api/companion/gallery/${row.id}/file` : row.externalUrl || '',
+    fileUrl: safeKey
+      ? `/api/companion/gallery/${row.id}/file?v=${cacheVer}`
+      : row.externalUrl || '',
     externalUrl: row.externalUrl ?? null,
     songMeta,
     attribution: row.attribution ?? null,
@@ -480,6 +520,8 @@ export function toGalleryDTO(row: typeof companionGallery.$inferSelect): Compani
     isReference: row.isReference,
     referenceRole: row.referenceRole ?? null,
     tags: extractTagsFromGalleryRow(row),
+    isAvailable,
+    archiveName,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -595,7 +637,7 @@ export interface CompanionMultimediaIntent {
 }
 
 const REQUEST_VERBS_RE =
-  /\b(anup+u|anupunga|kaat+u|kattu|sendu?|snd|show|share|give|kudu|podu|pannu|vaa|create|generate|make|paadu|padu|paadunga|sing|record|play|pics?|piks|photos?|phtos?|fotos?|images?|imgs?|selfi+e?s?|dp|portraits?|album|videos?|vidios?|vdos?|clips?|reels?|gifs?|giffs?|k+i+s+s*(?:es|u)?|mutham+|h+u+g+s?|hugu|katti\s*pidi|kattipidi|cuddle|snuggle|dance|wink|blush|smile|voice\s*(?:message|msg|note)|audio|song|paatu|music|kavithai)\b|அனுப்பு|காட்டு|போட்டோ|படம்|வீடியோ|செல்பி|முத்தம்|அணை|கட்டி\s*பிடி/i;
+  /\b(anup+u|anupunga|kaat+u|kattu|sendu?|snd|show|share|give|kudu|podu|pannu|venum|venm|vaa|create|generate|make|paadu|padu|paadunga|sing|record|play|pics?|piks?|phtos?|photos?|fotos?|images?|imgs?|selfi+e?s?|dp|portraits?|album|videos?|vidios?|vidoes?|vedios?|vdos?|clips?|reels?|gifs?|giffs?|k+i+s+s*(?:es|u)?|mutham+|um+ah+|muah+|h+u+g+s?|hugu|katti\s*pidi|kattipidi|cuddle|snuggle|dance|wink|blush|smile|voice\s*(?:message|msg|note)|audio|song|paatu|music|kavithai)\b|அனுப்பு|காட்டு|போட்டோ|படம்|வீடியோ|செல்பி|முத்தம்|அணை|கட்டி\s*பிடி|வேணும்/i;
 
 export type AudioIntentClass =
   | 'NORMAL_CHAT'
@@ -772,9 +814,9 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
 
   // Route adult sexual health / intimacy education questions directly to chat education flow
   // (never hijack "safe sex tips", "first night doubts", "pain during sex", etc. into roleplay!)
-  const explicitVideo = /\b(videos?|vidios?|vdos?|clips?|reels?)\b|வீடியோ/i.test(text);
+  const explicitVideo = /\b(videos?|vidios?|vidoes?|vedios?|vdos?|clips?|reels?)\b|வீடியோ/i.test(text);
   const explicitGif = /\b(gifs?|giffs?|animated|sticker)\b|ஜிப்|அனிமேஷ/i.test(text);
-  const explicitEduPhoto = /\b(photo|pic|selfie|image)\b|போட்டோ|படம்/i.test(text);
+  const explicitEduPhoto = /\b(photo|pic|pik|phto|foto|selfie|image)\b|போட்டோ|படம்/i.test(text);
   if (isAdultEducationQuestion(text) && !explicitVideo && !explicitGif && !explicitEduPhoto) {
     return { kind: null };
   }
@@ -804,9 +846,9 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
 
   const explicitMarriage = /\b(marriage|marraige|marrage|wedding|weding|kalyanam|bridal|thaali|muhurtham|reception|honeymoon)\b|திருமணம்|கல்யாணம்/i.test(text);
   const hasPhotoLikeWord =
-    /\b(photo|photos|phto|phtos|foto|fotos|pic|pics|piks|image|images|img|imgs|portrait|selfie|selfi|dp|snap|picz|saree|sari|kurti|chudithar|lehenga|pudavai|selai)\b|போட்டோ|படம்|செல்பி|புடவை|சேலை/i.test(text);
+    /\b(photo|photos|phto|phtos|foto|fotos|pic|pics|pik|piks|image|images|img|imgs|portrait|selfie|selfi|dp|snap|picz|saree|sari|kurti|chudithar|lehenga|pudavai|selai)\b|போட்டோ|படம்|செல்பி|புடவை|சேலை/i.test(text);
   const hasSendLikeVerb =
-    /\b(anup+u|anupunga|sendu?|snd|kaat+u|kattu|show|share|give|kudu|podu)\b|அனுப்பு|காட்டு/i.test(text);
+    /\b(anup+u|anupunga|sendu?|snd|kaat+u|kattu|show|share|give|kudu|podu|venum|venm)\b|அனுப்பு|காட்டு|வேணும்/i.test(text);
 
   // Mature romantic (18+ tasteful, non-explicit)
   if (/(?:\b18\s*\+|\b(?:mature\s+(?:romantic\s+)?(?:photo|pic|video|gif)|bold\s+(?:photo|pic)|intimate\s+(?:photo|pic)|sensual\s+(?:photo|pic)|hot\s+(?:photo|pic)|sexy\s+(?:photo|pic))\b)/i.test(lower)) {
@@ -899,7 +941,7 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
   }
 
   // Nature images (free real photo search works right away unless specifically asking for companion portrait)
-  const mentionsCompanionSelf = /\b(un\s+|your\s+|nila\s+|nee\s+|selfi+e?|en\s+photo|un\s+photo|உன்)\b/i.test(lower);
+  const mentionsCompanionSelf = /\b(un\s+|your\s+|nee\s+|selfi+e?|en\s+photo|un\s+photo|உன்)\b/i.test(lower);
   const natureMap: Array<[RegExp, string]> = [
     [/\b(mazhai|rain|rainy|drizzle)\b/i, 'rainy nature green leaves water droplets'],
     [/\b(mountain|malai|hills?|ooty|kodaikanal)\b/i, 'misty mountains south india landscape'],
@@ -947,7 +989,7 @@ export function detectCompanionMultimediaIntent(text: string): CompanionMultimed
 
   // Also catch bare short requests like "send photo", "pic anuppu", "photo anuppu", "un pic"
   const shortPhotoReq =
-    hasPhotoLikeWord && (hasSendLikeVerb || /\b(un|your|her|nila|nee|one|oru|cute|pretty|sweet|latest|new)\b/i.test(lower) || lower.trim().split(/\s+/).length <= 3);
+    hasPhotoLikeWord && (hasSendLikeVerb || /\b(un|your|her|nee|one|oru|cute|pretty|sweet|latest|new)\b/i.test(lower) || lower.trim().split(/\s+/).length <= 3);
 
   if (shortPhotoReq || (hasPhotoWord && hasSendLikeVerb) || /\b(selfi+e?)\b|செல்பி/i.test(text)) {
     const preferredTags: string[] = [];
@@ -1102,11 +1144,15 @@ export async function saveCompanionGalleryBytes(params: {
     if (matchingMissing.length > 0) {
       const primary = matchingMissing[0];
       const restoreKey = primary.storageKey ? path.basename(primary.storageKey) : `${crypto.randomUUID()}${ext}`;
-      const userDir = ensureUserGalleryDir(params.userId);
-      await fs.mkdir(userDir, { recursive: true });
-      const absPath = resolveSafeGalleryPath(params.userId, restoreKey);
-      await fs.writeFile(absPath, params.bytes);
+      // Persist durably in PostgreSQL FIRST before updating metadata rows
       await saveGalleryBlob(params.userId, restoreKey, verifiedMime, params.bytes);
+      try {
+        const userDir = ensureUserGalleryDir(params.userId);
+        await fs.mkdir(userDir, { recursive: true });
+        await fs.writeFile(resolveSafeGalleryPath(params.userId, restoreKey), params.bytes);
+      } catch {
+        // Disk cache is best-effort; PostgreSQL blob is already verified durable.
+      }
 
       let updatedPrimary = primary;
       for (const row of matchingMissing) {
@@ -1121,20 +1167,25 @@ export async function saveCompanionGalleryBytes(params: {
           .returning();
         if (updated && row.id === primary.id) updatedPrimary = updated;
       }
-      return toGalleryDTO(updatedPrimary);
+      return { ...toGalleryDTO(updatedPrimary), isAvailable: true };
     }
 
     if (matchingUsable) {
-      return toGalleryDTO(matchingUsable);
+      return { ...toGalleryDTO(matchingUsable), isAvailable: true };
     }
   }
 
   const storageKey = `${crypto.randomUUID()}${ext}`;
-  const userDir = ensureUserGalleryDir(params.userId);
-  await fs.mkdir(userDir, { recursive: true });
-  const absPath = resolveSafeGalleryPath(params.userId, storageKey);
-  await fs.writeFile(absPath, params.bytes);
+  // Persist durably into PostgreSQL BEFORE creating the metadata row so no upload
+  // can ever appear saved while missing from durable storage.
   await saveGalleryBlob(params.userId, storageKey, verifiedMime, params.bytes);
+  try {
+    const userDir = ensureUserGalleryDir(params.userId);
+    await fs.mkdir(userDir, { recursive: true });
+    await fs.writeFile(resolveSafeGalleryPath(params.userId, storageKey), params.bytes);
+  } catch {
+    // Disk cache is optional; PostgreSQL blob is verified durable.
+  }
 
   const [row] = await db
     .insert(companionGallery)
@@ -1162,7 +1213,7 @@ export async function saveCompanionGalleryBytes(params: {
     })
     .returning();
 
-  return toGalleryDTO(row);
+  return { ...toGalleryDTO(row), isAvailable: true };
 }
 
 /**
@@ -1921,6 +1972,7 @@ export async function listCompanionGallery(params: {
   category?: string | null;
   search?: string | null;
   date?: string | null;
+  archive?: string | null;
   favoritesOnly?: boolean;
 }): Promise<CompanionGalleryDTO[]> {
   const conditions = [
@@ -1938,30 +1990,46 @@ export async function listCompanionGallery(params: {
     conditions.push(eq(companionGallery.isFavorite, true));
   } else if (cat === 'recently_played') {
     conditions.push(eq(companionGallery.mediaType, 'audio'));
-  } else if (cat !== 'all') {
+  } else if (cat !== 'all' && cat !== 'missing') {
     conditions.push(eq(companionGallery.category, cat));
   }
 
   if (params.favoritesOnly) {
     conditions.push(eq(companionGallery.isFavorite, true));
   }
+  if (params.archive && params.archive.trim()) {
+    conditions.push(eq(companionGallery.attribution, params.archive.trim()));
+  }
   if (params.search && params.search.trim()) {
     const pattern = `%${params.search.trim()}%`;
-    conditions.push(or(ilike(companionGallery.title, pattern), ilike(companionGallery.caption, pattern))!);
+    conditions.push(
+      or(
+        ilike(companionGallery.title, pattern),
+        ilike(companionGallery.caption, pattern),
+        ilike(companionGallery.attribution, pattern)
+      )!
+    );
   }
 
-  const rows = await db
-    .select()
-    .from(companionGallery)
-    .where(and(...conditions))
-    .orderBy(desc(companionGallery.createdAt))
-    .limit(200);
+  const [rows, blobKeys] = await Promise.all([
+    db
+      .select()
+      .from(companionGallery)
+      .where(and(...conditions))
+      .orderBy(desc(companionGallery.createdAt))
+      .limit(500),
+    getUserBlobKeys(params.userId),
+  ]);
 
-  let filtered = params.date
+  const filtered = params.date
     ? rows.filter((r) => r.createdAt.toISOString().slice(0, 10) === params.date)
     : rows;
 
-  let dtos = filtered.map(toGalleryDTO);
+  let dtos = filtered.map((r) => toGalleryDTO(r, blobKeys));
+
+  if (cat === 'missing') {
+    dtos = dtos.filter((d) => d.isAvailable === false);
+  }
 
   if (cat === 'recently_played') {
     dtos = dtos
@@ -1992,6 +2060,272 @@ export async function listCompanionGallery(params: {
   }
 
   return dtos;
+}
+
+/**
+ * Computes accurate durable storage usage, category counts, media type counts,
+ * and ZIP archive collections for a user's Companion Gallery without hiding missing rows.
+ */
+export async function getCompanionGalleryStats(
+  userId: number,
+  companionId: number
+): Promise<GalleryStatsDTO> {
+  const [rows, blobKeys, bytesRes] = await Promise.all([
+    db
+      .select({
+        id: companionGallery.id,
+        category: companionGallery.category,
+        mediaType: companionGallery.mediaType,
+        source: companionGallery.source,
+        provider: companionGallery.provider,
+        attribution: companionGallery.attribution,
+        storageKey: companionGallery.storageKey,
+        externalUrl: companionGallery.externalUrl,
+        isFavorite: companionGallery.isFavorite,
+      })
+      .from(companionGallery)
+      .where(and(eq(companionGallery.userId, userId), eq(companionGallery.companionId, companionId))),
+    getUserBlobKeys(userId),
+    createPool()
+      .query<{ total_bytes: string }>(
+        `SELECT COALESCE(SUM(byte_size), 0)::text AS total_bytes FROM companion_gallery_blobs WHERE user_id = $1`,
+        [userId]
+      )
+      .catch(() => ({ rows: [{ total_bytes: '0' }] })),
+  ]);
+
+  const categoryCounts: Record<string, number> = { all: rows.length };
+  const mediaTypeCounts: Record<string, number> = { image: 0, video: 0, audio: 0 };
+  const zipMap = new Map<string, { name: string; count: number; usableCount: number; missingCount: number }>();
+
+  let usableCount = 0;
+  let missingCount = 0;
+
+  for (const r of rows) {
+    const safeKey = r.storageKey ? path.basename(r.storageKey) : null;
+    const isUsable = Boolean((safeKey && blobKeys.has(safeKey)) || (!safeKey && r.externalUrl));
+    if (isUsable) usableCount += 1;
+    else missingCount += 1;
+
+    categoryCounts[r.category] = (categoryCounts[r.category] || 0) + 1;
+    if (r.source === 'shared_song') categoryCounts.shared_songs = (categoryCounts.shared_songs || 0) + 1;
+    if (r.source === 'song') categoryCounts.original_songs = (categoryCounts.original_songs || 0) + 1;
+    if (r.category === 'songs' && r.isFavorite) {
+      categoryCounts.favorite_songs = (categoryCounts.favorite_songs || 0) + 1;
+    }
+
+    const mt = r.mediaType === 'audio' ? 'audio' : r.mediaType === 'video' ? 'video' : 'image';
+    mediaTypeCounts[mt] = (mediaTypeCounts[mt] || 0) + 1;
+
+    if (r.provider === 'ZIP Media Library' && r.attribution) {
+      const entry = zipMap.get(r.attribution) || {
+        name: r.attribution,
+        count: 0,
+        usableCount: 0,
+        missingCount: 0,
+      };
+      entry.count += 1;
+      if (isUsable) entry.usableCount += 1;
+      else entry.missingCount += 1;
+      zipMap.set(r.attribution, entry);
+    }
+  }
+
+  categoryCounts.missing = missingCount;
+
+  const totalBytes = Number(bytesRes.rows[0]?.total_bytes || 0);
+  const zipCollections = Array.from(zipMap.values()).sort((a, b) => b.count - a.count);
+
+  return {
+    totalCount: rows.length,
+    usableCount,
+    missingCount,
+    totalBytes: Number.isFinite(totalBytes) ? totalBytes : 0,
+    quotaBytes: GALLERY_FREE_QUOTA_BYTES,
+    categoryCounts,
+    mediaTypeCounts,
+    zipCollections,
+  };
+}
+
+/**
+ * Replaces the binary file of an existing gallery item in-place while preserving
+ * its exact ID, title, category, tags, and all Chat attachment references.
+ */
+export async function reuploadCompanionGalleryItem(
+  userId: number,
+  itemId: number,
+  fallbackMime: string,
+  bytes: Buffer
+): Promise<CompanionGalleryDTO | null> {
+  const [existing] = await db
+    .select()
+    .from(companionGallery)
+    .where(and(eq(companionGallery.id, itemId), eq(companionGallery.userId, userId)))
+    .limit(1);
+  if (!existing) return null;
+
+  const verifiedMime = detectMediaMimeFromBytes(bytes, fallbackMime || existing.mimeType);
+  const extMap: Record<string, string> = {
+    'image/png': '.png',
+    'image/jpeg': '.jpg',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'video/mp4': '.mp4',
+    'video/webm': '.webm',
+    'video/quicktime': '.mov',
+    'audio/wav': '.wav',
+    'audio/mpeg': '.mp3',
+    'audio/ogg': '.ogg',
+    'audio/webm': '.webm',
+  };
+  const safeKey = existing.storageKey
+    ? path.basename(existing.storageKey)
+    : `${crypto.randomUUID()}${extMap[verifiedMime] || '.bin'}`;
+  const mediaType: 'image' | 'audio' | 'video' = verifiedMime.startsWith('video/')
+    ? 'video'
+    : verifiedMime.startsWith('audio/')
+      ? 'audio'
+      : 'image';
+
+  // Durably write to PostgreSQL FIRST and verify
+  await saveGalleryBlob(userId, safeKey, verifiedMime, bytes);
+  try {
+    const userDir = ensureUserGalleryDir(userId);
+    await fs.mkdir(userDir, { recursive: true });
+    await fs.writeFile(resolveSafeGalleryPath(userId, safeKey), bytes);
+  } catch {
+    // PostgreSQL is verified durable
+  }
+
+  const [updated] = await db
+    .update(companionGallery)
+    .set({
+      storageKey: safeKey,
+      mimeType: verifiedMime,
+      mediaType,
+      fileSize: bytes.length,
+    })
+    .where(and(eq(companionGallery.id, itemId), eq(companionGallery.userId, userId)))
+    .returning();
+
+  if (!updated) return null;
+  const cacheBust = Date.now();
+  return {
+    ...toGalleryDTO(updated),
+    fileUrl: `/api/companion/gallery/${updated.id}/file?v=${updated.fileSize}-${cacheBust}`,
+    isAvailable: true,
+  };
+}
+
+/**
+ * Scans every gallery row for a user & companion, promotes any disk-only files into
+ * PostgreSQL durable storage, repairs safe basename storage keys and magic-byte MIME types,
+ * and honestly reports how many files are available, recovered, or still missing.
+ * NEVER deletes existing database records.
+ */
+export async function recoverCompanionGalleryStorage(
+  userId: number,
+  companionId: number
+): Promise<{
+  total: number;
+  available: number;
+  recoveredFromDisk: number;
+  repairedMetadata: number;
+  missing: number;
+  missingIds: number[];
+  totalBytes: number;
+  quotaBytes: number;
+}> {
+  const [rows, blobKeys] = await Promise.all([
+    db
+      .select()
+      .from(companionGallery)
+      .where(and(eq(companionGallery.userId, userId), eq(companionGallery.companionId, companionId))),
+    getUserBlobKeys(userId),
+  ]);
+
+  let available = 0;
+  let recoveredFromDisk = 0;
+  let repairedMetadata = 0;
+  const missingIds: number[] = [];
+
+  for (const row of rows) {
+    if (!row.storageKey) {
+      if (row.externalUrl) {
+        available += 1;
+      } else {
+        missingIds.push(row.id);
+      }
+      continue;
+    }
+
+    const safeKey = path.basename(row.storageKey);
+    const keyChanged = safeKey !== row.storageKey;
+
+    if (blobKeys.has(safeKey)) {
+      if (keyChanged) {
+        await db
+          .update(companionGallery)
+          .set({ storageKey: safeKey })
+          .where(and(eq(companionGallery.id, row.id), eq(companionGallery.userId, userId)));
+        repairedMetadata += 1;
+      }
+      available += 1;
+      continue;
+    }
+
+    // Attempt to promote a surviving local disk file into durable PostgreSQL storage
+    try {
+      const absPath = resolveSafeGalleryPath(userId, safeKey);
+      const bytes = await fs.readFile(absPath);
+      if (bytes.length > 0 && bytes.length <= MAX_DB_BLOB_BYTES) {
+        const verifiedMime = detectMediaMimeFromBytes(bytes, row.mimeType);
+        await saveGalleryBlob(userId, safeKey, verifiedMime, bytes);
+        blobKeys.add(safeKey);
+        if (keyChanged || verifiedMime !== row.mimeType || bytes.length !== row.fileSize) {
+          await db
+            .update(companionGallery)
+            .set({
+              storageKey: safeKey,
+              mimeType: verifiedMime,
+              fileSize: bytes.length,
+            })
+            .where(and(eq(companionGallery.id, row.id), eq(companionGallery.userId, userId)));
+          repairedMetadata += 1;
+        }
+        recoveredFromDisk += 1;
+        available += 1;
+        continue;
+      }
+    } catch {
+      // No disk copy available either; report honestly as missing.
+    }
+
+    missingIds.push(row.id);
+  }
+
+  let totalBytes = 0;
+  try {
+    const bytesRes = await createPool().query<{ total_bytes: string }>(
+      `SELECT COALESCE(SUM(byte_size), 0)::text AS total_bytes FROM companion_gallery_blobs WHERE user_id = $1`,
+      [userId]
+    );
+    totalBytes = Number(bytesRes.rows[0]?.total_bytes || 0);
+  } catch {
+    totalBytes = 0;
+  }
+
+  return {
+    total: rows.length,
+    available,
+    recoveredFromDisk,
+    repairedMetadata,
+    missing: missingIds.length,
+    missingIds,
+    totalBytes: Number.isFinite(totalBytes) ? totalBytes : 0,
+    quotaBytes: GALLERY_FREE_QUOTA_BYTES,
+  };
 }
 
 export async function readCompanionGalleryFile(userId: number, itemId: number) {

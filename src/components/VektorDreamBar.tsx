@@ -21,6 +21,7 @@ interface VektorDreamBarProps {
   onSelectCompanion: (profile: CompanionProfile, list: CompanionProfile[]) => void;
   onOpenWorldTab?: () => void;
   onOpenOurLifeTab?: () => void;
+  onOpenCreateCompanion?: () => void;
   onToast: (msg: string, kind?: 'info' | 'error') => void;
 }
 
@@ -44,6 +45,7 @@ export function VektorDreamBar({
   onSelectCompanion,
   onOpenWorldTab,
   onOpenOurLifeTab,
+  onOpenCreateCompanion,
   onToast,
 }: VektorDreamBarProps) {
   const [creatorOpen, setCreatorOpen] = useState(false);
@@ -250,7 +252,7 @@ export function VektorDreamBar({
           })}
           <button
             type="button"
-            onClick={() => setCreatorOpen(true)}
+            onClick={() => (onOpenCreateCompanion ? onOpenCreateCompanion() : setCreatorOpen(true))}
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#EC4899]/40 bg-[#302039] px-2 py-0.5 text-[11px] font-medium text-[#F9A8D4] hover:border-[#EC4899]"
           >
             <Plus className="h-3 w-3" />
@@ -274,18 +276,20 @@ export function VektorDreamBar({
           </button>
         </div>
 
-        <div className="hidden items-center gap-2 sm:flex">
-          <Heart className={`h-3 w-3 ${stageKey === 'married' ? 'fill-[#EC4899] text-[#EC4899]' : 'text-[#EC4899]'}`} />
-          <span
-            className={
-              stageKey === 'married'
-                ? 'rounded-md border border-[#EC4899]/50 bg-[#302039] px-2 py-0.5 text-[10px] font-semibold text-[#F9A8D4]'
-                : 'rounded-md border border-[#235475] bg-[#10243A] px-2 py-0.5 text-[10px] font-medium text-[#F1F5F9]'
-            }
-          >
-            {STAGE_LABEL[stageKey] || 'Dating'}
-          </span>
-        </div>
+        {STAGE_LABEL[stageKey] && (
+          <div className="hidden items-center gap-2 sm:flex">
+            <Heart className={`h-3 w-3 ${stageKey === 'married' ? 'fill-[#EC4899] text-[#EC4899]' : 'text-[#EC4899]'}`} />
+            <span
+              className={
+                stageKey === 'married'
+                  ? 'rounded-md border border-[#EC4899]/50 bg-[#302039] px-2 py-0.5 text-[10px] font-semibold text-[#F9A8D4]'
+                  : 'rounded-md border border-[#235475] bg-[#10243A] px-2 py-0.5 text-[10px] font-medium text-[#F1F5F9]'
+              }
+            >
+              {STAGE_LABEL[stageKey]}
+            </span>
+          </div>
+        )}
       </div>
 
       {creatorOpen && (

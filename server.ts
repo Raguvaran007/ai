@@ -80,10 +80,10 @@ import {
   companionProfiles,
 } from './src/db/schema.ts';
 import {
+  BLANK_COMPANION_SETTINGS,
   COMPANION_PERSONALITIES,
   COMPANION_PRESET_AVATARS,
   COMPANION_VOICES,
-  NILA_DEFAULT_PROFILE,
   activateCompanionProfile,
   buildVoiceStylePrompt,
   createCompanionProfile,
@@ -91,6 +91,7 @@ import {
   deleteCompanionProfile,
   deleteFamilyMember,
   generateCompanionAvatar,
+  getActiveCompanionProfile,
   getCompanionAvatarHistory,
   getCompanionCharacterMemories,
   getCompanionFamilyProfiles,
@@ -157,12 +158,15 @@ import {
   generateAndSaveCompanionImage,
   generateAndSaveCompanionSong,
   generateAndSaveCompanionVoiceMessage,
+  getCompanionGalleryStats,
   getGalleryStorageHealth,
   getMusicProviderStatus,
   listCompanionGallery,
   markGalleryItemPlayed,
   readCompanionGalleryFile,
+  recoverCompanionGalleryStorage,
   resolveSafeGalleryPath,
+  reuploadCompanionGalleryItem,
   saveCompanionGalleryBytes,
   saveSharedSongToGallery,
   searchAndSaveNaturePhotos,
@@ -768,16 +772,16 @@ app.get('/api/companion/adult-settings', requireAuth, async (req: AuthRequest, r
   try {
     const userId = req.dbUser!.id;
     const [profile, uPrefs] = await Promise.all([
-      getOrCreateCompanionProfile(userId),
+      getActiveCompanionProfile(userId),
       getOrCreateUserPreferences(userId),
     ]);
-    const prefRows = await getCompanionPreferences(profile.id, userId);
+    const prefRows = profile ? await getCompanionPreferences(profile.id, userId) : [];
     const prefsMap: Record<string, string> = {};
     for (const r of prefRows) prefsMap[r.preferenceKey] = r.preferenceValue;
     const settings = parseAdultConversationSettings({
       companionPrefsMap: prefsMap,
       userPrefs: uPrefs,
-      companionProfile: profile,
+      companionProfile: profile || undefined,
     });
     res.json({ ok: true, settings });
   } catch (err) {
@@ -1944,29 +1948,73 @@ app.post('/api/chat/stream', requireAuth, async (req: AuthRequest, res: Response
       result.content ||
       (result.status === 'error' && result.errorMessage ? `Error: ${result.errorMessage}` : '');
 
-    const [savedAssistantMsg] = await db
-      .insert(messages)
-      .values({
-        conversationId: convId,
-        userId: user.id,
-        role: 'assistant',
-        content: contentToSave,
-        status: result.status,
-        model: result.model,
-        mode,
-        language: result.language,
-        intent: result.intent,
-        durationMs: result.durationMs,
-        verificationJson: result.verification,
-        progressStepsJson: result.progressSteps,
-        sourcesJson: result.sources,
-        chartDataJson: result.charts.length > 0 ? result.charts : null,
-        toolCallsJson: result.toolCalls.length > 0 ? result.toolCalls : null,
-        artifactsJson: result.artifacts.length > 0 ? result.artifacts : null,
-        attachmentMetaJson: result.attachmentMeta ?? null,
-        parentMessageId: body.regenerateFromMessageId ?? userMsgId,
-      })
-      .returning();
+    let savedAssistantMsg: typeof messages.$inferSelect | undefined;
+    if (body.regenerateFromMessageId) {
+      const [existingAssistant] = await db
+        .select({ id: messages.id, parentMessageId: messages.parentMessageId })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.id, body.regenerateFromMessageId),
+            eq(messages.conversationId, convId),
+            eq(messages.userId, user.id),
+            eq(messages.role, 'assistant')
+          )
+        )
+        .limit(1);
+
+      if (existingAssistant) {
+        const [updatedAssistant] = await db
+          .update(messages)
+          .set({
+            content: contentToSave,
+            status: result.status,
+            model: result.model,
+            mode,
+            language: result.language,
+            intent: result.intent,
+            durationMs: result.durationMs,
+            verificationJson: result.verification,
+            progressStepsJson: result.progressSteps,
+            sourcesJson: result.sources,
+            chartDataJson: result.charts.length > 0 ? result.charts : null,
+            toolCallsJson: result.toolCalls.length > 0 ? result.toolCalls : null,
+            artifactsJson: result.artifacts.length > 0 ? result.artifacts : null,
+            attachmentMetaJson: result.attachmentMeta ?? null,
+            parentMessageId: existingAssistant.parentMessageId ?? userMsgId,
+          })
+          .where(and(eq(messages.id, existingAssistant.id), eq(messages.userId, user.id)))
+          .returning();
+        savedAssistantMsg = updatedAssistant;
+      }
+    }
+
+    if (!savedAssistantMsg) {
+      const [insertedAssistant] = await db
+        .insert(messages)
+        .values({
+          conversationId: convId,
+          userId: user.id,
+          role: 'assistant',
+          content: contentToSave,
+          status: result.status,
+          model: result.model,
+          mode,
+          language: result.language,
+          intent: result.intent,
+          durationMs: result.durationMs,
+          verificationJson: result.verification,
+          progressStepsJson: result.progressSteps,
+          sourcesJson: result.sources,
+          chartDataJson: result.charts.length > 0 ? result.charts : null,
+          toolCallsJson: result.toolCalls.length > 0 ? result.toolCalls : null,
+          artifactsJson: result.artifacts.length > 0 ? result.artifacts : null,
+          attachmentMetaJson: result.attachmentMeta ?? null,
+          parentMessageId: body.regenerateFromMessageId ?? userMsgId,
+        })
+        .returning();
+      savedAssistantMsg = insertedAssistant;
+    }
 
     await Promise.all([
       db
@@ -2817,7 +2865,7 @@ const avatarUpload = multer({
 
 const galleryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 },
+  limits: { fileSize: 50 * 1024 * 1024 },
 });
 
 const VALID_GALLERY_CATEGORIES = new Set<string>(COMPANION_GALLERY_CATEGORIES.map((c) => c.id));
@@ -2825,7 +2873,35 @@ const VALID_GALLERY_CATEGORIES = new Set<string>(COMPANION_GALLERY_CATEGORIES.ma
 app.get('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.dbUser!.id;
-    const profile = await getOrCreateCompanionProfile(userId);
+    const [profile, companions] = await Promise.all([
+      getActiveCompanionProfile(userId),
+      listUserCompanions(userId),
+    ]);
+
+    if (!profile) {
+      res.json({
+        profile: null,
+        hasCompanion: false,
+        companions: [],
+        preferences: {},
+        avatarHistory: [],
+        familyMembers: [],
+        characterMemories: [],
+        worlds: [],
+        activeWorldId: null,
+        activeWorld: null,
+        stateVersion: 1,
+        personalities: COMPANION_PERSONALITIES,
+        voices: COMPANION_VOICES,
+        presetAvatars: COMPANION_PRESET_AVATARS,
+        galleryCategories: COMPANION_GALLERY_CATEGORIES,
+        imageProvider: { available: getImageProviderStatus().available, provider: '', note: '' },
+        musicProvider: { available: getMusicProviderStatus().available, provider: '', model: '', note: '' },
+        ttsProvider: { available: getTtsProviderStatus().available },
+      });
+      return;
+    }
+
     const [prefRows, avatarHistory, familyMembers, characterMemories, worldState] = await Promise.all([
       getCompanionPreferences(profile.id, userId),
       getCompanionAvatarHistory(profile.id, userId),
@@ -2837,6 +2913,8 @@ app.get('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Res
     for (const r of prefRows) preferences[r.preferenceKey] = r.preferenceValue;
     res.json({
       profile,
+      hasCompanion: true,
+      companions,
       preferences,
       avatarHistory,
       familyMembers,
@@ -2859,7 +2937,7 @@ app.get('/api/companion/profile', requireAuth, async (req: AuthRequest, res: Res
   }
 });
 
-// Vektor Dream Multi-Companion CRUD
+// Multi-Companion CRUD (no auto-created characters)
 app.get('/api/companions', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const companions = await listUserCompanions(req.dbUser!.id);
@@ -2873,9 +2951,15 @@ app.post('/api/companions', requireAuth, async (req: AuthRequest, res: Response)
   try {
     const body = z
       .object({
-        companionName: z.string().min(1).max(60),
-        characterAge: z.number().int().min(18).max(80),
-        gender: z.string().min(1).max(30),
+        companionName: z.string().trim().min(1, 'Companion name is required.').max(60),
+        characterAge: z.number().int().min(18, 'Companion must be 18 or older.').max(100),
+        gender: z.string().trim().max(30).optional().default(''),
+        birthday: z.string().trim().max(60).optional(),
+        hometown: z.string().trim().max(80).optional(),
+        nicknamePreference: z.string().trim().max(200).optional(),
+        hobbies: z.string().trim().max(400).optional(),
+        favoriteThings: z.string().trim().max(500).optional(),
+        relationshipStage: z.string().trim().max(60).optional(),
         personalityType: z
           .enum(['girlfriend', 'boyfriend', 'best_friend', 'friendly', 'emotional_support', 'romantic_poet', 'custom'])
           .optional(),
@@ -2886,11 +2970,11 @@ app.post('/api/companions', requireAuth, async (req: AuthRequest, res: Response)
         hairstyle: z.string().max(100).optional(),
         defaultOutfit: z.string().max(120).optional(),
         appearanceDescription: z.string().max(1000).optional(),
-        hometown: z.string().max(80).optional(),
         fictionalBiography: z.string().max(1200).optional(),
         preferredLanguage: z.enum(['auto', 'en', 'ta', 'tanglish']).optional(),
         voiceId: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
-        avatarUrl: z.string().max(200).optional(),
+        avatarUrl: z.string().max(300).optional(),
+        customInstructions: z.string().max(2000).optional(),
       })
       .parse(req.body ?? {});
     const created = await createCompanionProfile(req.dbUser!.id, body);
@@ -2929,7 +3013,7 @@ app.delete('/api/companions/:id', requireAuth, async (req: AuthRequest, res: Res
     }
     const ok = await deleteCompanionProfile(req.dbUser!.id, id);
     if (!ok) {
-      res.status(400).json({ error: 'Cannot delete your only companion or companion was not found.' });
+      res.status(404).json({ error: 'Companion not found.' });
       return;
     }
     const companions = await listUserCompanions(req.dbUser!.id);
@@ -3224,6 +3308,57 @@ app.put('/api/companion/wallpaper/settings', requireAuth, async (req: AuthReques
   }
 });
 
+app.post('/api/companion/wallpaper/from-gallery', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const schema = z.object({
+      galleryItemId: z.number().int().positive(),
+      scale: z.number().min(1).max(3).optional(),
+      posX: z.number().min(0).max(100).optional(),
+      posY: z.number().min(0).max(100).optional(),
+      blur: z.number().min(0).max(20).optional(),
+      dim: z.number().min(0).max(85).optional(),
+    });
+    const body = schema.parse(req.body ?? {});
+    const found = await readCompanionGalleryFile(req.dbUser!.id, body.galleryItemId);
+    if (!found || !found.bytes || found.bytes.length === 0) {
+      res.status(404).json({ error: 'Selected gallery image is missing from persistent storage.' });
+      return;
+    }
+    const detectedMime = detectMediaMimeFromBytes(found.bytes, found.mimeType || '');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(detectedMime)) {
+      res.status(400).json({ error: 'Only PNG, JPEG, or WebP photos from your gallery can be used as wallpaper.' });
+      return;
+    }
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const storageKey = `wallpaper_u${req.dbUser!.id}_c${profile.id}`;
+    const ok = await saveRawCompanionBlob(req.dbUser!.id, storageKey, detectedMime, found.bytes);
+    if (!ok) {
+      res.status(400).json({ error: 'Selected image exceeds the maximum wallpaper size.' });
+      return;
+    }
+    const rawSettings = {
+      enabled: true,
+      scale: body.scale ?? 1,
+      posX: body.posX ?? 50,
+      posY: body.posY ?? 50,
+      blur: body.blur ?? 0,
+      dim: body.dim ?? 28,
+      updatedAt: new Date().toISOString(),
+    };
+    await upsertCompanionPreferences(profile.id, req.dbUser!.id, {
+      chatWallpaperKey: storageKey,
+      chatWallpaperMime: detectedMime,
+      chatWallpaperSettings: JSON.stringify(rawSettings),
+    });
+    res.status(201).json({
+      settings: { ...rawSettings, hasImage: true },
+      fileUrl: `/api/companion/wallpaper/file?v=${encodeURIComponent(rawSettings.updatedAt)}`,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to apply gallery wallpaper.' });
+  }
+});
+
 app.get('/api/companion/wallpaper/file', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
@@ -3242,6 +3377,7 @@ app.get('/api/companion/wallpaper/file', requireAuth, async (req: AuthRequest, r
     }
     res.setHeader('Content-Type', found.mimeType || prefsMap.chatWallpaperMime || 'image/jpeg');
     res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(found.bytes);
   } catch {
     res.status(500).json({ error: 'Failed to load wallpaper file.' });
@@ -3658,7 +3794,7 @@ app.put('/api/companion/life', requireAuth, async (req: AuthRequest, res: Respon
       profile.id,
       patch as Partial<ReturnType<typeof parseDreamLifeState>>
     );
-    if (!synced) {
+    if (!synced || !synced.activeWorld) {
       res.status(404).json({ error: 'Active World not found.' });
       return;
     }
@@ -3708,7 +3844,7 @@ app.post('/api/companion/life/timeline', requireAuth, async (req: AuthRequest, r
     const event = lifeTimelineEventSchema.parse(req.body ?? {});
     const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
     const worldState = await listCompanionWorlds(req.dbUser!.id, profile.id);
-    if (!worldState) {
+    if (!worldState || !worldState.activeWorld || !worldState.activeWorldId) {
       res.status(404).json({ error: 'Active World not found.' });
       return;
     }
@@ -3740,7 +3876,7 @@ app.delete('/api/companion/life/timeline/:eventId', requireAuth, async (req: Aut
     const eventId = String(req.params.eventId || '').trim();
     const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
     const worldState = await listCompanionWorlds(req.dbUser!.id, profile.id);
-    if (!worldState) {
+    if (!worldState || !worldState.activeWorld || !worldState.activeWorldId) {
       res.status(404).json({ error: 'Active World not found.' });
       return;
     }
@@ -3974,16 +4110,16 @@ app.delete('/api/companion/conversations/all', requireAuth, async (req: AuthRequ
   }
 });
 
-app.post('/api/companion/reset-nila', requireAuth, async (req: AuthRequest, res: Response) => {
+app.post('/api/companion/reset-settings', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const updated = await updateCompanionProfile(req.dbUser!.id, { ...NILA_DEFAULT_PROFILE });
+    const updated = await updateCompanionProfile(req.dbUser!.id, { ...BLANK_COMPANION_SETTINGS });
     const [familyMembers, characterMemories] = await Promise.all([
       getCompanionFamilyProfiles(updated.id, req.dbUser!.id),
       getCompanionCharacterMemories(updated.id, req.dbUser!.id),
     ]);
     res.json({ profile: updated, familyMembers, characterMemories });
   } catch {
-    res.status(500).json({ error: 'Failed to reset to Nila profile.' });
+    res.status(500).json({ error: 'Failed to reset companion settings.' });
   }
 });
 
@@ -4125,17 +4261,23 @@ app.get('/api/companion/gallery', requireAuth, async (req: AuthRequest, res: Res
     const category = typeof req.query.category === 'string' ? req.query.category : null;
     const search = typeof req.query.search === 'string' ? req.query.search : null;
     const date = typeof req.query.date === 'string' ? req.query.date : null;
+    const archive = typeof req.query.archive === 'string' ? req.query.archive : null;
     const favoritesOnly = req.query.favoritesOnly === 'true';
-    const items = await listCompanionGallery({
-      userId: req.dbUser!.id,
-      companionId: profile.id,
-      category,
-      search,
-      date,
-      favoritesOnly,
-    });
+    const [items, stats] = await Promise.all([
+      listCompanionGallery({
+        userId: req.dbUser!.id,
+        companionId: profile.id,
+        category,
+        search,
+        date,
+        archive,
+        favoritesOnly,
+      }),
+      getCompanionGalleryStats(req.dbUser!.id, profile.id),
+    ]);
     res.json({
       items,
+      stats,
       categories: COMPANION_GALLERY_CATEGORIES,
       imageProvider: { available: getImageProviderStatus().available, provider: '', note: '' },
       musicProvider: { available: getMusicProviderStatus().available, provider: '', model: '', note: '' },
@@ -4144,6 +4286,78 @@ app.get('/api/companion/gallery', requireAuth, async (req: AuthRequest, res: Res
     res.status(500).json({ error: 'Failed to load private gallery.' });
   }
 });
+
+app.get('/api/companion/gallery/stats', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const stats = await getCompanionGalleryStats(req.dbUser!.id, profile.id);
+    res.json({ ok: true, ...stats });
+  } catch {
+    res.status(500).json({ ok: false, error: 'Failed to load gallery stats.' });
+  }
+});
+
+app.post('/api/companion/gallery/recover', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const profile = await getOrCreateCompanionProfile(req.dbUser!.id);
+    const result = await recoverCompanionGalleryStorage(req.dbUser!.id, profile.id);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Recovery scan failed.' });
+  }
+});
+
+app.put(
+  '/api/companion/gallery/:id/reupload',
+  requireAuth,
+  galleryUpload.single('file'),
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'Invalid gallery item ID.' });
+        return;
+      }
+      const file = req.file;
+      if (!file || !file.buffer || file.buffer.length === 0) {
+        res.status(400).json({ error: 'Please select a replacement media file.' });
+        return;
+      }
+      const detectedMime = detectMediaMimeFromBytes(file.buffer, file.mimetype || '');
+      const allowed = [
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'video/mp4',
+        'video/webm',
+        'video/quicktime',
+        'audio/wav',
+        'audio/x-wav',
+        'audio/mpeg',
+        'audio/mp3',
+        'audio/ogg',
+        'audio/webm',
+        'audio/mp4',
+        'audio/flac',
+      ];
+      if (!allowed.includes(detectedMime)) {
+        res.status(400).json({
+          error: 'Unsupported media format. Upload PNG, JPEG, WebP, GIF, MP4, WebM, MOV, WAV, MP3, OGG, or M4A.',
+        });
+        return;
+      }
+      const updated = await reuploadCompanionGalleryItem(req.dbUser!.id, id, detectedMime, file.buffer);
+      if (!updated) {
+        res.status(404).json({ error: 'Gallery item not found.' });
+        return;
+      }
+      res.json({ ok: true, item: updated });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Re-upload failed.' });
+    }
+  }
+);
 
 app.post('/api/companion/gallery/upload', requireAuth, galleryUpload.single('file'), async (req: AuthRequest, res: Response) => {
   try {
@@ -4361,6 +4575,7 @@ app.get('/api/companion/gallery/match', requireAuth, async (req: AuthRequest, re
     const life = parseDreamLifeState(prefsMap);
     const policy = resolveEffectiveMaturePolicy({ userPrefs: userPrefsRow, companionProfile: profile });
 
+    const galleryOnly = prefsMap.galleryOnly !== 'false';
     const match = await pickContextualLibraryMedia({
       userId: req.dbUser!.id,
       companionId: profile.id,
@@ -4369,6 +4584,7 @@ app.get('/api/companion/gallery/match', requireAuth, async (req: AuthRequest, re
       preferredTags: preferredTags.length > 0 ? preferredTags : undefined,
       allowMature: policy.allowNonExplicitGlamourImages,
       childrenPresent: life.childrenPresent,
+      uploadedOnly: galleryOnly,
       excludeIds,
     });
     res.json({

@@ -68,7 +68,7 @@ function emptyForm(defaultName: string): WorldFormState {
     name: defaultName,
     description: '',
     relationshipStatus: 'dating',
-    location: 'Coimbatore',
+    location: '',
     homeSummary: '',
     weddingDate: '',
     spouseName: '',
@@ -324,10 +324,12 @@ export function CompanionWorldPanel({
           <div>
             <div className="flex items-center gap-2">
               <Globe2 className="h-5 w-5 text-[#00D9FF]" />
-              <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">My World</h2>
+              <h2 className="font-display text-lg font-semibold text-[#F1F5F9]">
+                {companionName ? `${companionName}'s World` : 'My World'}
+              </h2>
             </div>
             <p className="mt-0.5 text-xs text-[#94A3B8]">
-              Create, save, switch &amp; edit persistent story worlds for {companionName}. Your active World powers every chat and life milestone.
+              Create, save, switch &amp; edit persistent story worlds for {companionName || 'your companion'}. Your active World powers every chat and life milestone.
             </p>
           </div>
           <button
@@ -450,10 +452,27 @@ export function CompanionWorldPanel({
             <span className="text-[11px] text-[#94A3B8]">Synced to PostgreSQL</span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            {worlds.map((w) => {
-              const isActive = w.id === activeWorld?.id;
-              const isBusy = busyId === w.id;
+          {worlds.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#235475] bg-[#0B192B]/60 px-5 py-8 text-center">
+              <Globe2 className="mx-auto h-8 w-8 text-[#00D9FF]/60" />
+              <p className="mt-2 text-sm font-medium text-[#F1F5F9]">No worlds yet</p>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Create a story world for {companionName || 'your companion'} whenever you are ready.
+              </p>
+              <button
+                type="button"
+                onClick={openCreate}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#00D9FF] to-[#EC4899] px-4 py-2 text-xs font-semibold text-[#030B16]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Create World</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {worlds.map((w) => {
+                const isActive = w.id === activeWorld?.id;
+                const isBusy = busyId === w.id;
               return (
                 <article
                   key={w.id}
@@ -562,6 +581,7 @@ export function CompanionWorldPanel({
               );
             })}
           </div>
+          )}
         </section>
 
         {/* Create / Edit World Modal */}
@@ -597,7 +617,7 @@ export function CompanionWorldPanel({
                     maxLength={80}
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="e.g. Our Cozy Coimbatore Life"
+                    placeholder="e.g. Our Story World"
                     className="w-full rounded-xl border border-[#235475] bg-[#142C45] px-3 py-2 text-[#F1F5F9] placeholder:text-[#94A3B8]/60 focus:border-[#00D9FF] focus:outline-none"
                   />
                 </label>
@@ -631,7 +651,7 @@ export function CompanionWorldPanel({
                     maxLength={120}
                     value={form.location}
                     onChange={(e) => setForm({ ...form, location: e.target.value })}
-                    placeholder="e.g. Coimbatore"
+                    placeholder="Enter city or place"
                     className="w-full rounded-xl border border-[#235475] bg-[#142C45] px-3 py-2 text-[#F1F5F9] focus:border-[#00D9FF] focus:outline-none"
                   />
                 </label>

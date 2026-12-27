@@ -30,6 +30,7 @@ import {
   Smile,
   Square,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { isNativePlatform } from '../lib/api.ts';
@@ -86,6 +87,7 @@ import { CompanionOurLifePanel } from './CompanionOurLifePanel.tsx';
 import { CompanionSettingsPanel } from './CompanionSettingsPanel.tsx';
 import { CompanionWeatherCard } from './CompanionWeatherCard.tsx';
 import { CompanionWorldPanel } from './CompanionWorldPanel.tsx';
+import { CreateCompanionModal } from './CreateCompanionModal.tsx';
 import { MarkdownRenderer } from './MarkdownRenderer.tsx';
 import { RealtimeVoiceOverlay } from './RealtimeVoiceOverlay.tsx';
 import { VektorDreamBar } from './VektorDreamBar.tsx';
@@ -200,6 +202,7 @@ const DEFAULT_PERSONALITY_SETTINGS: CompanionPersonalitySettings = {
   caring: 90,
   humor: 72,
   emoji: 58,
+  galleryOnly: true,
 };
 
 function parseClientPersonalitySettings(rawPrefs?: Record<string, string>): CompanionPersonalitySettings {
@@ -214,6 +217,7 @@ function parseClientPersonalitySettings(rawPrefs?: Record<string, string>): Comp
     caring: clamp(rawPrefs.personalityCaring, DEFAULT_PERSONALITY_SETTINGS.caring),
     humor: clamp(rawPrefs.personalityHumor, DEFAULT_PERSONALITY_SETTINGS.humor),
     emoji: clamp(rawPrefs.personalityEmoji, DEFAULT_PERSONALITY_SETTINGS.emoji),
+    galleryOnly: rawPrefs.galleryOnly !== 'false',
   };
 }
 
@@ -351,6 +355,7 @@ export function CompanionView({
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<CompanionProfile | null>(null);
   const [companions, setCompanions] = useState<CompanionProfile[]>([]);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [worlds, setWorlds] = useState<CompanionWorld[]>([]);
   const [activeWorldId, setActiveWorldId] = useState<string | null>(null);
   const [activeWorld, setActiveWorld] = useState<CompanionWorld | null>(null);
@@ -580,32 +585,61 @@ export function CompanionView({
     try {
       const res = await authFetch('/api/companion/profile');
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not load Companion profile.');
-      const loadedProfile = data.profile as CompanionProfile;
-      setProfile(loadedProfile);
-      setLinkHometownLocation(data.preferences?.linkHometownLocation !== 'false');
-      authFetch('/api/companions')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.companions) setCompanions(d.companions);
-          else setCompanions([loadedProfile]);
-        })
-        .catch(() => setCompanions([loadedProfile]));
-      setVoiceSettings(parseClientVoiceSettings(data.preferences));
-      setPersonalitySettings(parseClientPersonalitySettings(data.preferences));
+      if (!res.ok) throw new Error(data.error || 'Could not load AI Companion.');
       setPersonalities(data.personalities || []);
       setVoices(data.voices || []);
       setPresetAvatars(data.presetAvatars || []);
+      if (data.imageProvider) setImageProvider(data.imageProvider);
+      if (data.musicProvider) setMusicProvider(data.musicProvider);
+      const loadedList = Array.isArray(data.companions) ? (data.companions as CompanionProfile[]) : [];
+
+      if (!data.profile) {
+        setProfile(null);
+        setCompanions(loadedList);
+        setWorlds([]);
+        setActiveWorldId(null);
+        setActiveWorld(null);
+        setAvatarHistory([]);
+        setFamilyMembers([]);
+        setCharacterMemories([]);
+        setCurrentWeather(null);
+        setWallpaperSettings(DEFAULT_WALLPAPER_SETTINGS);
+        setWallpaperServerUrl(null);
+        setWallpaperBlobUrl((prev) => {
+          if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+          return null;
+        });
+        return;
+      }
+
+      const loadedProfile = data.profile as CompanionProfile;
+      setProfile(loadedProfile);
+      setLinkHometownLocation(data.preferences?.linkHometownLocation !== 'false');
+      if (loadedList.length > 0) {
+        setCompanions(loadedList);
+      } else {
+        authFetch('/api/companions')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.companions) setCompanions(d.companions);
+            else setCompanions([loadedProfile]);
+          })
+          .catch(() => setCompanions([loadedProfile]));
+      }
+      setVoiceSettings(parseClientVoiceSettings(data.preferences));
+      setPersonalitySettings(parseClientPersonalitySettings(data.preferences));
       setAvatarHistory(data.avatarHistory || []);
       setFamilyMembers(data.familyMembers || []);
       setCharacterMemories(data.characterMemories || []);
-      if (Array.isArray(data.worlds)) setWorlds(data.worlds);
-      if (data.activeWorldId) setActiveWorldId(data.activeWorldId);
-      if (data.activeWorld) setActiveWorld(data.activeWorld);
-      if (data.imageProvider) setImageProvider(data.imageProvider);
-      if (data.musicProvider) setMusicProvider(data.musicProvider);
+      setWorlds(Array.isArray(data.worlds) ? data.worlds : []);
+      setActiveWorldId(data.activeWorldId || null);
+      setActiveWorld(data.activeWorld || null);
       const city = loadedProfile.locationCity || loadedProfile.currentLocation || loadedProfile.hometown;
-      void refreshHeaderWeather(city, false);
+      if (city) {
+        void refreshHeaderWeather(city, false);
+      } else {
+        setCurrentWeather(null);
+      }
       void loadWallpaper();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to load AI Companion.', 'error');
@@ -613,6 +647,34 @@ export function CompanionView({
       setLoading(false);
     }
   }, [onToast, refreshHeaderWeather, loadWallpaper]);
+
+  const handleCompanionCreated = useCallback(
+    (created: CompanionProfile, nextList: CompanionProfile[]) => {
+      setShowCreateModal(false);
+      setProfile(created);
+      setCompanions(nextList.length > 0 ? nextList : [created]);
+      setActiveTab('chat');
+      void loadCompanionData();
+    },
+    [loadCompanionData]
+  );
+
+  const handleSwitchCompanion = useCallback(
+    async (targetId: number) => {
+      if (profile?.id === targetId) return;
+      try {
+        const res = await authFetch(`/api/companions/${targetId}/activate`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not switch companion.');
+        setActiveTab('chat');
+        await loadCompanionData();
+        onToast(`Switched to ${data.profile?.companionName || 'companion'}.`);
+      } catch (err) {
+        onToast(err instanceof Error ? err.message : 'Could not switch companion.', 'error');
+      }
+    },
+    [profile?.id, loadCompanionData, onToast]
+  );
 
   useEffect(() => {
     loadCompanionData();
@@ -793,21 +855,43 @@ export function CompanionView({
     [profile, voiceSettings, onMessagesChange]
   );
 
-  const sendMessage = async (textOverride?: string, speakReply = false, fromMicVoiceNote = false) => {
+  const findPrecedingUserPrompt = useCallback(
+    (assistantMsgId: number): string | null => {
+      const idx = messages.findIndex((m) => m.id === assistantMsgId);
+      if (idx <= 0) return null;
+      for (let i = idx - 1; i >= 0; i--) {
+        if (messages[i].role === 'user' && messages[i].content.trim()) {
+          return messages[i].content.trim();
+        }
+      }
+      return null;
+    },
+    [messages]
+  );
+
+  const sendMessage = async (
+    textOverride?: string,
+    speakReply = false,
+    fromMicVoiceNote = false,
+    opts?: { regenerateFromMessageId?: number; replaceAssistantId?: number }
+  ) => {
     const text = (textOverride ?? prompt).trim();
+    const isReplacing = opts?.replaceAssistantId !== undefined;
     if ((!text && !imageAttachment) || isStreaming || !profile) return;
     void triggerHaptic('light');
 
-    const currentImage = imageAttachment;
-    const currentReply = replyTarget;
-    if (!textOverride) setPrompt('');
-    setImageAttachment(null);
-    setReplyTarget(null);
+    const currentImage = isReplacing ? null : imageAttachment;
+    const currentReply = isReplacing ? null : replyTarget;
+    if (!textOverride && !isReplacing) setPrompt('');
+    if (!isReplacing) {
+      setImageAttachment(null);
+      setReplyTarget(null);
+    }
     setShowEmoji(false);
     setLastFailedPrompt(null);
 
     const tempUserId = -Date.now();
-    const tempAssistantId = tempUserId - 1;
+    const tempAssistantId = isReplacing ? opts!.replaceAssistantId! : tempUserId - 1;
     const nowIso = new Date().toISOString();
 
     const userMeta =
@@ -818,26 +902,42 @@ export function CompanionView({
           }
         : null;
 
-    onMessagesChange((prev) => [
-      ...prev,
-      {
-        id: tempUserId,
-        conversationId: conversation?.id ?? 0,
-        role: 'user',
-        content: text,
-        status: 'completed',
-        attachmentMetaJson: userMeta as MessageItem['attachmentMetaJson'],
-        createdAt: nowIso,
-      },
-      {
-        id: tempAssistantId,
-        conversationId: conversation?.id ?? 0,
-        role: 'assistant',
-        content: '',
-        status: 'streaming',
-        createdAt: nowIso,
-      },
-    ]);
+    if (isReplacing) {
+      onMessagesChange((prev) =>
+        prev.map((m) =>
+          m.id === tempAssistantId
+            ? {
+                ...m,
+                content: '',
+                status: 'streaming',
+                attachmentMetaJson: null,
+                artifactsJson: null,
+              }
+            : m
+        )
+      );
+    } else {
+      onMessagesChange((prev) => [
+        ...prev,
+        {
+          id: tempUserId,
+          conversationId: conversation?.id ?? 0,
+          role: 'user',
+          content: text,
+          status: 'completed',
+          attachmentMetaJson: userMeta as MessageItem['attachmentMetaJson'],
+          createdAt: nowIso,
+        },
+        {
+          id: tempAssistantId,
+          conversationId: conversation?.id ?? 0,
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          createdAt: nowIso,
+        },
+      ]);
+    }
 
     setIsStreaming(true);
     setCompanionStatus(null);
@@ -849,6 +949,7 @@ export function CompanionView({
     let resolvedMsgId = tempAssistantId;
     let receivedMediaAudio = false;
     let streamFailed = false;
+    let receivedDone = false;
 
     try {
       const promptWithReply = currentReply
@@ -865,6 +966,7 @@ export function CompanionView({
           model: 'helium-companion',
           companionPersonality: profile.personalityType,
           companionLanguage: profile.preferredLanguage,
+          regenerateFromMessageId: opts?.regenerateFromMessageId,
           imageAttachment: currentImage
             ? { mimeType: currentImage.mimeType, data: currentImage.data, name: currentImage.name }
             : null,
@@ -963,9 +1065,14 @@ export function CompanionView({
               )
             );
           } else if (ev === 'done' && payload.message) {
+            receivedDone = true;
             setCompanionStatus(null);
             const saved = payload.message as MessageItem;
             resolvedMsgId = saved.id;
+            if (saved.status === 'error' || saved.status === 'interrupted') {
+              streamFailed = true;
+              setLastFailedPrompt(text);
+            }
             onMessagesChange((prev) =>
               prev.map((m) => (m.id === tempAssistantId ? { ...saved } : m))
             );
@@ -984,6 +1091,28 @@ export function CompanionView({
               )
             );
           }
+        }
+      }
+
+      if (!receivedDone && !streamFailed && !controller.signal.aborted) {
+        streamFailed = true;
+        setLastFailedPrompt(text);
+        if (!finalReply.trim()) {
+          onMessagesChange((prev) =>
+            prev.map((m) =>
+              m.id === tempAssistantId
+                ? { ...m, content: 'Incomplete reply. Tap to retry.', status: 'error' }
+                : m
+            )
+          );
+        } else {
+          onMessagesChange((prev) =>
+            prev.map((m) =>
+              m.id === tempAssistantId
+                ? { ...m, status: 'interrupted' }
+                : m
+            )
+          );
         }
       }
 
@@ -1030,6 +1159,16 @@ export function CompanionView({
       setCompanionStatus(null);
       abortRef.current = null;
     }
+  };
+
+  const handleRetryOrRegenerate = async (msg: MessageItem) => {
+    if (isStreaming || msg.role !== 'assistant') return;
+    const preceding = findPrecedingUserPrompt(msg.id) || lastFailedPrompt;
+    if (!preceding) return;
+    await sendMessage(preceding, false, false, {
+      regenerateFromMessageId: msg.id > 0 ? msg.id : undefined,
+      replaceAssistantId: msg.id,
+    });
   };
 
   // Upload photo, GIF, video, or audio directly to private Gallery and persist as a WhatsApp-style user bubble
@@ -1149,7 +1288,7 @@ export function CompanionView({
   };
 
   const handleForwardMessage = async (msg: MessageItem) => {
-    const text = msg.content || `Shared from ${profile?.companionName || 'Nila'}'s chat`;
+    const text = msg.content || `Shared from ${profile?.companionName || 'AI Companion'}'s chat`;
     try {
       if (navigator.share) {
         await navigator.share({ text });
@@ -1183,7 +1322,7 @@ export function CompanionView({
                   : 'jpg';
       await saveAndShareBlob({
         blob,
-        filename: `nila_media_${item.id}.${ext}`,
+        filename: `companion_media_${item.id}.${ext}`,
         title: item.caption || 'Shared media',
         share,
       });
@@ -1541,10 +1680,64 @@ export function CompanionView({
   const activeWallpaperUrl = wallpaperBlobUrl || null;
   const showCustomWallpaper = Boolean(wallpaperSettings.enabled && wallpaperSettings.hasImage && activeWallpaperUrl);
 
-  if (loading || !profile) {
+  if (loading) {
     return (
       <div className="flex h-full items-center justify-center bg-[#071018] text-xs text-[#94A3B8]">
-        Loading {profile?.companionName || 'Nila'}…
+        Loading AI Companion…
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden bg-[#071018] text-[#F1F5F9]">
+        <header className="flex h-[56px] min-h-[56px] shrink-0 items-center gap-2 border-b border-white/10 bg-[#0B192B] px-3 sm:px-4">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open menu"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#CBD5E1] hover:bg-white/10 lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#00D9FF]/25 to-[#EC4899]/25 text-[#EC4899] ring-1 ring-white/10">
+              <MessageCircleHeart className="h-4 w-4" />
+            </div>
+            <h1 className="truncate font-display text-[15px] font-semibold text-[#F1F5F9]">
+              AI Companion
+            </h1>
+          </div>
+        </header>
+
+        <main className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-[#235475] bg-gradient-to-br from-[#0B192B] via-[#12263F] to-[#261831] shadow-2xl">
+            <MessageCircleHeart className="h-10 w-10 text-[#EC4899]" />
+          </div>
+          <h2 className="mt-5 font-display text-xl font-semibold text-[#F1F5F9]">
+            AI Companion
+          </h2>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#94A3B8]">
+            Create your own custom AI companion with your chosen name, personality, language, voice, and photo. Nothing is pre-created until you confirm.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#00D9FF] to-[#EC4899] px-5 py-2.5 text-sm font-semibold text-[#030B16] shadow-lg transition-opacity hover:opacity-90"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Create Companion</span>
+          </button>
+        </main>
+
+        <CreateCompanionModal
+          open={showCreateModal}
+          personalities={personalities}
+          voices={voices}
+          onClose={() => setShowCreateModal(false)}
+          onCreated={handleCompanionCreated}
+          onToast={onToast}
+        />
       </div>
     );
   }
@@ -1556,11 +1749,14 @@ export function CompanionView({
         ? 'en'
         : 'tanglish';
 
+  const statusCity = profile.locationCity || profile.currentLocation || profile.hometown;
   const statusLine = isStreaming
     ? 'typing…'
     : activeTab === 'chat'
       ? 'online'
-      : `Age ${profile.characterAge} · ${profile.locationCity || profile.currentLocation || profile.hometown}`;
+      : statusCity
+        ? `Age ${profile.characterAge} · ${statusCity}`
+        : `Age ${profile.characterAge}`;
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[#071018] text-[#F1F5F9]">
@@ -1689,7 +1885,7 @@ export function CompanionView({
               className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
                 voiceCallActive ? 'bg-[#EC4899] text-white' : 'text-[#F1F5F9] hover:bg-white/10'
               }`}
-              aria-label={voiceCallActive ? 'End voice call' : 'Call Nila'}
+              aria-label={voiceCallActive ? 'End voice call' : `Call ${profile.companionName}`}
               title={voiceCallActive ? 'End voice call' : `Call ${profile.companionName}`}
             >
               {voiceCallActive ? <PhoneOff className="h-5 w-5" /> : <Phone className="h-5 w-5" />}
@@ -1762,6 +1958,45 @@ export function CompanionView({
                       <Check className="h-4 w-4 text-[#CBD5E1]" />
                       <span>Select Messages</span>
                     </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowHeaderMenu(false);
+                      setShowCreateModal(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[#F1F5F9] hover:bg-white/10"
+                  >
+                    <UserPlus className="h-4 w-4 text-[#00D9FF]" />
+                    <span>Create Companion</span>
+                  </button>
+                  {companions.length > 1 && (
+                    <div className="my-1 border-t border-white/10 px-4 py-2">
+                      <p className="mb-1 text-[10px] text-[#94A3B8]">Switch Companion</p>
+                      <div className="flex flex-col gap-1">
+                        {companions.map((c) => {
+                          const isActiveComp = c.id === profile.id;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setShowHeaderMenu(false);
+                                void handleSwitchCompanion(c.id);
+                              }}
+                              className={`flex items-center justify-between rounded-lg px-2 py-1 text-left text-xs transition-colors ${
+                                isActiveComp
+                                  ? 'bg-[#302039] font-semibold text-[#F9A8D4]'
+                                  : 'text-[#CBD5E1] hover:bg-white/10'
+                              }`}
+                            >
+                              <span className="truncate">{c.companionName}</span>
+                              {isActiveComp && <Check className="h-3 w-3 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
                   <div className="my-1 border-t border-white/10 px-4 py-2">
                     <label className="mb-1 block text-[10px] text-[#94A3B8]">Language</label>
@@ -1867,6 +2102,7 @@ export function CompanionView({
           }}
           onOpenWorldTab={() => setActiveTab('world')}
           onOpenOurLifeTab={() => setActiveTab('life')}
+          onOpenCreateCompanion={() => setShowCreateModal(true)}
           onToast={onToast}
         />
       </div>
@@ -1875,9 +2111,9 @@ export function CompanionView({
         {(
           [
             { id: 'chat', label: 'Chat', icon: MessageCircleHeart },
-            { id: 'world', label: 'My World', icon: Globe2 },
+            { id: 'world', label: `${profile.companionName}'s World`, icon: Globe2 },
             { id: 'life', label: 'Our Life', icon: Heart },
-            { id: 'gallery', label: 'Gallery', icon: Images },
+            { id: 'gallery', label: `${profile.companionName}'s Gallery`, icon: Images },
             { id: 'settings', label: 'Settings', icon: Settings2 },
           ] as const
         ).map((t) => {
@@ -2264,16 +2500,19 @@ export function CompanionView({
                                 </div>
                               )}
 
-                              {msg.status === 'error' && lastFailedPrompt && !isUser && (
-                                <button
-                                  type="button"
-                                  onClick={() => sendMessage(lastFailedPrompt)}
-                                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#F9A8D4] hover:underline"
-                                >
-                                  <RefreshCw className="h-3 w-3" />
-                                  <span>Retry</span>
-                                </button>
-                              )}
+                              {(msg.status === 'error' || msg.status === 'interrupted') &&
+                                !isUser &&
+                                Boolean(findPrecedingUserPrompt(msg.id) || lastFailedPrompt) && (
+                                  <button
+                                    type="button"
+                                    disabled={isStreaming}
+                                    onClick={() => void handleRetryOrRegenerate(msg)}
+                                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#F9A8D4] hover:underline disabled:opacity-50"
+                                  >
+                                    <RefreshCw className="h-3 w-3" />
+                                    <span>Retry</span>
+                                  </button>
+                                )}
 
                               {/* Subtle desktop hover trigger for action sheet */}
                               <button
@@ -2576,6 +2815,12 @@ export function CompanionView({
               onToast('Copied message.');
             }
           }}
+          onRegenerate={
+            actionMsg.role === 'assistant' &&
+            Boolean(findPrecedingUserPrompt(actionMsg.id) || lastFailedPrompt)
+              ? () => void handleRetryOrRegenerate(actionMsg)
+              : undefined
+          }
           onForward={() => void handleForwardMessage(actionMsg)}
           onSaveMedia={(item) => void handleSaveOrShareMediaItem(item, false)}
           onShareMedia={(item) => void handleSaveOrShareMediaItem(item, true)}
@@ -2766,6 +3011,14 @@ export function CompanionView({
           );
         })}
       </nav>
+      <CreateCompanionModal
+        open={showCreateModal}
+        personalities={personalities}
+        voices={voices}
+        onClose={() => setShowCreateModal(false)}
+        onCreated={handleCompanionCreated}
+        onToast={onToast}
+      />
     </div>
   );
 }

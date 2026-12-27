@@ -195,6 +195,10 @@ export function CompanionSettingsPanel({
     setLocLon(profile.locationLon ?? null);
   }, [profile]);
 
+  useEffect(() => {
+    setPersonalityDraft(personalitySettings);
+  }, [personalitySettings]);
+
   const fetchWeatherPreview = async (forceRefresh = false) => {
     const seq = ++weatherSeqRef.current;
     setLocWeatherLoading(true);
@@ -398,11 +402,12 @@ export function CompanionSettingsPanel({
           personalityCaring: String(next.caring),
           personalityHumor: String(next.humor),
           personalityEmoji: String(next.emoji),
+          galleryOnly: next.galleryOnly ? 'true' : 'false',
         }),
       });
       if (!res.ok) throw new Error('Save failed');
     } catch {
-      onToast('Could not save personality settings.', 'error');
+      onToast('Could not save companion preferences.', 'error');
     }
   };
 
@@ -488,10 +493,10 @@ export function CompanionSettingsPanel({
     }
   };
 
-  const handleResetNila = async () => {
+  const handleResetSettings = async () => {
     setSaving(true);
     try {
-      const res = await authFetch('/api/companion/reset-nila', { method: 'POST' });
+      const res = await authFetch('/api/companion/reset-settings', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Reset failed.');
       setDraft(data.profile);
@@ -500,7 +505,7 @@ export function CompanionSettingsPanel({
       weatherSeqRef.current += 1;
       setLocWeather(null);
       onProfileUpdated(data.profile, undefined, data.familyMembers, data.characterMemories, null);
-      onToast('Character profile restored to default Nila profile.');
+      onToast('Companion style and voice settings reset.');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Could not reset.', 'error');
     } finally {
@@ -807,7 +812,7 @@ export function CompanionSettingsPanel({
               {draft.companionName} · Age {draft.characterAge}
             </h2>
             <p className="truncate text-[11px] text-[#A1A1AA]">
-              {draft.hometown} · Private to your account
+              {draft.hometown ? `${draft.hometown} · Private to your account` : 'Private to your account'}
             </p>
           </div>
         </div>
@@ -816,12 +821,12 @@ export function CompanionSettingsPanel({
           <button
             type="button"
             disabled={saving}
-            onClick={handleResetNila}
+            onClick={handleResetSettings}
             className="hidden sm:flex items-center gap-1 rounded-lg bg-[#29262F] px-2.5 py-1.5 text-xs text-[#A1A1AA] hover:text-white"
-            title="Restore default Nila profile"
+            title="Reset style and voice settings"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset to Nila</span>
+            <span>Reset Settings</span>
           </button>
           <button
             type="button"
@@ -923,54 +928,74 @@ export function CompanionSettingsPanel({
           {tab === 'profile' && (
             <>
               {onOpenWallpaperPicker && (
-                <section className="rounded-2xl border border-white/10 bg-[#0B192B] p-4 sm:p-5">
+                <section className="rounded-2xl border border-[#EC4899]/25 bg-[#0B192B] p-4 sm:p-5 shadow-[0_0_24px_rgba(236,72,153,0.08)]">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#071018]">
-                        {wallpaperSettings?.hasImage && wallpaperPreviewUrl ? (
+                      <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#071018]">
+                        {wallpaperSettings?.hasImage && wallpaperSettings.enabled && wallpaperPreviewUrl ? (
                           <img
                             src={wallpaperPreviewUrl}
                             alt="Current chat wallpaper"
                             className="h-full w-full object-cover"
                             style={{
                               objectPosition: `${wallpaperSettings.posX}% ${wallpaperSettings.posY}%`,
+                              transform: `scale(${wallpaperSettings.scale || 1})`,
+                              transformOrigin: `${wallpaperSettings.posX}% ${wallpaperSettings.posY}%`,
                               filter: wallpaperSettings.blur > 0 ? `blur(${Math.min(4, wallpaperSettings.blur)}px)` : undefined,
                             }}
                           />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center text-[#EC4899]">
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-[#EC4899]">
                             <ImagePlus className="h-4 w-4" />
+                            <span className="text-[8px] font-medium text-[#94A3B8]">Default</span>
                           </div>
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
-                          Chat Wallpaper
-                        </h3>
-                        <p className="text-xs text-[#94A3B8]">
-                          Pick a personal photo from your phone. Original faces &amp; quality stay untouched, saved privately for {profile.companionName}&apos;s chat only.
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display text-sm font-semibold text-[#F1F5F9]">
+                            Chat Appearance
+                          </h3>
+                          <span className="rounded-full border border-white/10 bg-[#142C45] px-2 py-0.5 text-[10px] font-medium text-[#CBD5E1]">
+                            {wallpaperSettings?.hasImage && wallpaperSettings.enabled
+                              ? 'Custom Photo'
+                              : 'Default (#071018)'}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-[#94A3B8]">
+                          Choose manually from your Phone Gallery or {profile.companionName}&apos;s Private Gallery. Changes apply only when you click Save Changes, stored privately per user &amp; character.
                         </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {wallpaperSettings?.hasImage && onResetWallpaper && (
-                        <button
-                          type="button"
-                          onClick={onResetWallpaper}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#142C45] px-3 text-xs font-medium text-[#CBD5E1] hover:bg-[#1b3a59]"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          <span>Reset</span>
-                        </button>
-                      )}
+                    <div className="flex flex-wrap shrink-0 items-center gap-2">
                       <button
                         type="button"
                         onClick={onOpenWallpaperPicker}
                         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#EC4899] px-3.5 text-xs font-semibold text-white hover:opacity-90 whitespace-nowrap"
                       >
                         <Smartphone className="h-3.5 w-3.5" />
-                        <span>My Phone Gallery</span>
+                        <span>{wallpaperSettings?.hasImage ? 'Change Wallpaper' : 'Choose Wallpaper'}</span>
                       </button>
+                      {wallpaperSettings?.hasImage && onResetWallpaper && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={onResetWallpaper}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-400/25 bg-red-500/10 px-3 text-xs font-medium text-red-200 hover:bg-red-500/20 whitespace-nowrap"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Remove Wallpaper</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onResetWallpaper}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#142C45] px-3 text-xs font-medium text-[#CBD5E1] hover:bg-[#1b3a59] whitespace-nowrap"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            <span>Reset Default</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </section>
@@ -2356,6 +2381,41 @@ export function CompanionSettingsPanel({
                 <p className="text-xs leading-relaxed text-[#A1A1AA]">
                   {draft.companionName} is a fictional AI companion — not a real human partner. All chats and gallery items are private to your authenticated account.
                 </p>
+
+                {/* Gallery Only toggle (enabled by default per companion) */}
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-[#141419] p-3.5">
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-xs font-semibold text-white">Gallery Only</div>
+                    <p className="text-[11px] leading-relaxed text-[#A1A1AA]">
+                      Send only uploaded photos, GIFs, and videos from {draft.companionName}&apos;s private Gallery. Disables automatic AI image generation and internet photo fetching in chat.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={personalityDraft.galleryOnly}
+                    aria-label="Gallery Only"
+                    onClick={() => {
+                      const nextVal = !personalityDraft.galleryOnly;
+                      void savePersonalityPrefs({ galleryOnly: nextVal });
+                      onToast(
+                        nextVal
+                          ? `Gallery Only enabled for ${draft.companionName}.`
+                          : `Gallery Only disabled for ${draft.companionName}.`
+                      );
+                    }}
+                    className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                      personalityDraft.galleryOnly ? 'bg-[#DB2777]' : 'bg-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        personalityDraft.galleryOnly ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
                 <div className="flex flex-wrap gap-2 pt-1">
                   {confirmClearChats ? (
                     <button

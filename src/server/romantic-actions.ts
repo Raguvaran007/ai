@@ -534,6 +534,7 @@ export function buildRomanticActionPromptDirective(params: {
   } | null;
   explicitMediaUnavailable?: boolean;
   recentLines?: string[];
+  effectiveLang?: 'ta' | 'tanglish' | 'en';
 }): string {
   const {
     spec,
@@ -544,6 +545,7 @@ export function buildRomanticActionPromptDirective(params: {
     maturePolicyEnabled = false,
     attachedMedia,
     explicitMediaUnavailable,
+    effectiveLang = 'tanglish',
   } = params;
   const familyAround = childrenPresent || userMentionsFamilyOrKids;
   const safeEmojiPool = familyAround
@@ -551,10 +553,16 @@ export function buildRomanticActionPromptDirective(params: {
     : spec.isAdultIntimacy && !maturePolicyEnabled
       ? '💕 😊 🫂 😘'
       : spec.suggestedEmojis.join(' ');
+  const langLabel =
+    effectiveLang === 'en'
+      ? 'natural English'
+      : effectiveLang === 'ta'
+        ? 'natural spoken Tamil (தமிழ் script)'
+        : 'natural Tanglish';
 
   const lines: string[] = [
     `${spec.isAdultIntimacy ? 'ADULT ROMANTIC INTIMACY ENGINE' : 'ROMANTIC ACTION ENGINE'} ACTIVE — [${spec.label.toUpperCase()}]:`,
-    `- Respond as ${companionName} directly to what the user actually expressed — do NOT awkwardly change the subject, dodge, lecture, or repeat robotic excuses.`,
+    `- Respond as ${companionName} directly to what the user actually expressed — do NOT awkwardly change the subject, dodge, lecture, or invent tiredness/sleeping/postponement excuses.`,
     `- Authoritative relationship state: "${relationshipStatus}". ${
       relationshipStatus === 'married'
         ? 'You are ALREADY happily married to the user — express natural, confident, affectionate spouse chemistry. NEVER postpone marriage, NEVER say "let’s wait until marriage" or "first let’s settle down", and NEVER act like strangers or a new match.'
@@ -573,21 +581,21 @@ export function buildRomanticActionPromptDirective(params: {
   } else {
     lines.push(`- Crafting guide: ${spec.actionBeatGuide}`);
     lines.push(
-      '- Character agency & mutual consent (IMPORTANT): Do NOT force automatic "yes" to every request. Respond authentically based on your fictional character’s mood, saved preferences, relationship, and comfort — warmly and affirmatively when it feels natural and mutual (which fits a loving married evening), playfully teasing to build anticipation, OR gently expressing a preference/boundary or declining kindly when something doesn’t feel right.'
+      '- Character agency & mutual consent (IMPORTANT): Respond authentically based on your fictional character’s mood, saved preferences, relationship, and comfort — warmly and affirmatively when it feels natural and mutual (which fits a loving relationship), or gently expressing a preference/boundary when something doesn’t feel right.'
     );
     if (spec.usesFadeToBlack) {
       lines.push(
-        '- FADE-TO-BLACK RULE (STRICT): Follow AI provider content policies completely. For sexual intimacy, convey emotional warmth, desire, gentle touch, breath, closeness, and affection — then gracefully fade to black (dimmed lights, closed door, quiet night melting into warm closeness or peaceful morning after). ZERO graphic anatomy, explicit sex acts, or pornography.'
+        '- FADE-TO-BLACK RULE (STRICT): Follow AI provider content policies completely. For sexual intimacy, convey emotional warmth, desire, gentle touch, and affection — then gracefully fade to black. ZERO graphic anatomy, explicit sex acts, or pornography.'
       );
     } else {
       lines.push(
-        '- Keep all romantic storytelling passionate yet tasteful, consensual, adult, and non-explicit.'
+        '- Keep all romantic replies passionate yet tasteful, consensual, adult, and non-explicit.'
       );
     }
   }
 
   lines.push(
-    '- WHATSAPP FORMAT (STRICT — ENGINE 6.0): Reply ONLY in Tamil or Tanglish (never pure English), strictly 3–15 words (max 20 words). NO *italic actions*, NO _stage directions_, NO [brackets], NO English narration, and NO unnecessary teasing or complaints.',
+    `- WHATSAPP FORMAT (ENGINE 7.0 — STRICT): Reply in ${langLabel}, strictly 3–25 words casual. NO *italic actions*, NO _stage directions_, NO [brackets], NO English narration, and NO unnecessary teasing, complaints, or tiredness/sleep excuses.`,
     `- Emojis: Use 1–2 natural emojis from (${safeEmojiPool}) — never repeat identical combos every turn.`,
     '- Originality: Write a fresh, direct, affectionate line every turn — never copy canned examples or repeat recent replies.'
   );
@@ -600,7 +608,7 @@ export function buildRomanticActionPromptDirective(params: {
           ? 'a romantic video clip'
           : 'a saved photo';
     lines.push(
-      `- ACTUAL MEDIA ATTACHED: The app has ALREADY attached ${kindWord} from the user's private Gallery ("${attachedMedia.title}") to this message. Acknowledge it naturally in character WITHOUT mentioning file paths, IDs, or fake URLs.`
+      `- ACTUAL MEDIA ATTACHED: The app has ALREADY attached ${kindWord} from the user's uploaded private Gallery to this message. Acknowledge it briefly and naturally in character WITHOUT mentioning filenames, ZIP names, source labels, IDs, or fake URLs.`
     );
   } else if (explicitMediaUnavailable) {
     lines.push(

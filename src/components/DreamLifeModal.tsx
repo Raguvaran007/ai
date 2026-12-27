@@ -561,7 +561,7 @@ export function DreamLifeModal({ open, companionName, onClose, onToast }: DreamL
                   <input
                     value={life.workplace}
                     onChange={(e) => setLife({ ...life, workplace: e.target.value })}
-                    placeholder="e.g. Studio in Coimbatore"
+                    placeholder="e.g. Design studio or home office"
                     className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-[var(--text-primary)]"
                   />
                 </label>

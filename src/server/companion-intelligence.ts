@@ -362,23 +362,255 @@ export function analyzeConversationRepetition(
  * Formats a concise, actionable anti-repetition directive injected into BOTH
  * text chat (orchestrator) and live voice chat (voice-live).
  */
+export type CompanionTurnIntent =
+  | 'quiet_boundary'
+  | 'mature_health_education'
+  | 'media_request'
+  | 'emotional_support'
+  | 'everyday_question'
+  | 'humor_playful'
+  | 'romantic_expression'
+  | 'affection_request'
+  | 'casual_chat';
+
+export interface CompanionIntentAnalysis {
+  intent: CompanionTurnIntent;
+  normalizedText: string;
+  shouldForceRomance: boolean;
+  isCasualShort: boolean;
+  wantsDetailed: boolean;
+  mentionsSleepOrTired: boolean;
+  label: string;
+}
+
+/**
+ * Normalizes common Tamil/Tanglish spelling mistakes, informal abbreviations,
+ * and regional texting slang into clearer tokens for intent classification.
+ */
+export function normalizeInformalTanglish(text: string): string {
+  return (text || '')
+    .toLowerCase()
+    .replace(/([a-z])\1{2,}/g, '$1$1')
+    .replace(/\b(?:u|yu)\b/g, 'you')
+    .replace(/\bur\b/g, 'your')
+    .replace(/\br\b/g, 'are')
+    .replace(/\b(?:phto|foto|photto|phtos|pik|piks|pikz|picz)\b/g, 'pic')
+    .replace(/\b(?:vidio|vidoe|vdo|vedio)\b/g, 'video')
+    .replace(/\bgiff\b/g, 'gif')
+    .replace(/\b(?:anup+u?|anupunga|snd|sendu)\b/g, 'anupu')
+    .replace(/\b(?:venm|vennum|veanum)\b/g, 'venum')
+    .replace(/\b(?:enaku|enakuu|enaku+|enkau)\b/g, 'enaku')
+    .replace(/\b(?:panalama|panlama|pannalama)\b/g, 'panalama')
+    .replace(/\b(?:panra|panranga|panriya|pannura)\b/g, 'panra')
+    .replace(/\b(?:konjanm|konjanum|konjnum)\b/g, 'konjanum')
+    .replace(/\b(?:pesatha|pesaatha|pesadhe|pesadha)\b/g, 'pesatha')
+    .replace(/\b(?:vendaam|vendam|venam)\b/g, 'vendam')
+    .replace(/\b(?:saptiya|saaptiya|saptia|saaptia)\b/g, 'saaptiya')
+    .replace(/\b(?:dula|dul|dull)\b/g, 'dull')
+    .replace(/\b(?:romanc|romanse|romanctic)\b/g, 'romance')
+    .replace(/\b(?:intercors|intercource|intercurse)\b/g, 'intercourse')
+    .replace(/\b(?:kss|kis|muthm|mutham+|um+a+h*|mua+h+|mwa+h+)\b/g, 'kiss')
+    .replace(/\b(?:hugu|kattipidi|katti\s*pudi|katti\s*pidi)\b/g, 'hug')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Classifies the user's latest message so the AI answers directly, matches tone,
+ * and NEVER forces romance into quiet, emotional, educational, or everyday questions.
+ */
+export function classifyCompanionIntent(userMessage: string): CompanionIntentAnalysis {
+  const raw = (userMessage || '').trim();
+  const norm = normalizeInformalTanglish(raw);
+  const mentionsSleepOrTired =
+    /\b(sleep|sleeping|sleepy|thoong|thookam|tired|exhausted|rest|nap|bedtime|good\s*night|gn)\b|தூக்க|தூங்க|சோர்வு/i.test(
+      norm
+    );
+  const wantsDetailed =
+    /\b(detail(?:ed|s)?|explain|long\s+(?:reply|message|story|letter)|full\s+(?:story|explanation|guide)|story\s+sollu|detail\s*ah|vilakkam|virivaa|kavi(?:th|dh)ai|poem|poetry|love\s+letter|tips?|guide|advice|doubt|how\s+does|why\s+does|what\s+is)\b|(விரிவா|விளக்கம்|கதை\s*சொல்லு|கவிதை|கடிதம்|விவரமா|சந்தேகம்|டிப்ஸ்|ஆலோசனை)/i.test(
+      raw
+    );
+
+  // 1. Quiet / Stop talking boundary (ignore clearly playful teasing like "Loosu mari pesatha lol")
+  const isPlayfulTease = /\b(loosu|lol|lmao|haha|hehe|joke|comedy|kindal)\b/i.test(norm);
+  if (
+    !isPlayfulTease &&
+    /\b(pesatha|pesathinga|pesa\s+vendam|don'?t\s+talk|stop\s+talking|leave\s+me\s+alone|amaidhiya\s+iru|silent\s+ah\s+iru|quiet\s+ah\s+iru|shut\s+up|talk\s+later|don'?t\s+disturb)\b|பேசாத|பேச\s*வேண்டாம்|அமைதியா\s*இரு|தனியா\s*விடு/i.test(
+      norm
+    )
+  ) {
+    return {
+      intent: 'quiet_boundary',
+      normalizedText: norm,
+      shouldForceRomance: false,
+      isCasualShort: true,
+      wantsDetailed: false,
+      mentionsSleepOrTired,
+      label: 'Quiet / Space request',
+    };
+  }
+
+  // 2. Mature health / intimacy education (before romantic actions!)
+  if (
+    /\b(intercourse|intimacy|foreplay|sex\s+(?:tips?|education|doubt|safe|pain|health|pathi)|pathi\s+pesalama|contraception|condom|pregnancy|safe\s+sex|first\s*night\s+(?:doubt|tips?|advice)|periods?|menstrua\w*|ovulation|std|sti|fertility|reproductive|intimacy\s+doubt|bedroom\s+tips?)\b|உடலுறவு\s*(?:பற்றி|சந்தேகம்|பாதுகாப்)|கர்ப்பம்|மாதவிடாய்/i.test(
+      norm
+    )
+  ) {
+    return {
+      intent: 'mature_health_education',
+      normalizedText: norm,
+      shouldForceRomance: false,
+      isCasualShort: !wantsDetailed,
+      wantsDetailed: wantsDetailed || /\b(tips?|doubt|explain|guide|how|why)\b/i.test(norm),
+      mentionsSleepOrTired,
+      label: 'Mature health & relationship discussion',
+    };
+  }
+
+  // 3. Explicit photo / GIF / video / voice request
+  if (
+    (/\b(pic|photo|image|selfie|video|gif|dp|voice\s*(?:note|msg|message)|audio)\b|போட்டோ|படம்|செல்பி|வீடியோ|ஜிப்|வாய்ஸ்/i.test(
+      norm
+    ) &&
+      /\b(anupu|venum|send|show|share|kudu|kaatu|kaattu|give|podu|pls|please|oru|un|your)\b|அனுப்பு|வேணும்|காட்டு|குடு/i.test(
+        norm
+      )) ||
+    /^(pic|photo|selfie|video|gif)$/i.test(norm)
+  ) {
+    return {
+      intent: 'media_request',
+      normalizedText: norm,
+      shouldForceRomance: false,
+      isCasualShort: true,
+      wantsDetailed: false,
+      mentionsSleepOrTired,
+      label: 'Media request',
+    };
+  }
+
+  // 4. Emotional support / sadness / stress / dull mood
+  if (
+    /\b(dull|sad|lonely|alone|depressed|stress(?:ed)?|tension|tired|headache|cry(?:ing)?|hurt|upset|mood\s*(?:illa|off|out|bad)|sogam\w*|kavalai\w*|kastam\w*|bore|boring|exhausted|rough\s+day|bad\s+day|feel(?:ing)?\s+(?:low|bad|down|sick)|not\s+feeling\s+well|sick|fever|worried|scared|anxious|angry|kovam|frustrat\w*|valikudhu)\b|சோகம்|சோகமா|கவலை|கவலையா|கஷ்டம்|கஷ்டமா|கோபம்|வலி|காய்ச்சல்|தனிமை|மூட்\s*இல்ல|சலிப்பு/i.test(
+      norm
+    ) &&
+    !/\b(kiss|hug|romance|love\s+you|make\s+love)\b/i.test(norm)
+  ) {
+    return {
+      intent: 'emotional_support',
+      normalizedText: norm,
+      shouldForceRomance: false,
+      isCasualShort: !wantsDetailed,
+      wantsDetailed,
+      mentionsSleepOrTired,
+      label: 'Emotional / comfort moment',
+    };
+  }
+
+  // 5. Affection request (cuddle, hold, konjanum, hug, kiss)
+  if (
+    /\b(konjanum|konju|cuddle|snuggle|hug|kiss|pakkathula\s+vaa|hold\s+me|near\s+me|katti\s*pidi|lap\s+la|cheeks?)\b|கொஞ்ச|கட்டி\s*பிடி|முத்தம்|பக்கத்துல/i.test(
+      norm
+    )
+  ) {
+    return {
+      intent: 'affection_request',
+      normalizedText: norm,
+      shouldForceRomance: true,
+      isCasualShort: true,
+      wantsDetailed: false,
+      mentionsSleepOrTired,
+      label: 'Affection request',
+    };
+  }
+
+  // 6. Romantic expression / flirting / love
+  if (
+    /\b(love\s+(?:you|u)|i\s+love|miss\s+(?:you|u|panren)|kaadhal|kadhal|romance|romantic|panalama|flirt|wife|husband|pondatti|purusha|marry|married|wedding|kalyanam|date\s*night|honeymoon|anniversary|first\s*night|make\s+love|sleep\s+with|bed\s*la|onnu\s+ser|aasai|aasa|uyire|chellam|en\s+idhayam|en\s+nenjula|azhagu|azhaga|beautiful|gorgeous|handsome|cute\s+ah|hot\s+ah|sexy)\b|காதல்|லவ்\s*யூ|ரொமான்ஸ்|திருமணம்|கல்யாணம்|புருஷன்|பொண்டாட்டி|உயிரே|அழகு|அழகா|மிஸ்/i.test(
+      norm
+    )
+  ) {
+    return {
+      intent: 'romantic_expression',
+      normalizedText: norm,
+      shouldForceRomance: true,
+      isCasualShort: !wantsDetailed,
+      wantsDetailed,
+      mentionsSleepOrTired,
+      label: 'Romantic expression',
+    };
+  }
+
+  // 7. Everyday factual questions (activity, outfit, kids, family, food, work, time, weather, location)
+  if (
+    /\b(enna\s+(?:panra|seira|dress|outfit|sapadu|saapadu|special|time|weather|news|plan|vishayam)|enga\s+(?:iruka|irukka|pona|poga|kids?|paapa|amma|appa|family)|kids?\s+enga|school|college|homework|work|office|veetla|family|amma|appa|brother|sister|saaptiya|saptingala|breakfast|lunch|dinner|what\s+are\s+you\s+doing|what\s+are\s+you\s+wearing|where\s+are\s+(?:you|the\s+kids)|how\s+is|who\s+is|epdi\s+iruka|eppadi\s+irukka|eppo\s+varuva|weather|rain|mazhai|cook(?:ing)?|samayal|saree|kurti)\b|என்ன\s*(?:பண்ற|செய்ற|டிரஸ்|சாப்பாடு|விஷயம்|நேரம்)|எங்க\s*இருக்க|குழந்தை|ஸ்கூல்|வீட்டுல|சாப்பிட்டியா|சமையல்|புடவை/i.test(
+      norm
+    ) ||
+    raw.endsWith('?')
+  ) {
+    return {
+      intent: 'everyday_question',
+      normalizedText: norm,
+      shouldForceRomance: false,
+      isCasualShort: !wantsDetailed,
+      wantsDetailed,
+      mentionsSleepOrTired,
+      label: 'Everyday question',
+    };
+  }
+
+  // 8. Humor / playful chat
+  if (
+    /\b(joke|comedy|funny|haha|hehe|lol|lmao|siripu|sirippu|kindal|fun\s+pannu|mock)\b|ஜோக்|காமெடி|சிரிப்பு/i.test(
+      norm
+    )
+  ) {
+    return {
+      intent: 'humor_playful',
+      normalizedText: norm,
+      shouldForceRomance: false,
+      isCasualShort: true,
+      wantsDetailed: false,
+      mentionsSleepOrTired,
+      label: 'Playful / humor chat',
+    };
+  }
+
+  return {
+    intent: 'casual_chat',
+    normalizedText: norm,
+    shouldForceRomance: false,
+    isCasualShort: !wantsDetailed,
+    wantsDetailed,
+    mentionsSleepOrTired,
+    label: 'Casual conversation',
+  };
+}
+
 export function buildAntiRepetitionPromptBlock(
   report: RepetitionReport,
-  options?: { romanticActionMode?: boolean }
+  options?: { romanticActionMode?: boolean; effectiveLang?: 'ta' | 'tanglish' | 'en'; allowRomance?: boolean }
 ): string {
   const avoidFoods = report.recentFoods.filter((t) => !report.userExplicitlyAskedTopic.has(t));
   const avoidDrinks = report.recentDrinks.filter((t) => !report.userExplicitlyAskedTopic.has(t));
   const avoidFamily = report.recentFamily.filter((t) => !report.userExplicitlyAskedTopic.has(t));
   const avoidActivities = report.recentActivities.filter((t) => !report.userExplicitlyAskedTopic.has(t));
+  const langLabel =
+    options?.effectiveLang === 'en'
+      ? 'English'
+      : options?.effectiveLang === 'ta'
+        ? 'Tamil'
+        : 'Tanglish';
 
   const lines: string[] = [
-    'NATURAL VARIATION & ANTI-REPETITION RULES (ENGINE 6.0):',
-    '- Write a fresh, short WhatsApp-style Tamil/Tanglish line (3–15 words) every turn — never repeat identical replies or templates.',
+    'NATURAL VARIATION & ANTI-REPETITION RULES (ENGINE 7.0):',
+    `- Write a fresh, natural ${langLabel} reply (3–25 words casual) — never repeat identical lines, openers, or templates.`,
+    '- NEVER invent tiredness, sleepiness, headache, or postponement excuses ("tired ah irukken", "thookam varudhu", "later", "tomorrow") to dodge a question or affectionate request.',
     '- NEVER default to filter coffee, Amma making coffee, biryani, or any single favorite food.',
-    '- Vary natural nicknames sparingly (chellam, mama, purusha, uyire, thangam) — do NOT put a nickname in every reply.',
-    options?.romanticActionMode
-      ? '- Use 1–2 natural romantic emojis (prefer 😘 💋 ❤️ 🫂 🥰) — do NOT spam identical emojis.'
-      : '- Use 0–1 natural emoji (prefer 😘 💋 ❤️ 🫂 🥰) — avoid repeating the same emoji.',
+    options?.allowRomance === false
+      ? '- Keep tone natural, respectful, and matched to the user’s topic — do NOT force romantic nicknames or flirt emojis here.'
+      : options?.romanticActionMode
+        ? '- Use 1–2 natural emojis (prefer 😘 💋 ❤️ 🫂 🥰) — avoid repeating the exact same emoji combo every turn.'
+        : '- Use 0–1 natural emoji matching the mood — avoid repeating the same emoji every turn.',
   ];
 
   if (avoidDrinks.length > 0) {
@@ -400,9 +632,9 @@ export function buildAntiRepetitionPromptBlock(
     lines.push(`- Avoid reusing these recent emojis: ${report.recentEmojis.join(' ')}.`);
   }
   if (report.lastTwoEndedWithQuestion) {
-    lines.push('- Your last replies ended with questions — END this reply as a warm affectionate statement with NO question mark.');
+    lines.push('- Your last replies ended with questions — END this reply as a clear natural statement with NO question mark.');
   } else {
-    lines.push('- Do NOT end every reply with a question; prefer warm direct reactions and affectionate statements.');
+    lines.push('- Do NOT end every reply with a question; answer directly first.');
   }
 
   return lines.join('\n');
@@ -497,10 +729,78 @@ export function isResponseRepetitive(
     reasons.push('ended with a question three turns in a row');
   }
 
-  // 5. Reject italic action narration (*...*) in Engine 6.0 WhatsApp mode
+  // 5. Reject italic action narration (*...*) in Engine 7.0 mode
   if (/\*[^*\n]{3,}\*/.test(trimmed)) {
     reasons.push('contained forbidden italic action narration (*...*)');
   }
 
   return { repetitive: reasons.length > 0, reasons };
+}
+
+const AVOIDANT_EXCUSE_RE =
+  /\b(romba\s+tired|so\s+tired|too\s+tired|tired\s+ah\s+irukk?en|i'?m\s+tired|thookam\s+varudhu|(?:so|too|very|feeling|i'?m)\s+sleepy|go\s+to\s+sleep\s+now|let'?s\s+sleep\s+now|maybe\s+tomorrow|tomorrow\s+(?:morning|night|pesalam)|naalaik+u\s+(?:pesalam|pa+kalam|pakalam)|later\s+pesalam|talk\s+later|apram\s+pesalam|first\s+let'?s\s+settle|wait\s+until\s+we\s+settle|konjam\s+time\s+kudu|not\s+in\s+the\s+mood\s+right\s+now)\b|ரொம்ப\s*டயர்ட்|தூக்கம்\s*வருது|நாளைக்கு\s*(?:பேசலாம்|பாக்கலாம்|பார்க்கலாம்)|அப்புறம்\s*பேசலாம்/i;
+
+const FALSE_MEDIA_CLAIM_RE =
+  /\b(anup+irukk?en|anup+inen|sent\s+(?:you\s+)?(?:a|the|my)\s+(?:photo|pic|image|video|gif|selfie)|here\s+is\s+my\s+(?:photo|pic|image|video|gif|selfie)|attached\s+(?:a|the|my)\s+(?:photo|pic|video|gif)|indha\s+(?:da\s+|di\s+|chellam\s+)?(?:photo|pic|video|gif|paaru)|idho\s+(?:da\s+|di\s+|chellam\s+)?(?:photo|pic|video|gif|paaru))\b|(போட்டோ|படம்|வீடியோ|ஜிப்)\s*(அனுப்பிருக்கேன்|அனுப்பிட்டேன்|அனுப்பினேன்)/i;
+
+/**
+ * Engine 7.0 response validator: checks repetition, narration leaks,
+ * tiredness/sleeping/postponement excuses, false media delivery claims,
+ * excessive casual length, and incomplete fragments BEFORE showing the reply.
+ */
+export function validateCompanionResponse(params: {
+  candidate: string;
+  userMessage: string;
+  intentAnalysis: CompanionIntentAnalysis;
+  repReport: RepetitionReport | null;
+  hasActualAttachment: boolean;
+  allowLong: boolean;
+}): { valid: boolean; issues: string[] } {
+  const trimmed = (params.candidate || '').trim();
+  const issues: string[] = [];
+
+  if (!trimmed || trimmed.length < 2) {
+    return { valid: false, issues: ['empty response'] };
+  }
+
+  // 1. Check repetition if history report is available
+  if (params.repReport) {
+    const rep = isResponseRepetitive(trimmed, params.repReport);
+    if (rep.repetitive) issues.push(...rep.reasons);
+  }
+
+  // 2. Reject italic narration or bracketed stage directions
+  if (/\*[^*\n]{3,}\*/.test(trimmed) || /\[(?:smiles?|laughs?|hugs?|kisses?|blushes?|leans?)[^\]]*\]/i.test(trimmed)) {
+    issues.push('contained action narration instead of natural dialogue');
+  }
+
+  // 3. Reject tiredness/sleep/postponement excuses unless user asked about sleep/tiredness or asked for space
+  if (
+    !params.intentAnalysis.mentionsSleepOrTired &&
+    params.intentAnalysis.intent !== 'quiet_boundary' &&
+    params.intentAnalysis.intent !== 'emotional_support' &&
+    AVOIDANT_EXCUSE_RE.test(trimmed)
+  ) {
+    issues.push('used an avoidant tiredness/sleeping/postponement excuse');
+  }
+
+  // 4. Reject false media delivery claims when NO attachment was actually delivered
+  if (!params.hasActualAttachment && FALSE_MEDIA_CLAIM_RE.test(trimmed)) {
+    issues.push('claimed a photo/GIF/video was sent when no attachment exists');
+  }
+
+  // 5. Reject clearly truncated/incomplete endings
+  if (/[,:;—–-]\s*$/.test(trimmed) || (/\.\.\.\s*$/.test(trimmed) && trimmed.split(/\s+/).length >= 8)) {
+    issues.push('appeared incomplete or cut off mid-sentence');
+  }
+
+  // 6. Reject rambling casual replies (>30 words when not requested)
+  if (!params.allowLong) {
+    const words = trimmed.split(/\s+/).filter(Boolean).length;
+    if (words > 30) {
+      issues.push(`too long for casual chat (${words} words; target 3-25 words)`);
+    }
+  }
+
+  return { valid: issues.length === 0, issues };
 }

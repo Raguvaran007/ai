@@ -34,6 +34,16 @@ test('package.json pins exact Capacitor 7 versions and Firebase 11.x compatible 
   );
   assert.match(pkg.dependencies['@capacitor/core'], /^7\.\d+\.\d+$/);
   assert.match(pkg.dependencies['@capacitor/android'], /^7\.\d+\.\d+$/);
+
+  let missingMeta = 0;
+  for (const [p, entry] of Object.entries(lock.packages || {})) {
+    if (!p || !entry || entry.link || entry.inBundle) continue;
+    if (!entry.resolved || !entry.integrity) missingMeta += 1;
+  }
+  assert.equal(missingMeta, 0, `Expected 0 non-bundled lockfile entries missing resolved/integrity, got ${missingMeta}`);
+  assert.ok(lock.packages['node_modules/@tailwindcss/oxide-darwin-arm64']);
+  assert.ok(lock.packages['node_modules/lightningcss-linux-x64-gnu']);
+  assert.ok(lock.packages['node_modules/@rolldown/binding-linux-x64-gnu']);
 });
 
 test('src/lib/firebase.ts uses native Google Sign-In on Android and preserves Web/PWA auth', () => {

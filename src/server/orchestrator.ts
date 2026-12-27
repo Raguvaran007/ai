@@ -32,10 +32,10 @@ import {
   advanceRelationshipProgress,
   buildCompanionSystemPrompt,
   detectExplicitCompanionRequest,
+  getActiveCompanionProfile,
   getCompanionCharacterMemories,
   getCompanionFamilyProfilesRaw,
   getCompanionPreferences,
-  getOrCreateCompanionProfile,
   isDetailedCompanionRequest,
   isDirectIdentityQuestion,
   parseVoiceSettings,
@@ -52,11 +52,13 @@ import {
 } from './mature-policy.ts';
 import { getOrCreateUserPreferences } from './settings.ts';
 import {
+  type CompanionIntentAnalysis,
   type RepetitionReport,
   analyzeConversationRepetition,
   buildAntiRepetitionPromptBlock,
+  classifyCompanionIntent,
   getTimeOfDayProfile,
-  isResponseRepetitive,
+  validateCompanionResponse,
 } from './companion-intelligence.ts';
 import {
   detectLocalPlaceIntent,
@@ -449,10 +451,19 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
     if (isCompanionActive && !hasDocs) {
       const mmIntent = detectCompanionMultimediaIntent(input.userPrompt);
       if (mmIntent.kind) {
-        const compProfile = await getOrCreateCompanionProfile(input.userId);
+        const compProfile = await getActiveCompanionProfile(input.userId);
+        if (!compProfile) {
+          emitDelta('Create your AI Companion first to start chatting and sharing media.');
+          pushProgress('No companion configured');
+          return finishResult();
+        }
         const charName = compProfile.companionName;
         const langIsTa = routing.language === 'ta';
         const langIsTanglish = routing.language === 'ta-en' || compProfile.preferredLanguage === 'tanglish';
+        const isCompGalleryOnly = (prefs: Array<{ preferenceKey: string; preferenceValue: string }>): boolean => {
+          const found = prefs.find((p) => p.preferenceKey === 'galleryOnly');
+          return found ? found.preferenceValue !== 'false' : true;
+        };
         const emitCompanionMedia = (
           mediaType: 'image' | 'video' | 'audio' | 'gallery' | 'song',
           items: CompanionGalleryDTO[],
@@ -504,28 +515,89 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
 
         // 0B: Family Album / Private Gallery shortcut
         if (mmIntent.kind === 'family_album') {
+          const albumPrefs = await getCompanionPreferences(compProfile.id, input.userId);
+          const albumGalleryOnly = isCompGalleryOnly(albumPrefs);
           const allItems = await listCompanionGallery({ userId: input.userId, companionId: compProfile.id });
-          const imageItems = allItems.filter((i) => i.mediaType === 'image').slice(0, 6);
+          const imageItems = allItems
+            .filter((i) => {
+              if (i.mediaType !== 'image' || i.isAvailable === false) return false;
+              const isUserUploaded =
+                i.source === 'uploaded' || (i.source === 'reference' && i.provider === 'user_upload');
+              return albumGalleryOnly ? isUserUploaded : i.source !== 'search';
+            })
+            .slice(0, 6);
           if (imageItems.length > 0) {
-            emitCompanionMedia('gallery', imageItems, `From ${charName}'s private gallery`);
+            emitCompanionMedia('gallery', imageItems);
             emitDelta(
-              langIsTanglish
-                ? `Idho da ❤️ Namma private gallery-la irukkura fictional photos & memories! Gallery tab-la ellame paakalaam.`
-                : `Here are the latest photos from your private gallery with ${charName} ❤️ Open the Gallery tab anytime to browse, favorite, or organize them.`
+              langIsTa
+                ? `இதோ கண்ணா ❤️ நம்ம Gallery-ல இருக்குற photos!`
+                : langIsTanglish
+                  ? `Idho da ❤️ Namma Gallery photos!`
+                  : `Here are the latest photos from your Gallery ❤️`
             );
           } else {
             emitDelta(
-              langIsTanglish
-                ? `Namma album-la innum photos illa da 😅 Gallery tab-la upload pannalaam, illa "nature pics anupu" nu kelu — naan real nature photos search panni save panniduren!`
-                : `Your private gallery is empty for now 😊 You can upload reference photos in the Gallery tab, or ask me for nature photos (like "send rain photos") and I'll fetch real ones right into your album!`
+              langIsTa
+                ? `இப்போ Gallery-ல photos எதுவும் இல்ல கண்ணா 😊 Upload பண்ணினதும் உடனே அனுப்புறேன்!`
+                : langIsTanglish
+                  ? `Ippo Gallery-la photos edhuvum illa chellam 😊 Upload pannina udane anuppiduren!`
+                  : `No uploaded photos in ${charName}'s Gallery yet 😊 Upload some anytime and I'll share them right here!`
             );
           }
           pushProgress('Response completed');
           return finishResult();
         }
 
-        // 0C: Real Nature Photo Search (100% free via Wikimedia Commons API)
+        // 0C: Nature Photo Request — strictly uploaded Gallery in Gallery Only mode (never random internet photos)
         if (mmIntent.kind === 'nature_photo' && mmIntent.searchQuery) {
+          const [naturePrefs, recentNatureIds] = await Promise.all([
+            getCompanionPreferences(compProfile.id, input.userId),
+            getRecentlySentGalleryIds(input.userId, input.conversationId, 25),
+          ]);
+          const natureGalleryOnly = isCompGalleryOnly(naturePrefs);
+          if (natureGalleryOnly) {
+            const natureMatch = await pickContextualLibraryMedia({
+              userId: input.userId,
+              companionId: compProfile.id,
+              query: `${input.userPrompt} ${mmIntent.searchQuery}`,
+              preferredMediaType: 'image',
+              preferredCategory: 'nature',
+              preferredTags: ['nature', ...(mmIntent.preferredTags || [])],
+              requireRelevance: true,
+              allowMature: false,
+              childrenPresent: true,
+              uploadedOnly: true,
+              excludeIds: recentNatureIds,
+            });
+            if (natureMatch) {
+              const dto = toGalleryDTO(natureMatch);
+              toolCalls.push({
+                name: 'GalleryMediaMatch',
+                status: 'ok',
+                summary: `uploaded_nature_match`,
+                durationMs: 0,
+              });
+              emitCompanionMedia(dto.mediaType === 'video' ? 'video' : 'image', [dto]);
+              emitDelta(
+                langIsTa
+                  ? `இதோ கண்ணா ❤️ அழகான nature photo!`
+                  : langIsTanglish
+                    ? `Idho da ❤️ Azhagana nature photo!`
+                    : `Here you go, love ❤️`
+              );
+            } else {
+              emitDelta(
+                langIsTa
+                  ? `கண்ணா, நம்ம Gallery-ல இதுக்கு matching uploaded nature photo இல்ல 😔 Gallery-ல upload பண்ணினா அனுப்புறேன்!`
+                  : langIsTanglish
+                    ? `Chellam, namma Gallery-la matching uploaded nature photo illa 😔 Upload pannina udane anuppiduren!`
+                    : `I don't have a matching uploaded nature photo in ${charName}'s Gallery yet 😊 Upload one anytime and I'll send it!`
+              );
+            }
+            pushProgress('Response completed');
+            return finishResult();
+          }
+
           pushProgress('Finding nature photos');
           const searchStart = Date.now();
           const res = await searchAndSaveNaturePhotos({
@@ -540,16 +612,16 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             toolCalls.push({
               name: 'NaturePhotoSearch',
               status: 'ok',
-              summary: `${res.items.length} Wikimedia Commons photo(s)`,
+              summary: `${res.items.length} photo(s)`,
               durationMs: toolDurationMs,
             });
-            emitCompanionMedia('gallery', res.items, 'Creative Commons photos via Wikimedia Commons');
+            emitCompanionMedia('gallery', res.items);
             emitDelta(
               langIsTa
-                ? `இதோ கண்ணா ❤️ உனக்காக அழகான இயற்கை படங்கள்! Gallery → Nature லயும் சேவ் பண்ணிட்டேன்.`
+                ? `இதோ கண்ணா ❤️ அழகான இயற்கை படங்கள்!`
                 : langIsTanglish
-                  ? `Idho da ❤️ Unakaga azhagana nature pics! Gallery → Nature-layum save pannitten. Epdi irukku? 😊`
-                  : `Here you go, love ❤️ I grabbed these gorgeous nature photos and saved them to your Gallery → Nature tab!`
+                  ? `Idho da ❤️ Unakaga azhagana nature pics! Epdi irukku? 😊`
+                  : `Here you go, love ❤️ Hope you like these!`
             );
           } else {
             toolCalls.push({
@@ -559,9 +631,11 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               durationMs: toolDurationMs,
             });
             emitDelta(
-              langIsTanglish
-                ? `Aiya, ippo nature photos load aagala da 😔 Konjam neram kazhichu try pannalam, illa en kooda pesu — enna pathi pesalam?`
-                : `Aww, I couldn't pull fresh nature photos right now (${res.error || 'network busy'}). Let's try again in a moment!`
+              langIsTa
+                ? `இப்போ photos load ஆகல கண்ணா 😔 கொஞ்சம் நேரம் கழிச்சு try பண்ணலாம்.`
+                : langIsTanglish
+                  ? `Ippo nature photos load aagala da 😔 Konjam neram kazhichu try pannalam!`
+                  : `Couldn't load nature photos right now 😔 Let's try again in a moment!`
             );
           }
           pushProgress('Response completed');
@@ -924,6 +998,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               )
             : !effectiveChildrenPresent || actionSpec.explicitMediaRequested;
 
+          const actionGalleryOnly = actionPrefsMap.galleryOnly !== 'false';
           let matchedActionMedia: CompanionGalleryDTO | null = null;
           if (shouldLookupMedia) {
             try {
@@ -939,6 +1014,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
                 requireRelevance: true,
                 allowMature: actionPolicy.allowNonExplicitGlamourImages && !effectiveChildrenPresent,
                 childrenPresent: effectiveChildrenPresent,
+                uploadedOnly: actionGalleryOnly,
                 excludeIds: recentSentIds,
               });
               if (matchedRow) {
@@ -946,17 +1022,13 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
                 emitCompanionMedia(
                   matchedActionMedia.mediaType === 'video' ? 'video' : 'image',
                   [matchedActionMedia],
-                  matchedActionMedia.mimeType === 'image/gif'
-                    ? `Animated GIF from your private Gallery · ${actionSpec.label}`
-                    : matchedActionMedia.mediaType === 'video'
-                      ? `Video clip from your private Gallery · ${actionSpec.label}`
-                      : `From your private Gallery · ${actionSpec.label}`,
+                  undefined,
                   { actionType: actionSpec.actionType }
                 );
                 toolCalls.push({
                   name: 'GalleryMediaMatch',
                   status: 'ok',
-                  summary: `${matchedActionMedia.title} (${matchedActionMedia.mimeType})`,
+                  summary: matchedActionMedia.mediaType,
                   durationMs: 0,
                 });
               }
@@ -976,7 +1048,30 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               ).reverse()
             : [];
           const repActionReport = analyzeConversationRepetition(recentActionMsgs, input.userPrompt);
-          const actionAntiRep = buildAntiRepetitionPromptBlock(repActionReport, { romanticActionMode: true });
+          const actionPrefLang =
+            (input.companionLanguage && input.companionLanguage !== 'auto'
+              ? input.companionLanguage
+              : compProfile.preferredLanguage) || 'auto';
+          const actionEffectiveLang: 'ta' | 'tanglish' | 'en' =
+            actionPrefLang === 'en'
+              ? 'en'
+              : actionPrefLang === 'ta'
+                ? 'ta'
+                : actionPrefLang === 'tanglish'
+                  ? routing.language === 'ta'
+                    ? 'ta'
+                    : 'tanglish'
+                  : routing.language === 'ta'
+                    ? 'ta'
+                    : routing.language === 'ta-en'
+                      ? 'tanglish'
+                      : 'en';
+          const actionIntentAnalysis = classifyCompanionIntent(input.userPrompt);
+          const actionAntiRep = buildAntiRepetitionPromptBlock(repActionReport, {
+            romanticActionMode: true,
+            effectiveLang: actionEffectiveLang,
+            allowRomance: true,
+          });
           const actionDirective = buildRomanticActionPromptDirective({
             spec: actionSpec,
             companionName: charName,
@@ -994,6 +1089,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             explicitMediaUnavailable:
               actionSpec.explicitMediaRequested && !matchedActionMedia && !effectiveChildrenPresent,
             recentLines: repActionReport.recentAssistantLines,
+            effectiveLang: actionEffectiveLang,
           });
 
           const actionTimeProfile = getTimeOfDayProfile(compProfile.locationTimezone || 'Asia/Kolkata');
@@ -1017,6 +1113,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             maturePolicyEnabled: actionPolicy.allowMatureConversations,
             usesFadeToBlack: Boolean(actionSpec.usesFadeToBlack),
             isAdultIntimacy: Boolean(actionSpec.isAdultIntimacy),
+            effectiveLang: actionEffectiveLang,
           });
 
           const actionSystemPrompt = [
@@ -1031,13 +1128,25 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               isDirectIdentityAsk: false,
               appName: input.appName,
               providerStatus: {
-                imageAvailable: getImageProviderStatus().available,
+                imageAvailable: !actionGalleryOnly && getImageProviderStatus().available,
                 ttsAvailable: Boolean(process.env.GEMINI_API_KEY),
                 musicAvailable: getMusicProviderStatus().available,
               },
               antiRepetitionBlock: actionAntiRep,
               latestUserMessage: input.userPrompt,
               activeWorld: syncedWorld,
+              intentAnalysis: actionIntentAnalysis,
+              attachedMediaInfo: matchedActionMedia
+                ? {
+                    attached: true,
+                    kind:
+                      matchedActionMedia.mimeType === 'image/gif'
+                        ? 'gif'
+                        : matchedActionMedia.mediaType === 'video'
+                          ? 'video'
+                          : 'photo',
+                  }
+                : { attached: false },
             }),
             actionMatureDirective,
             actionAdvancedDirective,
@@ -1134,14 +1243,16 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           return finishResult();
         }
 
-        // 0F-2: Gallery-First Video & Animated GIF Retrieval (never fakes video/GIF links!)
+        // 0F-2: Gallery-First Video & Animated GIF Retrieval (strictly uploaded & character-matched!)
         if (mmIntent.kind === 'video' || mmIntent.kind === 'gif') {
           const isVideoReq = mmIntent.kind === 'video';
-          const [activeMediaWorld, userPrefsForMedia, recentSentIds] = await Promise.all([
+          const [activeMediaWorld, userPrefsForMedia, mediaCompPrefs, recentSentIds] = await Promise.all([
             getActiveCompanionWorld(input.userId, compProfile.id),
             getOrCreateUserPreferences(input.userId),
-            getRecentlySentGalleryIds(input.userId, input.conversationId, 20),
+            getCompanionPreferences(compProfile.id, input.userId),
+            getRecentlySentGalleryIds(input.userId, input.conversationId, 25),
           ]);
+          const mediaGalleryOnly = isCompGalleryOnly(mediaCompPrefs);
           const mediaPolicy = resolveEffectiveMaturePolicy({
             userPrefs: userPrefsForMedia,
             companionProfile: compProfile,
@@ -1155,6 +1266,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             requireRelevance: true,
             allowMature: mediaPolicy.allowNonExplicitGlamourImages,
             childrenPresent: Boolean(activeMediaWorld?.childrenPresent),
+            uploadedOnly: mediaGalleryOnly,
             excludeIds: recentSentIds,
           });
 
@@ -1163,26 +1275,22 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             toolCalls.push({
               name: isVideoReq ? 'GalleryVideoMatch' : 'GalleryGifMatch',
               status: 'ok',
-              summary: `${dto.title} (${dto.mimeType})`,
+              summary: dto.mediaType,
               durationMs: 0,
             });
-            emitCompanionMedia(
-              isVideoReq ? 'video' : 'image',
-              [dto],
-              isVideoReq ? 'Saved video from your private Gallery' : 'Animated GIF from your private Gallery'
-            );
+            emitCompanionMedia(isVideoReq ? 'video' : 'image', [dto]);
             emitDelta(
               langIsTa
                 ? isVideoReq
-                  ? `இதோ கண்ணா 🎬 நம்ம Gallery-ல இருந்து "${dto.title}" வீடியோ அனுப்பிருக்கேன்! Play பண்ணி பாரு ❤️`
-                  : `இதோ கண்ணா ✨ நம்ம Gallery-ல இருந்து "${dto.title}" GIF அனுப்பிருக்கேன்! 😘`
+                  ? `இதோ கண்ணா ❤️ பிடிச்சிருக்கா?`
+                  : `இதோ கண்ணா 😘`
                 : langIsTanglish
                   ? isVideoReq
-                    ? `Idho da 🎬 Namma Gallery-la save pannirukkura "${dto.title}" video anupirukken! Play panni paaru ❤️`
-                    : `Idho da ✨ Namma Gallery-la irukkura "${dto.title}" GIF! Epdi irukku? 😘`
+                    ? `Idho chellam ❤️ Paarthu sollu!`
+                    : `Idho chellam 😘`
                   : isVideoReq
-                    ? `Here you go, love 🎬 Sending "${dto.title}" straight from your private Gallery!`
-                    : `Here's "${dto.title}" straight from your private Gallery ✨`
+                    ? `Here you go, love ❤️`
+                    : `Just for you 😘`
             );
           } else {
             toolCalls.push({
@@ -1194,15 +1302,15 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             emitDelta(
               langIsTa
                 ? isVideoReq
-                  ? `கண்ணா, நம்ம Gallery-ல இப்போ matching வீடியோ எதுவும் சேவ் ஆகல. நான் fake வீடியோ link அனுப்ப மாட்டேன் — Gallery tab-ல MP4/WebM வீடியோ upload அல்லது ZIP import பண்ணா உடனே இங்கே அனுப்பிடுவேன் 💕`
-                  : `கண்ணா, நம்ம Gallery-ல இப்போ matching GIF எதுவும் சேவ் ஆகல. Gallery tab-ல GIF upload அல்லது ZIP import பண்ணா உடனே இங்கே அனுப்பிடுவேன் 💕`
+                  ? `கண்ணா, ${charName}-oda Gallery-ல இந்த மாதிரி uploaded வீடியோ இல்ல 💕 Upload பண்ணினதும் அனுப்புறேன்!`
+                  : `கண்ணா, ${charName}-oda Gallery-ல இந்த மாதிரி uploaded GIF இல்ல 💕 Upload பண்ணினதும் அனுப்புறேன்!`
                 : langIsTanglish
                   ? isVideoReq
-                    ? `Chellam, namma Gallery-la ippo matching video edhuvum save aagala — fake video link ellam anuppa maaten 💕 Gallery tab-la MP4/WebM video upload illa ZIP import pannu, udane chat-la anuppiduren!`
-                    : `Chellam, namma Gallery-la ippo matching GIF edhuvum save aagala 💕 Gallery tab-la GIF upload illa ZIP import pannu, udane chat-la anuppiduren!`
+                    ? `Chellam, ${charName}-oda Gallery-la indha maadhiri uploaded video illa 💕 Upload pannina udane anuppiduren!`
+                    : `Chellam, ${charName}-oda Gallery-la indha maadhiri uploaded GIF illa 💕 Upload pannina udane anuppiduren!`
                   : isVideoReq
-                    ? `I don't have a matching video saved in your private Gallery yet, and I'll never send a fake link 💕 Upload an MP4/WebM video (or import a ZIP) in the Gallery tab and I'll share it right here!`
-                    : `I don't have a matching GIF saved in your private Gallery yet 💕 Upload a GIF (or import a ZIP) in the Gallery tab and I'll send it right here!`
+                    ? `No matching uploaded video in ${charName}'s Gallery yet 💕 Upload one anytime and I'll send it!`
+                    : `No matching uploaded GIF in ${charName}'s Gallery yet 💕 Upload one anytime and I'll send it!`
             );
           }
           pushProgress('Response completed');
@@ -1237,11 +1345,13 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           return finishResult();
         }
 
-        const [activePhotoWorld, userPrefsForPhoto, recentSentIds] = await Promise.all([
+        const [activePhotoWorld, userPrefsForPhoto, photoCompPrefs, recentSentIds] = await Promise.all([
           getActiveCompanionWorld(input.userId, compProfile.id),
           getOrCreateUserPreferences(input.userId),
-          getRecentlySentGalleryIds(input.userId, input.conversationId, 20),
+          getCompanionPreferences(compProfile.id, input.userId),
+          getRecentlySentGalleryIds(input.userId, input.conversationId, 25),
         ]);
+        const photoGalleryOnly = isCompGalleryOnly(photoCompPrefs);
         const photoPolicy = resolveEffectiveMaturePolicy({
           userPrefs: userPrefsForPhoto,
           companionProfile: compProfile,
@@ -1264,6 +1374,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           requireRelevance: !isGenericHerPhoto,
           allowMature: photoPolicy.allowNonExplicitGlamourImages,
           childrenPresent: Boolean(activePhotoWorld?.childrenPresent),
+          uploadedOnly: photoGalleryOnly,
           excludeIds: recentSentIds,
         });
 
@@ -1272,44 +1383,49 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           toolCalls.push({
             name: 'GalleryMediaMatch',
             status: 'ok',
-            summary: `${dto.title} [${dto.category}]`,
+            summary: dto.category,
             durationMs: 0,
           });
-          emitCompanionMedia(
-            dto.mediaType === 'video' ? 'video' : 'image',
-            [dto],
-            `From your private Gallery · ${dto.category.replace(/_/g, ' ')}`
-          );
+          emitCompanionMedia(dto.mediaType === 'video' ? 'video' : 'image', [dto]);
           const replyText =
             mmIntent.kind === 'marriage_photo'
-              ? langIsTanglish
-                ? `Idho da 💍 Namma azhagana marriage photo — "${dto.title}"! Indha memory eppovum en heart-la irukku ❤️`
-                : `Here's our special wedding memory 💍 — "${dto.title}" from our private Gallery! ❤️`
+              ? langIsTa
+                ? `இதோ கண்ணா 💍 நம்ம கல்யாண நினைவு ❤️`
+                : langIsTanglish
+                  ? `Idho chellam 💍 Namma azhagana wedding photo ❤️`
+                  : `Here's our special wedding memory 💍❤️`
               : mmIntent.kind === 'family_photo' || mmIntent.kind === 'family_member_photo'
-                ? langIsTanglish
-                  ? `Idho da ❤️ Namma family Gallery-la irundhu "${dto.title}" anupirukken!`
-                  : `Here's "${dto.title}" straight from our family Gallery ❤️`
+                ? langIsTa
+                  ? `இதோ கண்ணா ❤️ நம்ம family photo!`
+                  : langIsTanglish
+                    ? `Idho chellam ❤️ Namma family photo!`
+                    : `Here's our family photo ❤️`
                 : mmIntent.kind === 'romantic_photo'
-                  ? langIsTanglish
-                    ? `Idho da 💕 Unakaga namma romantic Gallery-la irundhu "${dto.title}"!`
-                    : `Here's a sweet romantic shot from our Gallery 💕 — "${dto.title}"`
+                  ? langIsTa
+                    ? `இதோ கண்ணா 💕 உனக்காக!`
+                    : langIsTanglish
+                      ? `Idho chellam 💕 Unakaga!`
+                      : `Just for you, love 💕`
                   : mmIntent.preferredTags?.includes('saree')
-                    ? langIsTanglish
-                      ? `Idho da ✨ Saree-la "${dto.title}"! Epdi irukken nu sollu 🙈`
-                      : `Here's my saree photo ✨ — "${dto.title}"! How do I look? 🙈`
-                    : langIsTa
-                      ? `இதோ கண்ணா ❤️ நம்ம Gallery-ல இருந்து "${dto.title}" அனுப்பிருக்கேன்!`
+                    ? langIsTa
+                      ? `இதோ கண்ணா ✨ எப்படி இருக்கேன்? 🙈`
                       : langIsTanglish
-                        ? `Idho da ❤️ Namma Gallery-la save pannirukkura "${dto.title}" photo! Epdi irukku? 😊`
-                        : `Here you go, love ❤️ Sharing "${dto.title}" from your private Gallery!`;
+                        ? `Idho chellam ✨ Epdi irukken nu sollu 🙈`
+                        : `How do I look in this saree? 🙈✨`
+                    : langIsTa
+                      ? `இதோ கண்ணா ❤️ எப்படி இருக்கு?`
+                      : langIsTanglish
+                        ? `Idho chellam ❤️ Epdi irukku?`
+                        : `Here you go, love ❤️`;
           emitDelta(replyText);
           pushProgress('Response completed');
           return finishResult();
         }
 
-        // Only fall back to AI image generation if NO matching saved Gallery photo exists AND a free provider is available
-        if (getImageProviderStatus().available) {
-          pushProgress('Preparing fictional photo');
+        // Gallery Only is enabled by default for every character — NEVER auto-generate AI images!
+        // Only fall back to AI image generation if the user explicitly turned Gallery Only OFF.
+        if (!photoGalleryOnly && getImageProviderStatus().available) {
+          pushProgress('Preparing photo');
           const famRows = await getCompanionFamilyProfilesRaw(compProfile.id, input.userId);
           const compCity =
             compProfile.locationCity || compProfile.currentLocation || compProfile.hometown || 'Tamil Nadu';
@@ -1337,7 +1453,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             title = `${charName} Evening Romance`;
             scenePrompt = `${charName} in tasteful silk eveningwear, soft warm golden candlelight, romantic gaze, classy artistic portrait`;
           } else if (mmIntent.kind === 'family_photo') {
-            title = `${charName}'s Fictional Family Portrait`;
+            title = `${charName}'s Family Portrait`;
             targetRole = 'family';
             const famDesc = famRows
               .filter((f) => f.relation !== 'home')
@@ -1347,10 +1463,10 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           } else if (mmIntent.kind === 'family_member_photo' && mmIntent.targetRelation) {
             const member = famRows.find((f) => f.relation === mmIntent.targetRelation);
             targetRole = mmIntent.targetRelation;
-            title = member ? `${member.name} (${member.relation})` : `Fictional ${mmIntent.targetRelation}`;
+            title = member ? `${member.name} (${member.relation})` : `${mmIntent.targetRelation}`;
             scenePrompt = member
               ? `Warm candid portrait of ${member.name}: ${member.appearanceNotes}`
-              : `Warm candid portrait of ${charName}'s fictional ${mmIntent.targetRelation} smiling in ${compCity}`;
+              : `Warm candid portrait of ${charName}'s ${mmIntent.targetRelation} smiling in ${compCity}`;
           } else if (mmIntent.kind === 'home_photo') {
             const home = famRows.find((f) => f.relation === 'home');
             targetRole = 'home';
@@ -1375,31 +1491,35 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             toolCalls.push({
               name: 'CompanionImageGen',
               status: 'ok',
-              summary: `${genRes.item.title} (${genRes.item.provider})`,
+              summary: genRes.item.category,
               durationMs: Date.now() - startedAt,
             });
-            emitCompanionMedia('image', [genRes.item], 'AI-generated fictional image');
+            emitCompanionMedia('image', [genRes.item]);
             emitDelta(
-              langIsTanglish
-                ? `Idho da ❤️ ${mmIntent.kind === 'family_photo' ? 'Enga family photo!' : `${title} anupirukken!`} (Fictional AI-generated image)`
-                : `Here you go, love ❤️ I've shared ${title} and saved it to your private Gallery!`
+              langIsTa
+                ? `இதோ கண்ணா ❤️`
+                : langIsTanglish
+                  ? `Idho chellam ❤️`
+                  : `Here you go, love ❤️`
             );
             pushProgress('Response completed');
             return finishResult();
           }
         }
 
-        // Honest fallback when neither Gallery match nor image gen provider is available
+        // Honest brief fallback when no matching uploaded Gallery photo exists
         toolCalls.push({
           name: 'GalleryMediaMatch',
           status: 'error',
-          summary: 'no_saved_match_and_image_gen_unavailable',
+          summary: photoGalleryOnly ? 'no_uploaded_match_gallery_only' : 'no_saved_match',
           durationMs: 0,
         });
         emitDelta(
-          langIsTanglish
-            ? `Chellam, ippo namma Gallery-la indha category-ku matching photo illa, free image generator-um available illa 💕 Gallery tab-la photos upload illa ZIP import pannu — udane anuppiduren!`
-            : `I don't have a matching saved photo in your private Gallery yet, and image generation is currently unavailable 💕 Upload photos (or import a ZIP) in the Gallery tab and I'll send them right here!`
+          langIsTa
+            ? `கண்ணா, ${charName}-oda Gallery-ல இந்த மாதிரி uploaded photo இப்போ இல்ல 💕 Gallery-ல upload பண்ணினதும் உடனே அனுப்புறேன்!`
+            : langIsTanglish
+              ? `Chellam, ${charName}-oda Gallery-la indha maadhiri uploaded photo ippo illa 💕 Gallery-la upload pannina udane anuppiduren!`
+              : `No matching uploaded photo in ${charName}'s Gallery yet 💕 Upload one anytime and I'll send it right here!`
         );
         pushProgress('Response completed');
         return finishResult();
@@ -1937,9 +2057,20 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
     let companionSystemPrompt: string | null = null;
     let repReport: RepetitionReport | null = null;
     let companionAllowLongEducation = false;
-    let compProfileForPolicy: { id: number; matureModeEnabled: boolean; ageVerified: boolean } | null = null;
+    let compProfileForPolicy: {
+      id: number;
+      companionName: string;
+      relationshipStage: string;
+      matureModeEnabled: boolean;
+      ageVerified: boolean;
+    } | null = null;
     if (isCompanionActive) {
-      const compProfile = await getOrCreateCompanionProfile(input.userId);
+      const compProfile = await getActiveCompanionProfile(input.userId);
+      if (!compProfile) {
+        emitDelta('Create your AI Companion first to start chatting.');
+        pushProgress('No companion configured');
+        return finishResult();
+      }
       compProfileForPolicy = compProfile;
       const effectiveProfile =
         input.companionPersonality || explicitCompanion.personality
@@ -2071,23 +2202,54 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           ? companionMemoryRows.map((m) => `- [${m.category}] ${m.content}`).join('\n')
           : '';
 
+      const companionIntentAnalysis: CompanionIntentAnalysis = classifyCompanionIntent(input.userPrompt);
+      const chosenCompPref =
+        (input.companionLanguage && input.companionLanguage !== 'auto'
+          ? input.companionLanguage
+          : activeCompProfile.preferredLanguage) || 'auto';
+      const companionEffectiveLang: 'ta' | 'tanglish' | 'en' =
+        chosenCompPref === 'en'
+          ? 'en'
+          : chosenCompPref === 'ta'
+            ? 'ta'
+            : chosenCompPref === 'tanglish'
+              ? routing.language === 'ta'
+                ? 'ta'
+                : 'tanglish'
+              : routing.language === 'ta'
+                ? 'ta'
+                : routing.language === 'ta-en'
+                  ? 'tanglish'
+                  : 'en';
+
       repReport = analyzeConversationRepetition(priorMessages.slice(-20), input.userPrompt);
-      const antiRepetitionBlock = buildAntiRepetitionPromptBlock(repReport);
+      const antiRepetitionBlock = buildAntiRepetitionPromptBlock(repReport, {
+        effectiveLang: companionEffectiveLang,
+        allowRomance: companionIntentAnalysis.shouldForceRomance,
+      });
 
       const activeWorld = await getActiveCompanionWorld(input.userId, activeCompProfile.id);
 
       // Contextual real private Gallery photo/GIF/video attachment (never fabricates media!)
       const autoMediaPattern =
-        /\b(photo|pic|selfie|image|video|gif|moment|memory|scene|outfit|dress|saree|home|family|wedding|marriage|kiss|hug|cuddle|dance|love|miss|smile|blush|wink|mutham|katti\s*pidi|kaadhal|kadhal|azhagu|vetkam|sirippu)\b|(போட்டோ|படம்|செல்பி|வீடியோ|முத்தம்|கட்டி\s*பிடி|காதல்|சிரிப்பு|வெட்கம்)/i;
+        /\b(photo|pic|pik|phto|foto|selfie|image|video|vidio|vidoe|vedio|gif|moment|memory|scene|outfit|dress|saree|home|family|wedding|marriage|kiss|hug|cuddle|dance|love|miss|smile|blush|wink|mutham|katti\s*pidi|kaadhal|kadhal|azhagu|vetkam|sirippu)\b|(போட்டோ|படம்|செல்பி|வீடியோ|முத்தம்|கட்டி\s*பிடி|காதல்|சிரிப்பு|வெட்கம்)/i;
       const animatedHintPattern =
         /\b(kiss|hug|cuddle|dance|smile|blush|wink|love|miss|mutham|katti\s*pidi)\b|(முத்தம்|கட்டி\s*பிடி|சிரிப்பு|வெட்கம்)/i;
+      let attachedMediaSummary: { attached: boolean; kind?: 'photo' | 'gif' | 'video' | 'audio'; title?: string } = {
+        attached: false,
+      };
+      const regularPrefsMapInit: Record<string, string> = {};
+      for (const p of extraPrefs) regularPrefsMapInit[p.preferenceKey] = p.preferenceValue;
+      const regularGalleryOnly = regularPrefsMapInit.galleryOnly !== 'false';
       if (
         !attachmentMeta &&
         activeWorld?.autoMediaFrequency !== 'off' &&
-        autoMediaPattern.test(input.userPrompt)
+        autoMediaPattern.test(input.userPrompt) &&
+        companionIntentAnalysis.intent !== 'quiet_boundary' &&
+        companionIntentAnalysis.intent !== 'mature_health_education'
       ) {
         try {
-          const recentIds = await getRecentlySentGalleryIds(input.userId, input.conversationId, 20);
+          const recentIds = await getRecentlySentGalleryIds(input.userId, input.conversationId, 25);
           const libQuery = [
             input.userPrompt,
             activeWorld?.currentScene,
@@ -2103,7 +2265,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
             userId: input.userId,
             companionId: activeCompProfile.id,
             query: libQuery,
-            preferredMediaType: /\bvideo\b|வீடியோ/i.test(input.userPrompt)
+            preferredMediaType: /\b(video|vidio|vidoe|vedio)\b|வீடியோ/i.test(input.userPrompt)
               ? 'video'
               : /\bgif\b/i.test(input.userPrompt)
                 ? 'gif'
@@ -2115,6 +2277,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               Boolean(activeCompProfile.matureModeEnabled && activeCompProfile.ageVerified) &&
               !regularFamilyPresent,
             childrenPresent: regularFamilyPresent,
+            uploadedOnly: regularGalleryOnly,
             excludeIds: recentIds,
           });
           if (matchedMedia) {
@@ -2123,9 +2286,17 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
               type: 'companion_media',
               mediaType: mediaDto.mediaType === 'video' ? 'video' : mediaDto.mediaType === 'audio' ? 'audio' : 'image',
               items: [mediaDto],
-              note: activeWorld?.name
-                ? `Matched from your private Gallery · ${activeWorld.name}`
-                : 'Matched from your private Gallery',
+            };
+            attachedMediaSummary = {
+              attached: true,
+              kind:
+                mediaDto.mimeType === 'image/gif'
+                  ? 'gif'
+                  : mediaDto.mediaType === 'video'
+                    ? 'video'
+                    : mediaDto.mediaType === 'audio'
+                      ? 'audio'
+                      : 'photo',
             };
             input.emit('companion_media', attachmentMeta);
           }
@@ -2135,8 +2306,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
       }
 
       const regularUserPrefs = await getOrCreateUserPreferences(input.userId);
-      const regularPrefsMap: Record<string, string> = {};
-      for (const p of extraPrefs) regularPrefsMap[p.preferenceKey] = p.preferenceValue;
+      const regularPrefsMap: Record<string, string> = { ...regularPrefsMapInit };
       const regularAdultSettings = parseAdultConversationSettings({
         companionPrefsMap: regularPrefsMap,
         userPrefs: regularUserPrefs,
@@ -2166,21 +2336,25 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
       const regularEmotions = detectEmotionalSignals(input.userPrompt);
       const skipBedroomRoleplay =
         regularContentRoute.category === 'adult_education' ||
-        regularAdultSettings.conversationStyle === 'education_health';
+        regularAdultSettings.conversationStyle === 'education_health' ||
+        companionIntentAnalysis.intent === 'mature_health_education';
       companionAllowLongEducation = skipBedroomRoleplay;
-      const regularAdvancedDirective = skipBedroomRoleplay
-        ? ''
-        : buildAdvancedRomanticDirective({
-            companionName: activeCompProfile.companionName,
-            mode: regularRomanticMode,
-            emotions: regularEmotions,
-            relationshipStatus: regularRelStatus,
-            world: activeWorld,
-            repReport,
-            savedNicknamePref: activeCompProfile.nicknamePreference,
-            familyPresent: regularFamilyInContext,
-            maturePolicyEnabled: regularPolicy.allowMatureConversations,
-          });
+      // Do NOT force romantic directive on quiet, emotional, everyday, humor, or educational turns!
+      const regularAdvancedDirective =
+        skipBedroomRoleplay || !companionIntentAnalysis.shouldForceRomance
+          ? ''
+          : buildAdvancedRomanticDirective({
+              companionName: activeCompProfile.companionName,
+              mode: regularRomanticMode,
+              emotions: regularEmotions,
+              relationshipStatus: regularRelStatus,
+              world: activeWorld,
+              repReport,
+              savedNicknamePref: activeCompProfile.nicknamePreference,
+              familyPresent: regularFamilyInContext,
+              maturePolicyEnabled: regularPolicy.allowMatureConversations,
+              effectiveLang: companionEffectiveLang,
+            });
 
       companionSystemPrompt = [
         buildCompanionSystemPrompt({
@@ -2195,7 +2369,7 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           isDirectIdentityAsk: isDirectIdentityQuestion(input.userPrompt),
           appName: input.appName,
           providerStatus: {
-            imageAvailable: getImageProviderStatus().available,
+            imageAvailable: !regularGalleryOnly && getImageProviderStatus().available,
             ttsAvailable: Boolean(process.env.GEMINI_API_KEY),
             musicAvailable: getMusicProviderStatus().available,
           },
@@ -2204,6 +2378,8 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           antiRepetitionBlock,
           latestUserMessage: input.userPrompt,
           activeWorld,
+          intentAnalysis: companionIntentAnalysis,
+          attachedMediaInfo: attachedMediaSummary,
         }),
         regularAdvancedDirective,
       ]
@@ -2238,13 +2414,9 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
       adultSettings: globalAdultSettings,
       familyPresent: detectChildrenOrFamilyInMessage(input.userPrompt),
       companionName:
-        isCompanionActive && compProfileForPolicy
-          ? (await getOrCreateCompanionProfile(input.userId)).companionName
-          : undefined,
+        isCompanionActive && compProfileForPolicy ? compProfileForPolicy.companionName : undefined,
       relationshipStatus:
-        isCompanionActive && compProfileForPolicy
-          ? (await getOrCreateCompanionProfile(input.userId)).relationshipStage
-          : undefined,
+        isCompanionActive && compProfileForPolicy ? compProfileForPolicy.relationshipStage : undefined,
     });
 
     if (isCompanionActive && compProfileForPolicy) {
@@ -2404,42 +2576,122 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
       const sStart = Date.now();
 
       if (shouldCheckRepetition && repReport) {
-        const stream = await ai.interactions.create({
-          model: effectiveModel,
-          input: conversationInput as never,
-          system_instruction: systemInstruction,
-          generation_config: { thinking_level: thinkingLevel },
-          stream: true,
-          store: false,
-        });
-        providerConnectMs = Date.now() - sStart;
+        const allowLongComp =
+          routing.isPoetryRequest ||
+          isDetailedCompanionRequest(input.userPrompt) ||
+          companionAllowLongEducation;
+        const intentAnalysisNow = classifyCompanionIntent(input.userPrompt);
+        const hasRealAttachment = Boolean(
+          attachmentMeta &&
+            (attachmentMeta as { type?: string; items?: unknown[] }).type === 'companion_media' &&
+            Array.isArray((attachmentMeta as { items?: unknown[] }).items) &&
+            (attachmentMeta as { items: unknown[] }).items.length > 0
+        );
+
         let candidateText = '';
-        for await (const event of stream) {
+        let primaryFailed = false;
+        try {
+          const stream = await ai.interactions.create({
+            model: effectiveModel,
+            input: conversationInput as never,
+            system_instruction: systemInstruction,
+            generation_config: { thinking_level: thinkingLevel },
+            stream: true,
+            store: false,
+          });
+          providerConnectMs = Date.now() - sStart;
+          for await (const event of stream) {
+            if (input.signal.aborted) {
+              status = 'interrupted';
+              break;
+            }
+            if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+              candidateText += event.delta.text;
+            } else if (event.event_type === 'interaction.completed') {
+              extractCitationsFromSteps((event.interaction?.steps ?? []) as unknown[], sourcesMap);
+            }
+          }
+        } catch (primaryErr) {
           if (input.signal.aborted) {
             status = 'interrupted';
-            break;
+          } else {
+            primaryFailed = true;
+            console.warn(
+              '[Engine7] Primary companion stream failed, trying smart fallback:',
+              primaryErr instanceof Error ? primaryErr.message : String(primaryErr)
+            );
           }
-          if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
-            candidateText += event.delta.text;
-          } else if (event.event_type === 'interaction.completed') {
-            extractCitationsFromSteps((event.interaction?.steps ?? []) as unknown[], sourcesMap);
+        }
+
+        if (primaryFailed || (!input.signal.aborted && !candidateText.trim())) {
+          if (!input.signal.aborted) {
+            const compFallbackMessages: SmartChatMessage[] = [
+              ...priorMessages.map((prev) => ({
+                role: (prev.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
+                text: prev.content.slice(0, maxPrevChars),
+              })),
+              {
+                role: 'user',
+                text: input.userPrompt,
+                ...(input.imageAttachment
+                  ? { image: { mimeType: input.imageAttachment.mimeType, data: input.imageAttachment.data } }
+                  : {}),
+              },
+            ];
+            const compFallbackPlan = planSmartRoute({
+              text: input.userPrompt,
+              intent: routing.intent,
+              language: routing.language,
+              mode: input.mode,
+              assistantType: effectiveAssistantType,
+              fastPath: routing.fastPath,
+              needsVision: hasImage,
+              needsTools: false,
+              needsWebSearch: false,
+              preferredGeminiModel: !isAuto ? effectiveModel : undefined,
+              selectedTools: toolCalls.map((t) => t.name),
+              allowMultiModel: false,
+            });
+            const smartFallback = await executeWithSmartFallback({
+              plan: compFallbackPlan,
+              systemPrompt: systemInstruction,
+              messages: compFallbackMessages,
+              thinkingLevel,
+              signal: input.signal,
+              onDelta: (chunk) => {
+                candidateText += chunk;
+              },
+              onCitations: (steps) => extractCitationsFromSteps(steps, sourcesMap),
+              onSwitching: () => pushProgress('Switching to backup route'),
+            });
+            routerFallbackUsed = smartFallback.fallbackUsed || primaryFailed;
+            if (!smartFallback.ok && !candidateText.trim() && !input.signal.aborted) {
+              throw new Error(smartFallback.lastError || 'All configured AI providers are temporarily unavailable.');
+            }
+            if (smartFallback.finalCandidate) {
+              finalRoutedModel = smartFallback.finalCandidate.model;
+              finalRoutedLabel = isAuto ? 'Auto Intelligence' : smartFallback.finalCandidate.displayLabel;
+            }
           }
         }
 
         if (!input.signal.aborted && candidateText.trim()) {
-          const allowLongComp =
-            routing.isPoetryRequest ||
-            isDetailedCompanionRequest(input.userPrompt) ||
-            companionAllowLongEducation;
           const cleanCandidate = sanitizeCompanionReply(candidateText, { allowLong: allowLongComp });
-          const check = isResponseRepetitive(cleanCandidate || candidateText, repReport);
-          if (check.repetitive) {
-            console.warn('[AntiRepetition] Regenerating companion reply:', check.reasons.join('; '));
+          const validation = validateCompanionResponse({
+            candidate: cleanCandidate || candidateText,
+            userMessage: input.userPrompt,
+            intentAnalysis: intentAnalysisNow,
+            repReport,
+            hasActualAttachment: hasRealAttachment,
+            allowLong: allowLongComp,
+          });
+          if (!validation.valid) {
+            console.warn('[Engine7Validator] Repairing companion reply:', validation.issues.join('; '));
             try {
               const retryRes = await ai.interactions.create({
                 model: effectiveModel,
                 input: conversationInput as never,
-                system_instruction: `${systemInstruction}\n\nREGENERATION FIX (STRICT): Your previous draft was rejected because: ${check.reasons.join(', ')}. Write a completely fresh, short WhatsApp-style Tamil/Tanglish reply (3–15 words) with NO *italic narration*, NO asterisks, and NO repeated lines.`,
+                system_instruction: `${systemInstruction}\n\nREPAIR INSTRUCTION (ENGINE 7.0 — STRICT): Your previous draft failed validation because: ${validation.issues.join(', ')}. Write a completely fresh, direct, complete reply in the user's selected language (3–25 words casual). NO *italic narration*, NO tiredness/sleep/postponement excuses, NO repeated lines, and ${hasRealAttachment ? 'you may briefly acknowledge the attached media.' : 'DO NOT claim any photo/GIF/video was sent.'}`,
                 generation_config: { thinking_level: thinkingLevel },
                 stream: false,
                 store: false,
@@ -2456,6 +2708,8 @@ export async function runOrchestrator(input: OrchestratorInput): Promise<Orchest
           } else {
             emitDelta(cleanCandidate || candidateText);
           }
+        } else if (!input.signal.aborted && !candidateText.trim()) {
+          throw new Error('Empty response received from AI provider.');
         }
       } else if (routing.needsWebSearch) {
         // Web search grounding uses Gemini native search first, with automatic Smart Router fallback on error/429

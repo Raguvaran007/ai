@@ -426,6 +426,7 @@ export interface CompanionPersonalitySettings {
   caring: number;
   humor: number;
   emoji: number;
+  galleryOnly: boolean;
 }
 
 export interface CompanionSongTrack {
@@ -667,7 +668,20 @@ export interface CompanionGalleryItem {
   isReference: boolean;
   referenceRole: string | null;
   tags?: string[];
+  isAvailable?: boolean;
+  archiveName?: string | null;
   createdAt: string;
+}
+
+export interface GalleryStatsSummary {
+  totalCount: number;
+  usableCount: number;
+  missingCount: number;
+  totalBytes: number;
+  quotaBytes: number;
+  categoryCounts: Record<string, number>;
+  mediaTypeCounts: Record<string, number>;
+  zipCollections: Array<{ name: string; count: number; usableCount: number; missingCount: number }>;
 }
 
 export interface ReplySnippet {

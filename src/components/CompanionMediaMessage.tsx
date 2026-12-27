@@ -722,7 +722,7 @@ export function CompanionImageLightbox({
     try {
       await saveAndShareBlob({
         blob,
-        filename: `nila_media_${current.id}.${ext}`,
+        filename: `companion_media_${current.id}.${ext}`,
         title: current.caption || 'Shared media',
         share,
       });
@@ -1074,11 +1074,11 @@ function ImageTile({
       {blobUrl ? (
         <img
           src={blobUrl}
-          alt={item.caption || 'Shared photo'}
+          alt="Shared photo"
           loading="lazy"
           className={
             compactGrid
-              ? 'h-28 w-full object-cover'
+              ? 'block h-32 w-full bg-black/35 object-contain'
               : 'block h-auto max-h-[290px] w-full max-w-[220px] sm:max-w-[260px] object-contain'
           }
         />

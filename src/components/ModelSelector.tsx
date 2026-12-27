@@ -62,7 +62,7 @@ export function ModelSelector({ models, value, onChange }: ModelSelectorProps) {
   const fullLabel = selected?.displayName || selected?.label || 'Auto Intelligence';
   const mobileLabel = useMemo(() => {
     if (!selected || selected.id === 'vektor-auto' || /^auto\b/i.test(fullLabel)) return 'Auto';
-    if (selected.id === 'helium-companion') return 'Nila';
+    if (selected.id === 'helium-companion') return 'Companion';
     if (/vektor\s+/i.test(fullLabel)) return fullLabel.replace(/^vektor\s+/i, '').split(/\s+/)[0] || fullLabel;
     return fullLabel.split(/\s+/)[0] || fullLabel;
   }, [selected, fullLabel]);

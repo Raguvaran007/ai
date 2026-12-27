@@ -321,57 +321,41 @@ export const companionProfiles = pgTable(
     userId: integer('user_id')
       .references(() => users.id, { onDelete: 'cascade' })
       .notNull(),
-    companionName: text('companion_name').notNull().default('Nila'),
-    characterAge: integer('character_age').notNull().default(23),
-    gender: text('gender').notNull().default('Female'),
-    birthday: text('birthday').notNull().default('August 18'),
-    hometown: text('hometown').notNull().default('Coimbatore'),
-    currentLocation: text('current_location').notNull().default('Coimbatore'),
-    locationCity: text('location_city').notNull().default('Coimbatore'),
-    locationState: text('location_state').notNull().default('Tamil Nadu'),
-    locationCountry: text('location_country').notNull().default('India'),
+    companionName: text('companion_name').notNull().default(''),
+    characterAge: integer('character_age').notNull().default(18),
+    gender: text('gender').notNull().default(''),
+    birthday: text('birthday').notNull().default(''),
+    hometown: text('hometown').notNull().default(''),
+    currentLocation: text('current_location').notNull().default(''),
+    locationCity: text('location_city').notNull().default(''),
+    locationState: text('location_state').notNull().default(''),
+    locationCountry: text('location_country').notNull().default(''),
     locationLat: doublePrecision('location_lat'),
     locationLon: doublePrecision('location_lon'),
-    locationTimezone: text('location_timezone').notNull().default('Asia/Kolkata'),
+    locationTimezone: text('location_timezone').notNull().default('UTC'),
     locationUpdatedAt: timestamp('location_updated_at'),
-    familyBackground: text('family_background')
-      .notNull()
-      .default(
-        'Mother: Meena (warm homemaker who loves making filter coffee and traditional South Indian food). Father: Kumar (calm, supportive, loves old Ilaiyaraaja songs). Younger brother: Arjun (20, college student, very mischievous and funny).'
-      ),
-    fictionalBiography: text('fictional_biography')
-      .notNull()
-      .default(
-        'Fictional adult character living in Coimbatore. Loves rainy evenings, golden-hour photography, cooking biryani, late-night playlists, and writing heartfelt Tamil & Tanglish poetry.'
-      ),
-    hobbies: text('hobbies')
-      .notNull()
-      .default('Listening to music, photography, cooking, and writing poetry'),
-    favoriteThings: text('favorite_things')
-      .notNull()
-      .default('Favorite color: Pink. Favorite food: Biryani. Loves rain, night sky, filter coffee, and Tamil melodies.'),
-    nicknamePreference: text('nickname_preference').notNull().default('da, chellam, kutty'),
-    appearanceDescription: text('appearance_description')
-      .notNull()
-      .default(
-        '23-year-old South Indian woman, warm expressive dark eyes, gentle smile, long wavy dark hair, natural radiant skin, graceful everyday style (pastel kurtis, sarees, cozy casual wear), consistent facial features across images.'
-      ),
+    familyBackground: text('family_background').notNull().default(''),
+    fictionalBiography: text('fictional_biography').notNull().default(''),
+    hobbies: text('hobbies').notNull().default(''),
+    favoriteThings: text('favorite_things').notNull().default(''),
+    nicknamePreference: text('nickname_preference').notNull().default(''),
+    appearanceDescription: text('appearance_description').notNull().default(''),
     characterStyle: text('character_style').notNull().default('realistic'),
-    bodyType: text('body_type').notNull().default('slim_natural'),
-    skinTone: text('skin_tone').notNull().default('warm_medium'),
-    eyeColor: text('eye_color').notNull().default('dark_brown'),
-    hairstyle: text('hairstyle').notNull().default('long_wavy_dark'),
-    defaultOutfit: text('default_outfit').notNull().default('pastel_kurti'),
-    personalityType: text('personality_type').notNull().default('girlfriend'),
-    relationshipStage: text('relationship_stage').notNull().default('close_friend'),
-    relationshipScore: integer('relationship_score').notNull().default(10),
-    avatarUrl: text('avatar_url').notNull().default('preset:rose'),
-    preferredLanguage: text('preferred_language').notNull().default('tanglish'),
+    bodyType: text('body_type').notNull().default(''),
+    skinTone: text('skin_tone').notNull().default(''),
+    eyeColor: text('eye_color').notNull().default(''),
+    hairstyle: text('hairstyle').notNull().default(''),
+    defaultOutfit: text('default_outfit').notNull().default(''),
+    personalityType: text('personality_type').notNull().default('custom'),
+    relationshipStage: text('relationship_stage').notNull().default(''),
+    relationshipScore: integer('relationship_score').notNull().default(0),
+    avatarUrl: text('avatar_url').notNull().default(''),
+    preferredLanguage: text('preferred_language').notNull().default('en'),
     voiceId: text('voice_id').notNull().default('Kore'),
     conversationStyle: text('conversation_style').notNull().default('warm'),
     romanticStyle: text('romantic_style').notNull().default('sweet_caring'),
-    playfulnessLevel: text('playfulness_level').notNull().default('high'),
-    humorLevel: text('humor_level').notNull().default('high'),
+    playfulnessLevel: text('playfulness_level').notNull().default('medium'),
+    humorLevel: text('humor_level').notNull().default('medium'),
     emojiLevel: text('emoji_level').notNull().default('medium'),
     responseLength: text('response_length').notNull().default('short'),
     customInstructions: text('custom_instructions').notNull().default(''),

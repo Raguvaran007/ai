@@ -191,7 +191,7 @@ const FEATURE_BADGES = [
   { label: 'AI Chat', icon: MessageSquare, accentClass: 'text-[#00D9FF] border-[#00D9FF]/35 bg-[#041421]/65' },
   { label: 'Images', icon: ImageIcon, accentClass: 'text-[#38BDF8] border-[#38BDF8]/35 bg-[#041421]/65' },
   { label: 'Videos', icon: Video, accentClass: 'text-[#A855F7] border-[#A855F7]/35 bg-[#041421]/65' },
-  { label: 'Nila', icon: Heart, accentClass: 'text-[#EC4899] border-[#EC4899]/40 bg-[#041421]/65' },
+  { label: 'AI Companion', icon: Heart, accentClass: 'text-[#EC4899] border-[#EC4899]/40 bg-[#041421]/65' },
 ] as const;
 
 export function AuthView({
