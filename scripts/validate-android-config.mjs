@@ -3,11 +3,16 @@ import path from 'node:path';
 
 const root = process.cwd();
 const requireGoogleServices = process.argv.includes('--require-google-services');
-const apkSha1FlagIdx = process.argv.indexOf('--apk-sha1');
-const apkSha1Arg =
-  apkSha1FlagIdx >= 0 && process.argv[apkSha1FlagIdx + 1]
-    ? process.argv[apkSha1FlagIdx + 1].replace(/[^a-fA-F0-9]/g, '').toLowerCase()
+const getHexFlag = (flag) => {
+  const idx = process.argv.indexOf(flag);
+  return idx >= 0 && process.argv[idx + 1]
+    ? process.argv[idx + 1].replace(/[^a-fA-F0-9]/g, '').toLowerCase()
     : '';
+};
+const apkSha1Arg = getHexFlag('--apk-sha1');
+const apkSha256Arg = getHexFlag('--apk-sha256');
+const keystoreSha1Arg = getHexFlag('--keystore-sha1');
+const keystoreSha256Arg = getHexFlag('--keystore-sha256');
 
 const errors = [];
 const warnings = [];
@@ -248,8 +253,20 @@ if (workflowText) {
     '.github/workflows/android-apk.yml must not suppress Node 20 deprecation warnings via env flags'
   );
   assert(
-    workflowText.includes('--apk-sha1') && workflowText.includes('ANDROID_KEYSTORE_BASE64'),
-    '.github/workflows/android-apk.yml must configure persistent keystore signing and verify APK SHA-1 against google-services.json'
+    workflowText.includes('--apk-sha1') &&
+      workflowText.includes('--apk-sha256') &&
+      workflowText.includes('--keystore-sha1') &&
+      workflowText.includes('--keystore-sha256') &&
+      workflowText.includes('ANDROID_KEYSTORE_BASE64') &&
+      workflowText.includes('ANDROID_KEYSTORE_PASSWORD') &&
+      workflowText.includes('KEY_ALIAS') &&
+      workflowText.includes('KEY_PASSWORD') &&
+      workflowText.includes('GOOGLE_SERVICES_JSON_BASE64'),
+    '.github/workflows/android-apk.yml must verify all 5 required secrets and cross-check APK SHA-1/SHA-256 against keystore and google-services.json'
+  );
+  assert(
+    !/ephemeral-debug/.test(workflowText),
+    '.github/workflows/android-apk.yml must not publish ephemeral-debug signed APKs'
   );
 }
 
@@ -274,23 +291,22 @@ if (fs.existsSync(gServicesPath)) {
       const oauthClients = Array.isArray(matchingClient.oauth_client) ? matchingClient.oauth_client : [];
       const webClients = oauthClients.filter((o) => o?.client_type === 3 && typeof o.client_id === 'string');
       if (webClients.length === 0) {
-        warnings.push(
-          'google-services.json has no OAuth web client (client_type 3). Enable Google Sign-In in Firebase Console and re-download.'
-        );
+        const msg =
+          'google-services.json has no OAuth web client (client_type 3). Enable Google Sign-In in Firebase Console and re-download.';
+        if (requireGoogleServices) errors.push(msg);
+        else warnings.push(msg);
       } else if (fbCfg.oAuthClientId && !webClients.some((o) => o.client_id === fbCfg.oAuthClientId)) {
-        warnings.push(
-          `google-services.json web OAuth client_id does not match firebase-applet-config.json oAuthClientId ("${fbCfg.oAuthClientId}").`
-        );
+        const msg =
+          `google-services.json web OAuth client_id does not match firebase-applet-config.json oAuthClientId ("${fbCfg.oAuthClientId}").`;
+        if (requireGoogleServices) errors.push(msg);
+        else warnings.push(msg);
       }
       const androidOauthClients = oauthClients.filter((o) => o?.client_type === 1);
       if (androidOauthClients.length === 0) {
         const msg =
           'google-services.json has no Android OAuth client (client_type 1). Register your persistent APK SHA-1 and SHA-256 fingerprints in Firebase Console and re-download.';
-        if (apkSha1Arg) {
-          errors.push(msg);
-        } else {
-          warnings.push(msg);
-        }
+        if (requireGoogleServices || apkSha1Arg) errors.push(msg);
+        else warnings.push(msg);
       } else if (apkSha1Arg) {
         const registeredHashes = androidOauthClients
           .map((o) => String(o?.android_info?.certificate_hash || '').replace(/[^a-fA-F0-9]/g, '').toLowerCase())
@@ -300,6 +316,18 @@ if (fs.existsSync(gServicesPath)) {
           `APK signing SHA-1 (${apkSha1Arg.toUpperCase()}) is NOT registered in google-services.json Android OAuth clients (${registeredHashes.map((h) => h.toUpperCase()).join(', ') || 'none'}). Add it in Firebase Console (${fbCfg.projectId}) and update GOOGLE_SERVICES_JSON_BASE64.`
         );
       }
+    }
+    if (apkSha1Arg && keystoreSha1Arg) {
+      assert(
+        apkSha1Arg === keystoreSha1Arg,
+        `Final APK SHA-1 (${apkSha1Arg.toUpperCase()}) does not match persistent keystore SHA-1 (${keystoreSha1Arg.toUpperCase()}).`
+      );
+    }
+    if (apkSha256Arg && keystoreSha256Arg) {
+      assert(
+        apkSha256Arg === keystoreSha256Arg,
+        `Final APK SHA-256 (${apkSha256Arg.toUpperCase()}) does not match persistent keystore SHA-256 (${keystoreSha256Arg.toUpperCase()}).`
+      );
     }
   }
 } else {

@@ -107,15 +107,24 @@ test('.github/workflows/android-apk.yml runs Node 24-native actions, strict npm 
   assert.doesNotMatch(yml, /ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION/);
   assert.doesNotMatch(yml, /FORCE_JAVASCRIPT_ACTIONS_TO_NODE24/);
 
-  // Required gates & release safety
+  // Required gates & fail-closed release safety (no ephemeral signing on published builds)
   assert.match(yml, /npm run validate:android/);
   assert.match(yml, /npm run test:auth/);
   assert.match(yml, /npm run lint/);
   assert.match(yml, /npm run build/);
   assert.match(yml, /npx cap sync android/);
-  assert.match(yml, /\.\/gradlew assembleDebug/);
+  assert.match(yml, /\.\/gradlew assembleRelease bundleRelease/);
   assert.match(yml, /ANDROID_KEYSTORE_BASE64/);
+  assert.match(yml, /ANDROID_KEYSTORE_PASSWORD/);
+  assert.match(yml, /KEY_ALIAS/);
+  assert.match(yml, /KEY_PASSWORD/);
+  assert.match(yml, /GOOGLE_SERVICES_JSON_BASE64/);
+  assert.doesNotMatch(yml, /ephemeral-debug/);
+  assert.match(yml, /--require-google-services/);
   assert.match(yml, /--apk-sha1/);
+  assert.match(yml, /--apk-sha256/);
+  assert.match(yml, /--keystore-sha1/);
+  assert.match(yml, /--keystore-sha256/);
   assert.match(yml, /apksigner/);
   assert.match(yml, /if:\s*success\(\) &&/);
   assert.match(yml, /make_latest:\s*'true'/);

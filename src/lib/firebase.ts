@@ -375,25 +375,28 @@ export function mapAuthError(err: unknown, context?: 'phone' | 'email' | 'google
           `${code} ${rawMessage}`
         )
       ) {
+        const nativeDetail = `${rawCode ? `${rawCode}: ` : ''}${rawMessage}`.replace(/\s+/g, ' ').trim().slice(0, 140);
         code = 'auth/android-config-error';
-        message =
-          'Android Google Sign-In is not configured for this build signature. Add package com.vektor.ai with this APK SHA-1/SHA-256 fingerprint in Firebase Console (golden-cortex-bm2sj) and include google-services.json, then rebuild.';
+        message = `Android Google Sign-In configuration does not match this APK signature. Verify com.vektor.ai SHA-1/SHA-256 and google-services.json in Firebase Console (golden-cortex-bm2sj). [${nativeDetail}]`;
       } else if (
         env.isNative &&
         /NoCredentialException|CREDENTIAL_NOT_AVAILABLE|no google account|no credentials available/i.test(
           `${code} ${rawMessage}`
         )
       ) {
+        const nativeDetail = `${rawCode ? `${rawCode}: ` : ''}${rawMessage}`.replace(/\s+/g, ' ').trim().slice(0, 120);
         code = 'auth/no-native-credential';
-        message =
-          'No Google account was available on this device. Add a Google account in Android Settings and tap Retry.';
+        message = `No Google account was available on this device. Add a Google account in Android Settings and tap Retry. [${nativeDetail}]`;
       } else if (
         env.isNative &&
         /Default FirebaseApp is not initialized|default_web_client_id|missing_client_id/i.test(`${code} ${rawMessage}`)
       ) {
+        const nativeDetail = `${rawCode ? `${rawCode}: ` : ''}${rawMessage}`.replace(/\s+/g, ' ').trim().slice(0, 120);
         code = 'auth/missing-google-services';
-        message =
-          'Firebase Android configuration (google-services.json) is missing from this APK. Add it in Firebase Console and rebuild.';
+        message = `Firebase Android configuration (google-services.json) is missing from this APK. [${nativeDetail}]`;
+      } else if (env.isNative) {
+        const nativeDetail = `${rawCode ? `${rawCode}: ` : ''}${rawMessage}`.replace(/\s+/g, ' ').trim().slice(0, 140);
+        message = `${rawMessage} [${nativeDetail}]`;
       }
       break;
   }
@@ -701,6 +704,10 @@ export async function signInWithGoogle(options: { preferRedirect?: boolean } = {
         if (isNativeSignInCancelled(cmErr)) {
           throw cmErr;
         }
+        console.warn('[Vektor Native Auth Diagnostic] CredentialManager error:', {
+          code: cmErr && typeof cmErr === 'object' && 'code' in cmErr ? String((cmErr as { code?: unknown }).code) : 'unknown',
+          message: cmErr instanceof Error ? cmErr.message : String(cmErr ?? ''),
+        });
         if (shouldFallbackFromCredentialManager(cmErr)) {
           // Fallback to classic Google Play Services GoogleSignInClient on older devices/emulators
           nativeResult = await FirebaseAuthentication.signInWithGoogle({
