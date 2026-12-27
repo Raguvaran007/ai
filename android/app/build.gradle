@@ -1,7 +1,15 @@
 apply plugin: 'com.android.application'
 
 def vektorAppId = project.hasProperty('vektorAppId') ? project.property('vektorAppId') : 'com.vektor.ai'
-def hasReleaseKeystore = System.getenv('KEYSTORE_PATH') && file(System.getenv('KEYSTORE_PATH')).exists()
+def keystorePathEnv = System.getenv('KEYSTORE_PATH')
+def keystorePasswordEnv = System.getenv('KEYSTORE_PASSWORD')
+def keyAliasEnv = System.getenv('KEY_ALIAS')
+def keyPasswordEnv = System.getenv('KEY_PASSWORD')
+def hasPersistentKeystore = keystorePathEnv &&
+    file(keystorePathEnv).exists() &&
+    keystorePasswordEnv &&
+    keyAliasEnv &&
+    keyPasswordEnv
 
 android {
     namespace "com.vektor.ai"
@@ -18,12 +26,12 @@ android {
         }
     }
     signingConfigs {
-        release {
-            if (hasReleaseKeystore) {
-                storeFile file(System.getenv('KEYSTORE_PATH'))
-                storePassword System.getenv('KEYSTORE_PASSWORD')
-                keyAlias System.getenv('KEY_ALIAS')
-                keyPassword System.getenv('KEY_PASSWORD')
+        persistent {
+            if (hasPersistentKeystore) {
+                storeFile file(keystorePathEnv)
+                storePassword keystorePasswordEnv
+                keyAlias keyAliasEnv
+                keyPassword keyPasswordEnv
             }
         }
     }
@@ -32,13 +40,16 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (hasReleaseKeystore) {
-                signingConfig signingConfigs.release
+            if (hasPersistentKeystore) {
+                signingConfig signingConfigs.persistent
             }
         }
         debug {
             applicationIdSuffix ""
             debuggable true
+            if (hasPersistentKeystore) {
+                signingConfig signingConfigs.persistent
+            }
         }
     }
     compileOptions {
@@ -75,6 +86,14 @@ if (servicesJSON.exists() && servicesJSON.text?.trim()) {
     }
     if (!hasMatchingPackage) {
         logger.warn("google-services.json does not contain Android package '${vektorAppId}'. Google Sign-In may fail with DEVELOPER_ERROR (10).")
+    }
+    def appletConfigFileCheck = file('../../firebase-applet-config.json')
+    if (appletConfigFileCheck.exists()) {
+        def expectedProjectId = new groovy.json.JsonSlurper().parse(appletConfigFileCheck)?.projectId
+        def gsProjectId = parsedServices?.project_info?.project_id
+        if (expectedProjectId && gsProjectId && expectedProjectId != gsProjectId) {
+            throw new GradleException("google-services.json project_id '${gsProjectId}' does not match firebase-applet-config.json projectId '${expectedProjectId}'.")
+        }
     }
     apply plugin: 'com.google.gms.google-services'
 } else {

@@ -1,4 +1,4 @@
-import { Q as WebPlugin } from "./index-Do1zMlDy.js";
+import { Q as WebPlugin } from "./index-B5E8W6x2.js";
 // node_modules/@capacitor/browser/dist/esm/web.js
 var BrowserWeb = class extends WebPlugin {
 	constructor() {

@@ -26136,9 +26136,9 @@ var ZoomOut = createLucideIcon("zoom-out", [
 */
 registerVersion("firebase", "11.10.0", "app");
 // node_modules/@capacitor/app/dist/esm/index.js
-var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-Cjiit-2o.js").then((m) => new m.AppWeb()), []) });
+var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-Dx0AJzuP.js").then((m) => new m.AppWeb()), []) });
 // node_modules/@capacitor/browser/dist/esm/index.js
-var Browser = registerPlugin("Browser", { web: () => __vitePreload(() => import("./web-Qy-ICz4L.js").then((m) => new m.BrowserWeb()), []) });
+var Browser = registerPlugin("Browser", { web: () => __vitePreload(() => import("./web-Dsfcm7BG.js").then((m) => new m.BrowserWeb()), []) });
 // node_modules/@capacitor-firebase/authentication/dist/esm/definitions.js
 /**
 * @since 5.2.0
@@ -26185,7 +26185,7 @@ var ProviderId;
 	ProviderId["PHONE"] = "phone";
 })(ProviderId || (ProviderId = {}));
 // node_modules/@capacitor-firebase/authentication/dist/esm/index.js
-var FirebaseAuthentication = registerPlugin("FirebaseAuthentication", { web: () => __vitePreload(() => import("./web-BE2DSYFB.js").then((m) => new m.FirebaseAuthenticationWeb()), []) });
+var FirebaseAuthentication = registerPlugin("FirebaseAuthentication", { web: () => __vitePreload(() => import("./web-DU3tEQC0.js").then((m) => new m.FirebaseAuthenticationWeb()), []) });
 var firebase_applet_config_default = {
 	projectId: "golden-cortex-bm2sj",
 	appId: "1:1006009310920:web:6d64df160c969d93b04ffd",
@@ -26562,7 +26562,7 @@ function mapAuthError(err, context) {
 		case "auth/user-not-found":
 		case "auth/wrong-password":
 		case "auth/invalid-credential":
-			message = "Incorrect email or password. Please check your details and try again.";
+			message = context === "google" ? "Google sign-in credential could not be verified by Firebase. Verify your Android OAuth SHA-1/SHA-256 fingerprint and google-services.json match this APK, then tap Retry." : "Incorrect email or password. Please check your details and try again.";
 			break;
 		case "auth/email-already-in-use":
 			message = "An account already exists with this email. Try logging in instead.";
@@ -26601,13 +26601,13 @@ function mapAuthError(err, context) {
 				code = "auth/native-cancelled";
 				isPopupClosed = true;
 				message = "Google sign-in was cancelled. Tap Retry to select an account.";
-			} else if (env.isNative && /DEVELOPER_ERROR|\b10:\s|statusCode=10|ApiException:\s*10|12500|SHA-?1|mismatch|reauth/i.test(`${code} ${rawMessage}`)) {
+			} else if (env.isNative && /DEVELOPER_ERROR|\b10:\s|statusCode=10|ApiException:\s*10|12500|28444|Developer console is not set up|SHA-?1|mismatch|reauth/i.test(`${code} ${rawMessage}`)) {
 				code = "auth/android-config-error";
-				message = "Android Google Sign-In is not configured for this build signature. Add package com.vektor.ai with this APK SHA-1/SHA-256 fingerprint in Firebase Console and include google-services.json, then rebuild.";
+				message = "Android Google Sign-In is not configured for this build signature. Add package com.vektor.ai with this APK SHA-1/SHA-256 fingerprint in Firebase Console (golden-cortex-bm2sj) and include google-services.json, then rebuild.";
 			} else if (env.isNative && /NoCredentialException|CREDENTIAL_NOT_AVAILABLE|no google account|no credentials available/i.test(`${code} ${rawMessage}`)) {
 				code = "auth/no-native-credential";
 				message = "No Google account was available on this device. Add a Google account in Android Settings and tap Retry.";
-			} else if (env.isNative && /Default FirebaseApp is not initialized|default_web_client_id/i.test(`${code} ${rawMessage}`)) {
+			} else if (env.isNative && /Default FirebaseApp is not initialized|default_web_client_id|missing_client_id/i.test(`${code} ${rawMessage}`)) {
 				code = "auth/missing-google-services";
 				message = "Firebase Android configuration (google-services.json) is missing from this APK. Add it in Firebase Console and rebuild.";
 			}
@@ -27441,7 +27441,7 @@ var Encoding;
 	Encoding["UTF16"] = "utf16";
 })(Encoding || (Encoding = {}));
 // node_modules/@capacitor/filesystem/dist/esm/index.js
-var Filesystem = registerPlugin("Filesystem", { web: () => __vitePreload(() => import("./web-BjfJgb-4.js").then((m) => new m.FilesystemWeb()), []) });
+var Filesystem = registerPlugin("Filesystem", { web: () => __vitePreload(() => import("./web-D0OFnueF.js").then((m) => new m.FilesystemWeb()), []) });
 f();
 // node_modules/@capacitor/haptics/dist/esm/definitions.js
 var ImpactStyle;
@@ -27487,7 +27487,7 @@ var NotificationType;
 	NotificationType["Error"] = "ERROR";
 })(NotificationType || (NotificationType = {}));
 // node_modules/@capacitor/haptics/dist/esm/index.js
-var Haptics = registerPlugin("Haptics", { web: () => __vitePreload(() => import("./web-BiLTA_kU.js").then((m) => new m.HapticsWeb()), []) });
+var Haptics = registerPlugin("Haptics", { web: () => __vitePreload(() => import("./web-BieHLzzR.js").then((m) => new m.HapticsWeb()), []) });
 // node_modules/@capacitor/keyboard/dist/esm/definitions.js
 var KeyboardStyle;
 (function(KeyboardStyle) {
@@ -27546,13 +27546,13 @@ var KeyboardResize;
 // node_modules/@capacitor/keyboard/dist/esm/index.js
 var Keyboard = registerPlugin("Keyboard");
 // node_modules/@capacitor/network/dist/esm/index.js
-var Network = registerPlugin("Network", { web: () => __vitePreload(() => import("./web-CdzT2iEA.js").then((m) => new m.NetworkWeb()), []) });
+var Network = registerPlugin("Network", { web: () => __vitePreload(() => import("./web-CzW8-B69.js").then((m) => new m.NetworkWeb()), []) });
 // node_modules/@capacitor/preferences/dist/esm/index.js
-var Preferences = registerPlugin("Preferences", { web: () => __vitePreload(() => import("./web-DDI21BOy.js").then((m) => new m.PreferencesWeb()), []) });
+var Preferences = registerPlugin("Preferences", { web: () => __vitePreload(() => import("./web-CD7DiDi1.js").then((m) => new m.PreferencesWeb()), []) });
 // node_modules/@capacitor/share/dist/esm/index.js
-var Share = registerPlugin("Share", { web: () => __vitePreload(() => import("./web-CTpR_Zyf.js").then((m) => new m.ShareWeb()), []) });
+var Share = registerPlugin("Share", { web: () => __vitePreload(() => import("./web-DjpdgLdx.js").then((m) => new m.ShareWeb()), []) });
 // node_modules/@capacitor/splash-screen/dist/esm/index.js
-var SplashScreen = registerPlugin("SplashScreen", { web: () => __vitePreload(() => import("./web-DVNQDR7R.js").then((m) => new m.SplashScreenWeb()), []) });
+var SplashScreen = registerPlugin("SplashScreen", { web: () => __vitePreload(() => import("./web-v0LBqIQX.js").then((m) => new m.SplashScreenWeb()), []) });
 // node_modules/@capacitor/status-bar/dist/esm/definitions.js
 var Style;
 (function(Style) {
@@ -99570,7 +99570,7 @@ function CompanionOurLifePanel({ companionName, activeWorld, familyMembers, onWo
 async function requestCurrentDevicePosition() {
 	if (isNativePlatform()) {
 		const { Geolocation } = await __vitePreload(async () => {
-			const { Geolocation } = await import("./esm-Co8lZgfS.js");
+			const { Geolocation } = await import("./esm-CWerk6Nl.js");
 			return { Geolocation };
 		}, []);
 		const perms = await Geolocation.checkPermissions();

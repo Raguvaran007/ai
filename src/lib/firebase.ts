@@ -316,7 +316,10 @@ export function mapAuthError(err: unknown, context?: 'phone' | 'email' | 'google
     case 'auth/user-not-found':
     case 'auth/wrong-password':
     case 'auth/invalid-credential':
-      message = 'Incorrect email or password. Please check your details and try again.';
+      message =
+        context === 'google'
+          ? 'Google sign-in credential could not be verified by Firebase. Verify your Android OAuth SHA-1/SHA-256 fingerprint and google-services.json match this APK, then tap Retry.'
+          : 'Incorrect email or password. Please check your details and try again.';
       break;
     case 'auth/email-already-in-use':
       message = 'An account already exists with this email. Try logging in instead.';
@@ -368,13 +371,13 @@ export function mapAuthError(err: unknown, context?: 'phone' | 'email' | 'google
         message = 'Google sign-in was cancelled. Tap Retry to select an account.';
       } else if (
         env.isNative &&
-        /DEVELOPER_ERROR|\b10:\s|statusCode=10|ApiException:\s*10|12500|SHA-?1|mismatch|reauth/i.test(
+        /DEVELOPER_ERROR|\b10:\s|statusCode=10|ApiException:\s*10|12500|28444|Developer console is not set up|SHA-?1|mismatch|reauth/i.test(
           `${code} ${rawMessage}`
         )
       ) {
         code = 'auth/android-config-error';
         message =
-          'Android Google Sign-In is not configured for this build signature. Add package com.vektor.ai with this APK SHA-1/SHA-256 fingerprint in Firebase Console and include google-services.json, then rebuild.';
+          'Android Google Sign-In is not configured for this build signature. Add package com.vektor.ai with this APK SHA-1/SHA-256 fingerprint in Firebase Console (golden-cortex-bm2sj) and include google-services.json, then rebuild.';
       } else if (
         env.isNative &&
         /NoCredentialException|CREDENTIAL_NOT_AVAILABLE|no google account|no credentials available/i.test(
@@ -386,7 +389,7 @@ export function mapAuthError(err: unknown, context?: 'phone' | 'email' | 'google
           'No Google account was available on this device. Add a Google account in Android Settings and tap Retry.';
       } else if (
         env.isNative &&
-        /Default FirebaseApp is not initialized|default_web_client_id/i.test(`${code} ${rawMessage}`)
+        /Default FirebaseApp is not initialized|default_web_client_id|missing_client_id/i.test(`${code} ${rawMessage}`)
       ) {
         code = 'auth/missing-google-services';
         message =

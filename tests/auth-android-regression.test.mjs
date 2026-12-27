@@ -70,6 +70,8 @@ test('mapAuthError maps native cancellation, SHA-1/DEVELOPER_ERROR, missing cred
   assert.match(src, /DEVELOPER_ERROR/);
   assert.match(src, /code = 'auth\/no-native-credential'/);
   assert.match(src, /code = 'auth\/missing-google-services'/);
+  assert.match(src, /28444/);
+  assert.match(src, /context === 'google'/);
 });
 
 test('AuthView offers Retry Google Sign-In recovery on native Android errors', () => {
@@ -112,8 +114,19 @@ test('.github/workflows/android-apk.yml runs Node 24-native actions, strict npm 
   assert.match(yml, /npm run build/);
   assert.match(yml, /npx cap sync android/);
   assert.match(yml, /\.\/gradlew assembleDebug/);
+  assert.match(yml, /ANDROID_KEYSTORE_BASE64/);
+  assert.match(yml, /--apk-sha1/);
+  assert.match(yml, /apksigner/);
   assert.match(yml, /if:\s*success\(\) &&/);
   assert.match(yml, /make_latest:\s*'true'/);
+});
+
+test('android/app/build.gradle applies persistent keystore to both release and debug when configured', () => {
+  const gradle = read('android/app/build.gradle');
+  assert.match(gradle, /signingConfigs\s*\{\s*persistent/);
+  assert.match(gradle, /release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.persistent/);
+  assert.match(gradle, /debug\s*\{[\s\S]*?signingConfig\s+signingConfigs\.persistent/);
+  assert.match(gradle, /google-services\.json project_id/);
 });
 
 test('server.ts allows Capacitor https://localhost origin without wildcard CORS', () => {

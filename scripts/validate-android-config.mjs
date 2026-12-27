@@ -3,6 +3,11 @@ import path from 'node:path';
 
 const root = process.cwd();
 const requireGoogleServices = process.argv.includes('--require-google-services');
+const apkSha1FlagIdx = process.argv.indexOf('--apk-sha1');
+const apkSha1Arg =
+  apkSha1FlagIdx >= 0 && process.argv[apkSha1FlagIdx + 1]
+    ? process.argv[apkSha1FlagIdx + 1].replace(/[^a-fA-F0-9]/g, '').toLowerCase()
+    : '';
 
 const errors = [];
 const warnings = [];
@@ -109,6 +114,12 @@ if (appGradle) {
   assert(appGradle.includes('JavaVersion.VERSION_21'), 'android/app/build.gradle must target JavaVersion.VERSION_21');
   assert(!/^\s*import\s+groovy\.json\.JsonSlurper/m.test(appGradle), 'android/app/build.gradle must not have a late import of JsonSlurper');
   assert(appGradle.includes("apply plugin: 'com.google.gms.google-services'"), 'android/app/build.gradle must apply com.google.gms.google-services when google-services.json exists');
+  assert(
+    appGradle.includes('signingConfigs.persistent') &&
+      /debug\s*\{[\s\S]*?signingConfig\s+signingConfigs\.persistent/.test(appGradle) &&
+      /release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.persistent/.test(appGradle),
+    'android/app/build.gradle must apply signingConfigs.persistent to both release and debug builds when keystore env vars are present'
+  );
 }
 
 // 6. Capacitor generated plugin links
@@ -236,6 +247,10 @@ if (workflowText) {
     !/ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION|FORCE_JAVASCRIPT_ACTIONS_TO_NODE24/.test(workflowText),
     '.github/workflows/android-apk.yml must not suppress Node 20 deprecation warnings via env flags'
   );
+  assert(
+    workflowText.includes('--apk-sha1') && workflowText.includes('ANDROID_KEYSTORE_BASE64'),
+    '.github/workflows/android-apk.yml must configure persistent keystore signing and verify APK SHA-1 against google-services.json'
+  );
 }
 
 // 9. Optional google-services.json validation
@@ -257,16 +272,32 @@ if (fs.existsSync(gServicesPath)) {
     );
     if (matchingClient) {
       const oauthClients = Array.isArray(matchingClient.oauth_client) ? matchingClient.oauth_client : [];
-      const hasWebClient = oauthClients.some((o) => o?.client_type === 3);
-      if (!hasWebClient) {
+      const webClients = oauthClients.filter((o) => o?.client_type === 3 && typeof o.client_id === 'string');
+      if (webClients.length === 0) {
         warnings.push(
           'google-services.json has no OAuth web client (client_type 3). Enable Google Sign-In in Firebase Console and re-download.'
         );
-      }
-      const hasAndroidOauth = oauthClients.some((o) => o?.client_type === 1);
-      if (!hasAndroidOauth) {
+      } else if (fbCfg.oAuthClientId && !webClients.some((o) => o.client_id === fbCfg.oAuthClientId)) {
         warnings.push(
-          'google-services.json has no Android OAuth client (client_type 1). Register your APK SHA-1 and SHA-256 fingerprints in Firebase Console and re-download.'
+          `google-services.json web OAuth client_id does not match firebase-applet-config.json oAuthClientId ("${fbCfg.oAuthClientId}").`
+        );
+      }
+      const androidOauthClients = oauthClients.filter((o) => o?.client_type === 1);
+      if (androidOauthClients.length === 0) {
+        const msg =
+          'google-services.json has no Android OAuth client (client_type 1). Register your persistent APK SHA-1 and SHA-256 fingerprints in Firebase Console and re-download.';
+        if (apkSha1Arg) {
+          errors.push(msg);
+        } else {
+          warnings.push(msg);
+        }
+      } else if (apkSha1Arg) {
+        const registeredHashes = androidOauthClients
+          .map((o) => String(o?.android_info?.certificate_hash || '').replace(/[^a-fA-F0-9]/g, '').toLowerCase())
+          .filter(Boolean);
+        assert(
+          registeredHashes.includes(apkSha1Arg),
+          `APK signing SHA-1 (${apkSha1Arg.toUpperCase()}) is NOT registered in google-services.json Android OAuth clients (${registeredHashes.map((h) => h.toUpperCase()).join(', ') || 'none'}). Add it in Firebase Console (${fbCfg.projectId}) and update GOOGLE_SERVICES_JSON_BASE64.`
         );
       }
     }

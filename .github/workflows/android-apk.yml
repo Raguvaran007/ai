@@ -168,6 +168,49 @@ jobs:
           npx cap sync android
           ls -la android/app/src/main/assets/public/index.html
 
+      - name: Check and validate persistent Android signing keystore
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_VAL: ${{ secrets.KEY_ALIAS }}
+          KEY_PW: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEYSTORE_B64" ] || [ -n "$KEYSTORE_PW" ] || [ -n "$KEY_ALIAS_VAL" ] || [ -n "$KEY_PW" ]; then
+            if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PW" ] || [ -z "$KEY_ALIAS_VAL" ] || [ -z "$KEY_PW" ]; then
+              echo "::error::Incomplete Android signing secrets. Configure all four: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD."
+              exit 1
+            fi
+            KS_FILE="$RUNNER_TEMP/vektor-persistent.jks"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$KS_FILE"
+            KS_CERT=$(keytool -list -v -keystore "$KS_FILE" -storepass "$KEYSTORE_PW" -alias "$KEY_ALIAS_VAL" 2>&1) || {
+              rm -f "$KS_FILE"
+              echo "::error::Failed to open ANDROID_KEYSTORE_BASE64 with provided password/alias. Verify GitHub Secrets."
+              exit 1
+            }
+            KS_SHA1=$(echo "$KS_CERT" | awk '/SHA1:/ {print $2; exit}')
+            KS_SHA256=$(echo "$KS_CERT" | awk '/SHA256:/ {print $2; exit}')
+            if [ -z "$KS_SHA1" ] || [ -z "$KS_SHA256" ]; then
+              rm -f "$KS_FILE"
+              echo "::error::Could not extract SHA-1/SHA-256 fingerprint from persistent keystore."
+              exit 1
+            fi
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "mode=persistent" >> "$GITHUB_OUTPUT"
+            echo "ks_sha1=$KS_SHA1" >> "$GITHUB_OUTPUT"
+            echo "ks_sha256=$KS_SHA256" >> "$GITHUB_OUTPUT"
+            echo "Verified persistent Android keystore (alias: $KEY_ALIAS_VAL)"
+            echo "Persistent Keystore SHA-1: $KS_SHA1"
+            echo "Persistent Keystore SHA-256: $KS_SHA256"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "mode=ephemeral-debug" >> "$GITHUB_OUTPUT"
+            echo "ks_sha1=none" >> "$GITHUB_OUTPUT"
+            echo "ks_sha256=none" >> "$GITHUB_OUTPUT"
+            echo "::warning::Persistent keystore secrets are not configured yet (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). This build uses an ephemeral debug keystore whose SHA-1/SHA-256 changes on every run."
+          fi
+
       - name: Ensure Gradle wrapper is executable
         run: chmod +x android/gradlew
 
@@ -177,32 +220,96 @@ jobs:
           grep -q 'gradle-8.11.1-all.zip' gradle/wrapper/gradle-wrapper.properties
           ./gradlew --version --no-daemon
 
-      - name: Compile Android Debug APK
+      - name: Compile Android Debug APK (signed with persistent keystore when configured)
         working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ steps.signing.outputs.enabled == 'true' && format('{0}/vektor-persistent.jks', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ steps.signing.outputs.enabled == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ steps.signing.outputs.enabled == 'true' && secrets.KEY_ALIAS || '' }}
+          KEY_PASSWORD: ${{ steps.signing.outputs.enabled == 'true' && secrets.KEY_PASSWORD || '' }}
         run: ./gradlew assembleDebug -PvektorAppId="$VEKTOR_APP_ID" --no-daemon --stacktrace
 
-      - name: Verify and stage Vektor_AI APK
+      - name: Build Signed Release APK & AAB
+        if: steps.signing.outputs.enabled == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/vektor-persistent.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease -PvektorAppId="$VEKTOR_APP_ID" --no-daemon --stacktrace
+
+      - name: Verify APK signature, extract SHA-1/SHA-256, and cross-check google-services.json
         id: stage_apk
         run: |
-          APK_SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+          set -euo pipefail
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ] && [ -s android/app/build/outputs/apk/release/app-release.apk ]; then
+            APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            APK_SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
           test -s "$APK_SRC"
           mkdir -p dist-android
           cp "$APK_SRC" dist-android/Vektor_AI.apk
           SIZE_BYTES=$(stat -c%s dist-android/Vektor_AI.apk)
           SIZE_HUMAN=$(du -h dist-android/Vektor_AI.apk | cut -f1)
           SHA256=$(sha256sum dist-android/Vektor_AI.apk | awk '{print $1}')
-          CERT_INFO=$(keytool -printcert -jarfile dist-android/Vektor_AI.apk 2>/dev/null || true)
-          DEBUG_SHA1=$(echo "$CERT_INFO" | awk '/SHA1:/ {print $2; exit}')
-          DEBUG_SHA256=$(echo "$CERT_INFO" | awk '/SHA256:/ {print $2; exit}')
+
+          # Prefer apksigner (supports APK Signature Scheme v2/v3), fall back to keytool
+          APKSIGNER=""
+          for c in "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/apksigner" "$(command -v apksigner || true)"; do
+            if [ -n "$c" ] && [ -x "$c" ]; then
+              APKSIGNER="$c"
+              break
+            fi
+          done
+          DEBUG_SHA1=""
+          DEBUG_SHA256=""
+          if [ -n "$APKSIGNER" ]; then
+            CERT_RAW=$("$APKSIGNER" verify --print-certs dist-android/Vektor_AI.apk)
+            DEBUG_SHA1=$(echo "$CERT_RAW" | awk '/SHA-1 digest:/ {print toupper($NF); exit}' | sed 's/../&:/g;s/:$//')
+            DEBUG_SHA256=$(echo "$CERT_RAW" | awk '/SHA-256 digest:/ {print toupper($NF); exit}' | sed 's/../&:/g;s/:$//')
+          fi
+          if [ -z "$DEBUG_SHA1" ] || [ -z "$DEBUG_SHA256" ]; then
+            CERT_INFO=$(keytool -printcert -jarfile dist-android/Vektor_AI.apk 2>/dev/null || true)
+            DEBUG_SHA1=$(echo "$CERT_INFO" | awk '/SHA1:/ {print $2; exit}')
+            DEBUG_SHA256=$(echo "$CERT_INFO" | awk '/SHA256:/ {print $2; exit}')
+          fi
+          if [ -z "$DEBUG_SHA1" ] || [ -z "$DEBUG_SHA256" ]; then
+            echo "::error::Could not extract signing certificate fingerprints from Vektor_AI.apk"
+            exit 1
+          fi
+
+          # Confirm APK fingerprint matches persistent keystore when enabled
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            NORM_APK_SHA1=$(echo "$DEBUG_SHA1" | tr -d ':' | tr '[:lower:]' '[:upper:]')
+            NORM_KS_SHA1=$(echo "${{ steps.signing.outputs.ks_sha1 }}" | tr -d ':' | tr '[:lower:]' '[:upper:]')
+            if [ "$NORM_APK_SHA1" != "$NORM_KS_SHA1" ]; then
+              echo "::error::APK SHA-1 ($DEBUG_SHA1) does not match persistent keystore SHA-1 (${{ steps.signing.outputs.ks_sha1 }})!"
+              exit 1
+            fi
+            echo "Confirmed APK signature matches persistent keystore."
+          fi
+
+          # Cross-check google-services.json Android OAuth SHA-1 hash when file is present
+          GS_SHA1_MATCH="missing-google-services"
+          if [ -s android/app/google-services.json ]; then
+            node scripts/validate-android-config.mjs --require-google-services --apk-sha1 "$DEBUG_SHA1"
+            GS_SHA1_MATCH="matched"
+          fi
+
           echo "size_human=$SIZE_HUMAN" >> "$GITHUB_OUTPUT"
           echo "size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
-          echo "debug_sha1=${DEBUG_SHA1:-unavailable}" >> "$GITHUB_OUTPUT"
-          echo "debug_sha256=${DEBUG_SHA256:-unavailable}" >> "$GITHUB_OUTPUT"
+          echo "debug_sha1=$DEBUG_SHA1" >> "$GITHUB_OUTPUT"
+          echo "debug_sha256=$DEBUG_SHA256" >> "$GITHUB_OUTPUT"
+          echo "gs_sha1_match=$GS_SHA1_MATCH" >> "$GITHUB_OUTPUT"
           ls -lh dist-android/Vektor_AI.apk
-          echo "Actual APK SHA-256: $SHA256"
-          echo "APK Signing Cert SHA-1: ${DEBUG_SHA1:-unavailable}"
-          echo "APK Signing Cert SHA-256: ${DEBUG_SHA256:-unavailable}"
+          echo "Source APK: $APK_SRC"
+          echo "Actual APK File SHA-256: $SHA256"
+          echo "APK Signing Cert SHA-1: $DEBUG_SHA1"
+          echo "APK Signing Cert SHA-256: $DEBUG_SHA256"
+          echo "google-services.json SHA-1 Match: $GS_SHA1_MATCH"
 
       - name: Upload Vektor_AI APK artifact
         id: upload_apk
@@ -212,38 +319,6 @@ jobs:
           path: dist-android/Vektor_AI.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Check optional release signing secrets
-        id: signing
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS_VAL: ${{ secrets.KEY_ALIAS }}
-          KEY_PW: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PW" ] && [ -n "$KEY_ALIAS_VAL" ] && [ -n "$KEY_PW" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Decode release keystore
-        if: steps.signing.outputs.enabled == 'true'
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vektor-release.jks"
-
-      - name: Build Signed Release APK & AAB
-        if: steps.signing.outputs.enabled == 'true'
-        working-directory: android
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/vektor-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          ./gradlew assembleRelease bundleRelease -PvektorAppId="$VEKTOR_APP_ID" --no-daemon --stacktrace
 
       - name: Stage Signed Release artifacts
         if: steps.signing.outputs.enabled == 'true'
@@ -272,7 +347,7 @@ jobs:
 
       - name: Clean up temporary keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/vektor-release.jks"
+        run: rm -f "$RUNNER_TEMP/vektor-persistent.jks" "$RUNNER_TEMP/vektor-release.jks"
 
       - name: Stage GitHub Release assets
         id: release_meta
@@ -310,9 +385,11 @@ jobs:
 
             - **Package ID:** `${{ env.VEKTOR_APP_ID }}`
             - **Backend URL:** `${{ env.VITE_API_BASE_URL }}`
+            - **Signing Mode:** `${{ steps.signing.outputs.mode }}`
             - **google-services.json:** `${{ steps.gservices.outputs.present }}`
-            - **Debug Cert SHA-1:** `${{ steps.stage_apk.outputs.debug_sha1 }}`
-            - **Debug Cert SHA-256:** `${{ steps.stage_apk.outputs.debug_sha256 }}`
+            - **google-services.json SHA-1 Match:** `${{ steps.stage_apk.outputs.gs_sha1_match }}`
+            - **APK Signing Cert SHA-1:** `${{ steps.stage_apk.outputs.debug_sha1 }}`
+            - **APK Signing Cert SHA-256:** `${{ steps.stage_apk.outputs.debug_sha256 }}`
             - **Size:** `${{ steps.stage_apk.outputs.size_human }}` (${{ steps.stage_apk.outputs.size_bytes }} bytes)
             - **SHA-256:** `${{ steps.stage_apk.outputs.sha256 }}`
             - **Workflow Run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -333,7 +410,9 @@ jobs:
             echo "- **File:** \`Vektor_AI.apk\` (${{ steps.stage_apk.outputs.size_human }} / ${{ steps.stage_apk.outputs.size_bytes }} bytes)"
             echo "- **Package ID:** \`$VEKTOR_APP_ID\`"
             echo "- **Backend URL:** \`$VITE_API_BASE_URL\`"
+            echo "- **Signing Mode:** \`${{ steps.signing.outputs.mode }}\`"
             echo "- **google-services.json included:** \`${{ steps.gservices.outputs.present }}\`"
+            echo "- **google-services.json SHA-1 Match:** \`${{ steps.stage_apk.outputs.gs_sha1_match }}\`"
             echo "- **APK Signing Cert SHA-1:** \`${{ steps.stage_apk.outputs.debug_sha1 }}\`"
             echo "- **APK Signing Cert SHA-256:** \`${{ steps.stage_apk.outputs.debug_sha256 }}\`"
             echo "- **File SHA-256:** \`${{ steps.stage_apk.outputs.sha256 }}\`"
